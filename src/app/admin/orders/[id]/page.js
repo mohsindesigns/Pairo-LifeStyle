@@ -1115,6 +1115,37 @@ export default function OrderDetailPage() {
             </Postbox>
           )}
 
+          {/* Refund receipts: PDF proof of each completed refund, to download and give the customer on demand */}
+          {(order.refunds || []).some((r) => r.status === "Completed") && (
+            <Postbox title="Refund receipts">
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {(order.refunds || []).filter((r) => r.status === "Completed").slice().reverse().map((r) => {
+                  const url = `/api/admin/orders/${order._id}/refunds/${r._id}/receipt`;
+                  return (
+                    <div key={r._id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                        <span className="wp-strong">{r.receiptNumber}</span>
+                        <span className="wp-strong">{formatMoney(r.amounts?.total, currencyCode)}</span>
+                      </div>
+                      <div className="wp-muted wp-small">
+                        {r.completedAt ? new Date(r.completedAt).toLocaleDateString() : ""}
+                        {r.receiptSentAt ? " · emailed to customer" : ""}
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        <a className="wp-btn" href={url} target="_blank" rel="noopener noreferrer">
+                          <FileText size={14} aria-hidden="true" /> View
+                        </a>
+                        <a className="wp-btn wp-btn-primary" href={`${url}?download=1`}>
+                          Download PDF
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Postbox>
+          )}
+
           {/* Vendor-facing production PDF (product image + name + size chart with ordered size highlighted) */}
           {can(session?.user, "orders.view") && (
             <Postbox title="Vendor export">
