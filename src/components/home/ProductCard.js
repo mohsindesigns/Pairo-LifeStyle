@@ -9,13 +9,14 @@ import { useCart } from "@/context/CartContext";
 import { getProductUrl } from "@/lib/routes";
 import { trackSelectItem } from "@/lib/analytics";
 import { isSoldOut } from "@/lib/stock";
+import { flyToCart, isFlying, preloadFlyImage } from "@/lib/flyToCart";
 import SizeSelectionModal from "@/components/product/SizeSelectionModal";
 
 export default function ProductCard({ product, listName = "Product List" }) {
   const [isHovered, setIsHovered] = useState(false);
   const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const { addToCart } = useCart();
+  const { addToCart, setIsCartOpen } = useCart();
   const router = useRouter();
 
   // GA4 Event: select_item — the shopper clicked this product within a list.
@@ -41,7 +42,19 @@ export default function ProductCard({ product, listName = "Product List" }) {
     } else if (needsOptions) {
       setIsOptionsModalOpen(true);
     } else {
-      addToCart(product);
+      const button = e.currentTarget;
+      if (isFlying(button)) return; // double click while the photo is still flying
+      addToCart(product, false);
+      // Fly whichever card photo is showing (hover swaps to the second photo); the cut-out matches the main one only.
+      const photos = [...(button.closest("[data-product-card]")?.querySelectorAll("[data-card-photo]") || [])];
+      const photoEl = photos.find((p) => Number(getComputedStyle(p).opacity) > 0.5) || photos[0];
+      const showingMain = photoEl?.getAttribute("data-photo-main") === "1";
+      flyToCart({
+        button,
+        photoEl,
+        cutoutUrl: showingMain ? product.transparentImage || undefined : undefined,
+        clickPoint: e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined,
+      }).then(() => setIsCartOpen(true));
     }
   };
 
@@ -58,6 +71,7 @@ export default function ProductCard({ product, listName = "Product List" }) {
 
   return (
     <div
+      data-product-card
       className="group cursor-pointer w-full"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -68,6 +82,8 @@ export default function ProductCard({ product, listName = "Product List" }) {
 
           {/* Main Image */}
           <img
+            data-card-photo
+            data-photo-main="1"
             src={mainImage}
             alt={product.imageAlts?.[mainImage] || product.name || "Product"}
             loading="eager"
@@ -87,6 +103,8 @@ export default function ProductCard({ product, listName = "Product List" }) {
           {/* Hover Image */}
           {hoverImage && (
             <img
+              data-card-photo
+              data-photo-main="0"
               src={hoverImage}
               alt={product.imageAlts?.[hoverImage] || product.name || "Product"}
               loading="lazy"
@@ -109,6 +127,8 @@ export default function ProductCard({ product, listName = "Product List" }) {
         <div className="absolute bottom-2 md:bottom-3 left-2 md:left-3 right-2 md:right-3 flex gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
           <button
             onClick={handleAddToBag}
+            onPointerEnter={() => preloadFlyImage(product.transparentImage)}
+            onTouchStart={() => preloadFlyImage(product.transparentImage)}
             disabled={soldOut}
             className="group/btn relative flex-[2] bg-black text-white h-9 md:h-10 rounded-lg md:rounded-xl font-bold text-[9px] md:text-[11px] uppercase tracking-widest flex items-center justify-center gap-1.5 md:gap-2 shadow-xl translate-y-8 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300 ease-out active:scale-95 hover:bg-neutral-800 disabled:bg-neutral-400 disabled:cursor-not-allowed disabled:active:scale-100"
           >

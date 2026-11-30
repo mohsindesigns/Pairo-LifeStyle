@@ -147,6 +147,8 @@ export default function ProductGallery({ images = [], variantImage, productName 
         >
           <img
             key={displayImage}
+            data-product-photo
+            data-photo-main={displayImage === allImages[0] ? "1" : "0"}
             src={getOptimizedImage(displayImage, "gallery")}
             alt={imageAlts[displayImage] || productName}
             loading="eager"

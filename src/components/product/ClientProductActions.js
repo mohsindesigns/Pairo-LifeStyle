@@ -7,6 +7,7 @@ import { Plus, Minus, ShoppingBag, Check, Ruler, Palette, Shield, Settings } fro
 import { useCart } from "@/context/CartContext";
 import { useRouter } from "next/navigation";
 import { trackViewItem } from "@/lib/analytics";
+import { flyToCart, isFlying, preloadFlyImage } from "@/lib/flyToCart";
 import SwatchBubble from "@/components/common/SwatchBubble";
 import MadeToMeasureModal from "@/components/product/MadeToMeasureModal";
 import CustomizeProductModal from "@/components/product/CustomizeProductModal";
@@ -81,7 +82,7 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
   useEffect(() => {
     if (m2mOpen && !sizeGuideOpen) document.body.style.overflow = "hidden";
   }, [m2mOpen, sizeGuideOpen]);
-  const { addToCart } = useCart();
+  const { addToCart, setIsCartOpen } = useCart();
   const router = useRouter();
 
   // Sold-out options (given what is already selected) are struck through but stay selectable, so the shopper can still
@@ -230,13 +231,17 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
     }
   };
 
-  const handleAddToCart = (openDrawer = true) => {
-    if (soldOut) return;
+  // Returns the fly-to-cart animation's promise (resolves when the photo lands), or null when nothing was added.
+  // The drawer opens after the photo lands, so it never covers the cart icon the photo is flying to.
+  const handleAddToCart = (openDrawer = true, evt = null) => {
+    const button = evt?.currentTarget || null;
+    if (soldOut) return null;
+    if (isFlying(button)) return null; // double click while the photo is still flying
     if (product.productType === "variable") {
       const missingAttrs = attributes.filter(attr => !selectedOptions[attr.name]);
       if (missingAttrs.length > 0) {
         setMissingAttrsModal({ isOpen: true, missing: missingAttrs });
-        return;
+        return null;
       }
     }
 
@@ -267,13 +272,29 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
         image,
         sku,
         selectedOptions
-      }, openDrawer);
+      }, false);
     }
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1800);
+
+    // Cut-out only while the gallery shows the main photo (a variant or other gallery photo flies as itself).
+    const photoEl = typeof document !== "undefined" ? document.querySelector("[data-product-photo]") : null;
+    const showingMain = photoEl?.getAttribute("data-photo-main") === "1";
+    const flight = flyToCart({
+      button,
+      photoEl,
+      imageUrl: photoEl ? undefined : image,
+      cutoutUrl: showingMain ? product.transparentImage || undefined : undefined,
+      clickPoint: evt && (evt.clientX || evt.clientY) ? { x: evt.clientX, y: evt.clientY } : undefined,
+    });
+    if (openDrawer) flight.then(() => setIsCartOpen(true));
+    return flight;
   };
 
-  const handleSecureCheckout = () => {
+  // Warm the cut-out on hover / touch of an add button so it is decoded before the click.
+  const warmFlyImage = () => preloadFlyImage(product.transparentImage);
+
+  const handleSecureCheckout = async (evt) => {
     if (product.productType === "variable") {
       const missingAttrs = attributes.filter(attr => !selectedOptions[attr.name]);
       if (missingAttrs.length > 0) {
@@ -281,7 +302,11 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
         return;
       }
     }
-    handleAddToCart(false);
+    router.prefetch?.("/checkout");
+    const flight = handleAddToCart(false, evt);
+    if (!flight) return;
+    // Let the photo land (at most 1.2s) while checkout prefetches, then go.
+    await Promise.race([flight, new Promise((r) => setTimeout(r, 1200))]);
     router.push("/checkout");
   };
 
@@ -473,7 +498,9 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
           <button
             ref={ctaRef}
             type="button"
-            onClick={() => handleAddToCart(true)}
+            onClick={(e) => handleAddToCart(true, e)}
+            onPointerEnter={warmFlyImage}
+            onTouchStart={warmFlyImage}
             className="w-full h-14 rounded-[var(--radius,12px)] bg-primary text-white font-bold uppercase tracking-wide text-[15px] md:text-[16px] flex items-center justify-center gap-2 shadow-md hover:shadow-lg hover:brightness-110 transition-all duration-200 active:scale-[0.99]"
           >
             {addedFeedback ? (
@@ -495,6 +522,8 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
           <button
             type="button"
             onClick={handleSecureCheckout}
+            onPointerEnter={warmFlyImage}
+            onTouchStart={warmFlyImage}
             className="w-full h-12 rounded-[var(--radius,12px)] border-2 border-primary bg-white text-primary font-bold uppercase tracking-wide text-[15px] hover:bg-primary hover:text-white transition-all duration-200 active:scale-[0.99] flex items-center justify-center"
           >
             Buy now
@@ -533,7 +562,8 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
           </div>
           <button
             type="button"
-            onClick={() => handleAddToCart(true)}
+            onClick={(e) => handleAddToCart(true, e)}
+            onTouchStart={warmFlyImage}
             className="h-11 px-5 rounded-[var(--radius,8px)] bg-primary text-white font-bold uppercase tracking-wide text-[13px] flex items-center gap-2 active:scale-[0.98]"
           >
             <ShoppingBag className="w-4 h-4" /> Add to cart

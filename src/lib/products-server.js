@@ -25,7 +25,7 @@ export async function getProductsForShop({ categoryId } = {}) {
   if (categoryId) query.categories = categoryId;
 
   const products = await Product.find(query)
-  .select('name slug price compareAtPrice image images categories primaryCategory rating reviewCount isFeatured type productType status attributes variantCombinations')
+  .select('name slug price compareAtPrice image images transparentImage categories primaryCategory rating reviewCount isFeatured type productType status attributes variantCombinations stock manageStock')
   .populate('categories')
   .populate('primaryCategory')
   .sort({ createdAt: -1 })

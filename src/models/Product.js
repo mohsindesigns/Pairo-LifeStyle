@@ -33,6 +33,9 @@ const ProductSchema = new mongoose.Schema({
   // Media
   images: [{ type: String }], // Array of image URLs/paths
   image: { type: String }, // Legacy Main Image
+  // Optional transparent PNG/WebP cut-out of the product (background removed), framed exactly like the main photo.
+  // Used only by the add-to-cart "flies into the bag" animation (src/lib/flyToCart.js).
+  transparentImage: { type: String, default: "" },
   
   // Advanced Variant Engine (Product Independent)
   attributes: [{

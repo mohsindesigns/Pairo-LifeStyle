@@ -7,7 +7,7 @@ import Blog from "@/models/Blog";
 // categories with their own long HTML) made the homepage RSC payload ~4MB.
 const CARD_FIELDS = [
   '_id', 'id', 'name', 'title', 'slug', 'sku', 'price', 'compareAtPrice', 'oldPrice',
-  'image', 'image2', 'images', 'productType', 'rating', 'reviewCount', 'attributes',
+  'image', 'image2', 'images', 'transparentImage', 'productType', 'rating', 'reviewCount', 'attributes',
   'variants', 'variantCombinations', 'madeToMeasure', 'corporateGifting', 'weight',
   'currency', 'collections', 'status', 'isDeleted', 'stock', 'manageStock', 'availabilityStatus',
 ];

@@ -1793,6 +1793,19 @@ export default function ProductForm({ productId = null }) {
                   <MediaPicker value={formData.images[0]} onChange={url => setFormData(prev => ({ ...prev, images: [url, ...(prev.images?.slice(1) || [])] }))} />
                </Postbox>
 
+               <Postbox title="Transparent image (optional)" id="pf-transparent-image">
+                  <MediaPicker
+                     value={formData.transparentImage || ""}
+                     onChange={url => setFormData(prev => ({ ...prev, transparentImage: url || "" }))}
+                     label="Set transparent image"
+                  />
+                  <p className="wp-desc">
+                     A PNG or WebP of the product with the background removed, framed exactly like the product image above
+                     (same size and position). When a shopper adds to cart, the bare product lifts off the photo and flies into
+                     the cart. Leave empty to fly the normal photo instead.
+                  </p>
+               </Postbox>
+
                <Postbox title="Product gallery" id="pf-gallery">
                   <MediaPicker multiple value={formData.images.slice(1)} onChange={urls => setFormData(prev => ({ ...prev, images: [prev.images[0] || "", ...urls] }))} />
                </Postbox>
