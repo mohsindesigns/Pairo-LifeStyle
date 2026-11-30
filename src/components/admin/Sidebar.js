@@ -38,6 +38,7 @@ export const MENUS = [
   { id: "orders", title: "Orders", icon: ShoppingCart, perm: "orders.view", badge: "pendingOrders", items: [
     { href: "/admin/orders", label: "All Orders" },
     { href: "/admin/orders/new", label: "Add New", perm: "orders.create" },
+    { href: "/admin/orders/refunds", label: "Refund Approvals" },
     { href: "/admin/custom-jacket-orders", label: "Custom Orders" },
     { href: "/admin/abandoned-carts", label: "Abandoned Carts" },
     { href: "/admin/abandoned-carts/emails", label: "Recovery Emails" },

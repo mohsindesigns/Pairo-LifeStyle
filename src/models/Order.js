@@ -1,5 +1,47 @@
 import mongoose from 'mongoose';
 
+// One refund (or refund request) against this order. Requests from staff without "orders.refund" wait as Pending
+// until an admin approves them; only then is Stripe called. Completed entries are the proof behind the refund receipt.
+const RefundSchema = new mongoose.Schema({
+  receiptNumber: { type: String },
+  status: { type: String, enum: ['Pending', 'Processing', 'Completed', 'Rejected', 'Failed'], default: 'Pending' },
+  source: { type: String, enum: ['Admin', 'Stripe'], default: 'Admin' },
+  items: [{
+    orderItemId: { type: mongoose.Schema.Types.ObjectId },
+    name: String,
+    variantTitle: String,
+    sku: String,
+    unitPrice: Number,
+    quantity: Number,
+    amount: Number,
+  }],
+  amounts: {
+    items: { type: Number, default: 0 },
+    discount: { type: Number, default: 0 },
+    tax: { type: Number, default: 0 },
+    shipping: { type: Number, default: 0 },
+    total: { type: Number, default: 0 },
+  },
+  amountOverridden: { type: Boolean, default: false },
+  reason: String,
+  note: String,
+  restock: { type: Boolean, default: false },
+  restockedAt: Date,
+  notifyCustomer: { type: Boolean, default: true },
+  requestedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String, roleName: String },
+  requestedAt: { type: Date, default: Date.now },
+  reviewedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },
+  reviewedAt: Date,
+  reviewNote: String,
+  stripeRefundId: String,
+  cardBrand: String,
+  cardLast4: String,
+  completedAt: Date,
+  failureReason: String,
+  receiptSentAt: Date,
+  receiptSentCount: { type: Number, default: 0 },
+});
+
 const OrderSchema = new mongoose.Schema({
   orderNumber: { type: String, required: true },
   status: { 
@@ -17,6 +59,9 @@ const OrderSchema = new mongoose.Schema({
     image: String,
     priceAtPurchase: Number,
     quantity: Number,
+    // Units of this line refunded through the item refund flow (src/lib/refunds). quantity - refundedQuantity is
+    // what still ships; quantity itself is never reduced so the original order stays on record.
+    refundedQuantity: { type: Number, default: 0 },
     selectedVariant: {
       title: String,
       options: mongoose.Schema.Types.Mixed // e.g., { Size: 'M', Color: 'Black' }
@@ -227,6 +272,8 @@ const OrderSchema = new mongoose.Schema({
     sendingSince: Date,
   },
 
+  refunds: { type: [RefundSchema], default: [] },
+
   timeline: [{
     status: String,
     message: String,
@@ -241,5 +288,11 @@ OrderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 
 // Performance Indexes
 OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ 'refunds.status': 1 });
+
+// Dev hot reload keeps the previously compiled model; drop it when it predates the refunds fields so they aren't stripped.
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && !mongoose.models.Order.schema.path('refunds')) {
+  mongoose.deleteModel('Order');
+}
 
 export default mongoose.models.Order || mongoose.model('Order', OrderSchema);

@@ -42,15 +42,18 @@ export async function PATCH(req, { params }) {
     // 1. Restore Stock Atomically (a duplicated draft never took any, so there is nothing to give back)
     const stockRollbacks = (order.stockDeducted === false ? [] : order.items).map(async (item) => {
       const variantTitle = item.selectedVariant?.title || "Standard";
+      // Refunded units were already restocked by the refund (or deliberately kept out of stock).
+      const units = (item.quantity || 0) - (item.refundedQuantity || 0);
+      if (units <= 0) return null;
       if (variantTitle !== "Standard") {
          return Product.updateOne(
             { _id: item.productId, "variantCombinations.title": variantTitle },
-            { $inc: { "variantCombinations.$.stock": item.quantity, "stock": item.quantity } }
+            { $inc: { "variantCombinations.$.stock": units, "stock": units } }
          );
       } else {
          return Product.updateOne(
             { _id: item.productId },
-            { $inc: { stock: item.quantity } }
+            { $inc: { stock: units } }
          );
       }
     });

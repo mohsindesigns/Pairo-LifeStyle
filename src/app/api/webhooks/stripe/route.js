@@ -2,6 +2,7 @@ import dbConnect from "@/lib/db";
 import stripe from "@/lib/stripe";
 import { fulfillSucceededPaymentIntent, fulfillPaymentLinkSession } from "@/lib/stripeFulfillment";
 import { getContextLogger, LogCategory } from "@/lib/logger";
+import { syncStripeChargeRefund } from "@/lib/refunds/service";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -39,6 +40,10 @@ export async function POST(req) {
         // Only relevant for admin-generated Stripe Payment Links (Custom Orders).
         // Regular cart checkout is fulfilled via payment_intent.succeeded instead.
         await fulfillPaymentLinkSession(event.data.object, log);
+        break;
+      case 'charge.refunded':
+        // Refunds made in the Stripe dashboard instead of the admin order page.
+        await syncStripeChargeRefund(event.data.object, log);
         break;
       default:
         break;
