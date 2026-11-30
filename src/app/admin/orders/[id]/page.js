@@ -495,6 +495,7 @@ export default function OrderDetailPage() {
     Failed: "wp-st-failed",
     Refunded: "wp-st-refunded",
     "Partially Refunded": "wp-st-refunded",
+    Cancelled: "wp-st-cancelled",
   };
 
   const totalRow = (label, value, opts = {}) => (
