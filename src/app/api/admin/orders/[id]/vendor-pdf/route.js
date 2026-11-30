@@ -61,7 +61,11 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    const items = order.items || [];
+    // Only what still has to be made/shipped: refunded units come off each line, fully refunded lines drop out.
+    const items = (order.items || [])
+      .map((it) => (typeof it.toObject === "function" ? it.toObject() : it))
+      .map((it) => ({ ...it, quantity: (it.quantity || 0) - (it.refundedQuantity || 0) }))
+      .filter((it) => it.quantity > 0);
     const productIds = [...new Set(items.filter((it) => it.productId).map((it) => String(it.productId)))];
 
     let productById = new Map();

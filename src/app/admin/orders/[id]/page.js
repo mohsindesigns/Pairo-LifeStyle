@@ -14,6 +14,8 @@ import { usePopup } from "@/context/PopupContext";
 import { isPayableByLink } from "@/lib/customOrderConstants";
 import RequirePermission from "@/components/admin/RequirePermission";
 import SizeConfirmationPanel from "@/components/admin/SizeConfirmationPanel";
+import RefundItemsDialog from "@/components/admin/orders/RefundItemsDialog";
+import OrderRefundsPanel from "@/components/admin/orders/OrderRefundsPanel";
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -25,10 +27,7 @@ export default function OrderDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
-  const [showRefundForm, setShowRefundForm] = useState(false);
-  const [refundAmount, setRefundAmount] = useState("");
-  const [refunding, setRefunding] = useState(false);
-  const [refundError, setRefundError] = useState("");
+  const [showRefundDialog, setShowRefundDialog] = useState(false);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
   const [sendingInvoice, setSendingInvoice] = useState(false);
@@ -109,52 +108,19 @@ export default function OrderDetailPage() {
     : 0;
   const currencyCode = order?.financials?.currency || 'USD';
   const canRefund = can(session?.user, "orders.refund");
+  // Admins refund straight away; staff with "orders.refund_request" can only send a request for approval.
+  const canRequestRefund = canRefund || can(session?.user, "orders.refund_request");
   const canShowRefundButton =
+    !order?.isDeleted &&
     order?.payment?.provider === 'stripe' &&
+    !!order?.payment?.stripePaymentIntentId &&
     (order.payment?.status === 'Paid' || order.payment?.status === 'Partially Refunded') &&
     remainingRefundable > 0 &&
-    canRefund;
+    canRequestRefund;
+  const pendingRefundTotal = (order?.refunds || [])
+    .filter((r) => r.status === 'Pending')
+    .reduce((sum, r) => sum + (r.amounts?.total || 0), 0);
 
-  const openRefundForm = () => {
-    setRefundAmount(remainingRefundable.toFixed(2));
-    setRefundError("");
-    setShowRefundForm(true);
-  };
-
-  const cancelRefundForm = () => {
-    setShowRefundForm(false);
-    setRefundError("");
-  };
-
-  const submitRefund = async () => {
-    const amountNum = Number(refundAmount);
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
-      setRefundError("Enter a valid refund amount.");
-      return;
-    }
-    setRefunding(true);
-    setRefundError("");
-    try {
-      const res = await fetch(`/api/admin/orders/${id}/refund`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amountNum }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setRefundError(data.error || "Refund failed.");
-        return;
-      }
-      setOrder(data.order);
-      setShowRefundForm(false);
-      toast.success(`Refund of ${formatCurrency(amountNum, currencyCode)} issued.`);
-    } catch (error) {
-      console.error(error);
-      setRefundError("Refund failed. Please try again.");
-    } finally {
-      setRefunding(false);
-    }
-  };
 
   const startEditAmount = () => {
     setAmountInput(order?.financials?.total ? String(order.financials.total) : "");
@@ -352,7 +318,9 @@ export default function OrderDetailPage() {
     }
 
     if (!canRefund) {
-      toast.error("You don't have permission to issue refunds.");
+      // Staff who can only request refunds send it for approval through the item refund dialog.
+      if (canRequestRefund) setShowRefundDialog(true);
+      else toast.error("You don't have permission to issue refunds.");
       return;
     }
 
@@ -527,6 +495,7 @@ export default function OrderDetailPage() {
     Failed: "wp-st-failed",
     Refunded: "wp-st-refunded",
     "Partially Refunded": "wp-st-refunded",
+    Cancelled: "wp-st-cancelled",
   };
 
   const totalRow = (label, value, opts = {}) => (
@@ -876,9 +845,21 @@ export default function OrderDetailPage() {
                     <td className="wp-num wp-hide-sm" style={{ whiteSpace: "nowrap" }}>
                       {formatMoney(item.priceAtPurchase, currencyCode)}
                     </td>
-                    <td className="wp-num wp-hide-sm" style={{ whiteSpace: "nowrap" }}>× {item.quantity || 1}</td>
+                    <td className="wp-num wp-hide-sm" style={{ whiteSpace: "nowrap" }}>
+                      × {item.quantity || 1}
+                      {item.refundedQuantity > 0 && (
+                        <div className="wp-small" style={{ color: "#7a5300" }}>
+                          {item.refundedQuantity} refunded · {Math.max(0, (item.quantity || 0) - item.refundedQuantity)} to ship
+                        </div>
+                      )}
+                    </td>
                     <td className="wp-num wp-strong" style={{ whiteSpace: "nowrap" }}>
-                      {formatMoney((item.priceAtPurchase || 0) * (item.quantity || 1), currencyCode)}
+                      {item.refundedQuantity > 0 && (
+                        <span className="wp-muted" style={{ textDecoration: "line-through", fontWeight: 400, marginRight: 6 }}>
+                          {formatMoney((item.priceAtPurchase || 0) * (item.quantity || 1), currencyCode)}
+                        </span>
+                      )}
+                      {formatMoney((item.priceAtPurchase || 0) * Math.max(0, (item.quantity || 1) - (item.refundedQuantity || 0)), currencyCode)}
                     </td>
                   </tr>
                 ))}
@@ -913,65 +894,39 @@ export default function OrderDetailPage() {
                 )}
                 {order.financials?.tax > 0 && totalRow("Tax:", formatMoney(order.financials.tax, currencyCode))}
                 {totalRow("Order total:", formatMoney(order.financials?.total, currencyCode), { strong: true })}
+                {order.payment?.refundedAmount > 0 && (
+                  <>
+                    {totalRow("Refunded:", `-${formatMoney(order.payment.refundedAmount, currencyCode)}`, { color: "#b32d2e" })}
+                    {totalRow("Net payment:", formatMoney(Math.max(0, (order.financials?.total || 0) - order.payment.refundedAmount), currencyCode), { strong: true })}
+                  </>
+                )}
               </div>
             </div>
 
             {/* Refund Action */}
             {canShowRefundButton && (
               <div className="wp-box-foot">
-                {!showRefundForm ? (
-                  <>
-                    <span className="wp-muted">
-                      Remaining refundable balance:{" "}
-                      <span className="wp-strong">{formatCurrency(remainingRefundable, currencyCode)}</span>
-                    </span>
-                    <span className="wp-spacer" />
-                    <button type="button" onClick={openRefundForm} className="wp-btn">
-                      Refund
-                    </button>
-                  </>
-                ) : (
-                  <div style={{ width: "100%" }}>
-                    <label htmlFor="refund-amount" className="wp-label">
-                      Refund amount ({currencyCode})
-                    </label>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                      <input
-                        id="refund-amount"
-                        type="number"
-                        min="0.01"
-                        max={remainingRefundable}
-                        step="0.01"
-                        value={refundAmount}
-                        onChange={(e) => setRefundAmount(e.target.value)}
-                        className="wp-input"
-                        style={{ width: 160 }}
-                      />
-                      <button
-                        type="button"
-                        onClick={submitRefund}
-                        disabled={refunding}
-                        className="wp-btn wp-btn-primary"
-                      >
-                        {refunding ? "Processing..." : "Confirm Refund"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelRefundForm}
-                        disabled={refunding}
-                        className="wp-btn"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                    {refundError && (
-                      <p className="wp-desc" role="alert" style={{ color: "#b32d2e" }}>{refundError}</p>
-                    )}
-                  </div>
-                )}
+                <span className="wp-muted">
+                  Still refundable:{" "}
+                  <span className="wp-strong">{formatCurrency(remainingRefundable, currencyCode)}</span>
+                  {pendingRefundTotal > 0 && (
+                    <> · {formatCurrency(pendingRefundTotal, currencyCode)} waiting for approval</>
+                  )}
+                </span>
+                <span className="wp-spacer" />
+                <button type="button" onClick={() => setShowRefundDialog(true)} className="wp-btn">
+                  {canRefund ? "Refund items" : "Request refund"}
+                </button>
               </div>
             )}
           </section>
+
+          <OrderRefundsPanel
+            order={order}
+            canApprove={canRefund}
+            currentUserId={session?.user?.id}
+            onOrderChange={(next) => setOrder(next)}
+          />
         </div>
 
         {/* ===================== SIDE COLUMN ===================== */}
@@ -1344,6 +1299,17 @@ export default function OrderDetailPage() {
 
         </div>
       </div>
+      {showRefundDialog && (
+        <RefundItemsDialog
+          order={order}
+          canRefundNow={canRefund}
+          onClose={() => setShowRefundDialog(false)}
+          onDone={(next) => {
+            setOrder(next);
+            setShowRefundDialog(false);
+          }}
+        />
+      )}
     </Page>
     </RequirePermission>
   );

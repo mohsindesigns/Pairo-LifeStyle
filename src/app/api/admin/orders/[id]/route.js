@@ -89,15 +89,18 @@ export async function PATCH(req, { params }) {
     if (status === "Cancelled" && oldStatus !== "Cancelled" && order.stockDeducted !== false) {
       order.stockRestockedAt = new Date();
       for (const item of order.items) {
+        // Units already refunded were either restocked by the refund or deliberately kept out of stock.
+        const units = (item.quantity || 0) - (item.refundedQuantity || 0);
+        if (units <= 0) continue;
         if (item.selectedVariant?.title && item.selectedVariant.title !== "Standard") {
            await Product.updateOne(
               { _id: item.productId, "variantCombinations.title": item.selectedVariant.title },
-              { $inc: { "variantCombinations.$.stock": item.quantity, "stock": item.quantity } }
+              { $inc: { "variantCombinations.$.stock": units, "stock": units } }
            );
         } else {
            await Product.updateOne(
               { _id: item.productId },
-              { $inc: { stock: item.quantity } }
+              { $inc: { stock: units } }
            );
         }
       }

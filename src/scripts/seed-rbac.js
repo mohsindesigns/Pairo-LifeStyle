@@ -59,7 +59,7 @@ const DEFAULT_ROLES = [
     description: 'Focuses on fulfillment and order management.',
     isSystem: true,
     permissions: {
-      orders: ['view', 'update'],
+      orders: ['view', 'update', 'refund_request'],
       customers: ['view'],
       analytics: ['view']
     }

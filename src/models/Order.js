@@ -1,5 +1,47 @@
 import mongoose from 'mongoose';
 
+// One refund (or refund request) against this order. Requests from staff without "orders.refund" wait as Pending
+// until an admin approves them; only then is Stripe called. Completed entries are the proof behind the refund receipt.
+const RefundSchema = new mongoose.Schema({
+  receiptNumber: { type: String },
+  status: { type: String, enum: ['Pending', 'Processing', 'Completed', 'Rejected', 'Failed'], default: 'Pending' },
+  source: { type: String, enum: ['Admin', 'Stripe'], default: 'Admin' },
+  items: [{
+    orderItemId: { type: mongoose.Schema.Types.ObjectId },
+    name: String,
+    variantTitle: String,
+    sku: String,
+    unitPrice: Number,
+    quantity: Number,
+    amount: Number,
+  }],
+  amounts: {
+    items: { type: Number, default: 0 },
+    discount: { type: Number, default: 0 },
+    tax: { type: Number, default: 0 },
+    shipping: { type: Number, default: 0 },
+    total: { type: Number, default: 0 },
+  },
+  amountOverridden: { type: Boolean, default: false },
+  reason: String,
+  note: String,
+  restock: { type: Boolean, default: false },
+  restockedAt: Date,
+  notifyCustomer: { type: Boolean, default: true },
+  requestedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String, roleName: String },
+  requestedAt: { type: Date, default: Date.now },
+  reviewedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },
+  reviewedAt: Date,
+  reviewNote: String,
+  stripeRefundId: String,
+  cardBrand: String,
+  cardLast4: String,
+  completedAt: Date,
+  failureReason: String,
+  receiptSentAt: Date,
+  receiptSentCount: { type: Number, default: 0 },
+});
+
 const OrderSchema = new mongoose.Schema({
   orderNumber: { type: String, required: true },
   status: { 
@@ -17,6 +59,9 @@ const OrderSchema = new mongoose.Schema({
     image: String,
     priceAtPurchase: Number,
     quantity: Number,
+    // Units of this line refunded through the item refund flow (src/lib/refunds). quantity - refundedQuantity is
+    // what still ships; quantity itself is never reduced so the original order stays on record.
+    refundedQuantity: { type: Number, default: 0 },
     selectedVariant: {
       title: String,
       options: mongoose.Schema.Types.Mixed // e.g., { Size: 'M', Color: 'Black' }
@@ -97,7 +142,8 @@ const OrderSchema = new mongoose.Schema({
   
   payment: {
     method: { type: String, enum: ['Cash on Delivery', 'Card', 'Custom Inquiry', 'Custom Order', 'Manual/Gift'], default: 'Cash on Delivery' },
-    status: { type: String, enum: ['Pending', 'Paid', 'Failed', 'Refunded', 'Partially Refunded'], default: 'Pending' },
+    // 'Cancelled' = the order was cancelled before any money was taken (nothing to collect or refund).
+    status: { type: String, enum: ['Pending', 'Paid', 'Failed', 'Refunded', 'Partially Refunded', 'Cancelled'], default: 'Pending' },
     provider: { type: String, default: null },
     stripePaymentIntentId: { type: String, index: true, sparse: true },
     stripeChargeId: String,
@@ -227,6 +273,8 @@ const OrderSchema = new mongoose.Schema({
     sendingSince: Date,
   },
 
+  refunds: { type: [RefundSchema], default: [] },
+
   timeline: [{
     status: String,
     message: String,
@@ -241,5 +289,48 @@ OrderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 
 // Performance Indexes
 OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ 'refunds.status': 1 });
+
+// Cancelling an order that was never paid cancels its payment too: the payment status becomes Cancelled and any Stripe
+// payment link is switched off so the customer can't pay for a cancelled order. Un-cancelling puts the payment back to
+// Pending. Paid orders keep their payment status: that money is still held until someone refunds it.
+// Runs on every save, so every way of cancelling (admin, bulk, customer account, CRM) behaves the same.
+// Returns the Stripe payment link id to switch off, if any.
+export function syncPaymentWithCancellation(order) {
+  if (!order?.payment) return null;
+  if (order.status === 'Cancelled' && ['Pending', 'Failed'].includes(order.payment.status)) {
+    order.payment.status = 'Cancelled';
+    if (order.paymentLink?.stripePaymentLinkId && order.paymentLink.active !== false) {
+      order.paymentLink.active = false;
+      return order.paymentLink.stripePaymentLinkId;
+    }
+  } else if (order.status !== 'Cancelled' && order.status !== 'Refunded' && order.payment.status === 'Cancelled') {
+    order.payment.status = 'Pending';
+  }
+  return null;
+}
+
+OrderSchema.pre('save', function syncPaymentOnStatusChange() {
+  if (!this.isModified('status')) return;
+  const linkId = syncPaymentWithCancellation(this);
+  if (linkId) this.$locals.deactivatePaymentLinkId = linkId;
+});
+
+OrderSchema.post('save', async function deactivateCancelledPaymentLink(doc) {
+  const linkId = doc.$locals?.deactivatePaymentLinkId;
+  if (!linkId) return;
+  doc.$locals.deactivatePaymentLinkId = null;
+  try {
+    const { deactivateStripePaymentLink } = await import('@/lib/orderPaymentLink');
+    await deactivateStripePaymentLink(linkId);
+  } catch (e) {
+    console.error('[Order cancel] could not deactivate Stripe payment link', linkId, e?.message);
+  }
+});
+
+// Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled'))) {
+  mongoose.deleteModel('Order');
+}
 
 export default mongoose.models.Order || mongoose.model('Order', OrderSchema);

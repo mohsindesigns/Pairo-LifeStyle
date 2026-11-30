@@ -102,7 +102,8 @@ export async function deductOrderStock(order) {
 
 export async function restockLines(items) {
   for (const item of items) {
-    const qty = Number(item.quantity) || 0;
+    // Refunded units were already restocked by the refund (or deliberately kept out of stock).
+    const qty = (Number(item.quantity) || 0) - (Number(item.refundedQuantity) || 0);
     if (!item.productId || qty <= 0) continue;
     const variant = variantOf(item);
     if (variant) {

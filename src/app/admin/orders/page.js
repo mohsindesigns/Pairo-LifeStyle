@@ -234,6 +234,7 @@ export default function AdminOrdersPage() {
     Failed: "wp-st-failed",
     Refunded: "wp-st-refunded",
     "Partially Refunded": "wp-st-refunded",
+    Cancelled: "wp-st-cancelled",
   };
 
   const allSelected = selectedIds.length > 0 && selectedIds.length === displayedOrders.length;
@@ -399,6 +400,8 @@ export default function AdminOrdersPage() {
                 const customerName = order.shippingAddress?.fullName || order.customer?.email || "Guest";
                 const itemCount = (order.items || []).reduce((n, item) => n + (Number(item.quantity) || 1), 0);
                 const paymentStatus = order.payment?.status;
+                const lastRefund = (order.refunds || []).filter((r) => r.status === "Completed").pop();
+                const latestReceipt = lastRefund ? `/api/admin/orders/${order._id}/refunds/${lastRefund._id}/receipt` : null;
                 const shipTo = [order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.country]
                   .filter(Boolean)
                   .join(", ");
@@ -437,6 +440,7 @@ export default function AdminOrdersPage() {
                           </>
                         ) : (
                           <>
+                            <span><Link href={`/admin/orders/${order._id}`}>View</Link></span>
                             <span><Link href={`/admin/orders/${order._id}`}>Edit</Link></span>
                             <span><button type="button" onClick={() => handleDuplicate(order)}>Duplicate</button></span>
                             <span><button type="button" className="is-danger" onClick={() => handleTrash(order)}>Trash</button></span>
@@ -459,6 +463,14 @@ export default function AdminOrdersPage() {
                         <span className={`wp-pill wp-pill-sm ${PAYMENT_CLASS[paymentStatus] || ""}`}>{paymentStatus}</span>
                       )}
                       {order.payment?.method && <div className="wp-muted wp-small" style={{ marginTop: 4 }}>{order.payment.method}</div>}
+                      {latestReceipt && (
+                        <div className="wp-small" style={{ marginTop: 4, whiteSpace: "nowrap" }}>
+                          Refund receipt:{" "}
+                          <a className="wp-link" href={latestReceipt} target="_blank" rel="noopener noreferrer">View</a>
+                          {" · "}
+                          <a className="wp-link" href={`${latestReceipt}?download=1`}>PDF</a>
+                        </div>
+                      )}
                     </td>
                     <td className="wp-num" style={{ whiteSpace: "nowrap" }}>
                       <span className="wp-strong">{formatMoney(order.financials?.total, order.financials?.currency || "USD")}</span>
