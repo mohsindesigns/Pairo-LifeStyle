@@ -981,6 +981,69 @@ export async function sendOrderInvoiceEmail(order) {
   });
 }
 
+// ─── REFUND RECEIPT ────────────────────────────────────────────────────────────
+
+/**
+ * Email the customer proof of a completed refund, with the PDF receipt attached
+ * (src/lib/refunds/receiptPdf.js). Throws on a send failure so the admin sees it.
+ */
+export async function sendRefundReceiptEmail(order, refund, pdfBuffer) {
+  const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
+  const currency = order.financials?.currency || 'USD';
+  const money = (n) => {
+    try {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(n) || 0);
+    } catch {
+      return `${currency} ${(Number(n) || 0).toFixed(2)}`;
+    }
+  };
+  const fullName = escapeHtml(order.shippingAddress?.fullName || 'there');
+  const card = refund.cardLast4
+    ? `${escapeHtml(refund.cardBrand ? refund.cardBrand.charAt(0).toUpperCase() + refund.cardBrand.slice(1) : 'Card')} ending in ${escapeHtml(refund.cardLast4)}`
+    : 'your original payment method';
+
+  const rows = (refund.items || []).map((line) => `
+    <tr>
+      <td style="padding:10px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.ink};">${escapeHtml(line.name || '')}${line.variantTitle ? `<br/><span style="color:${BRAND.muted};font-size:12px;">${escapeHtml(line.variantTitle)}</span>` : ''}</td>
+      <td style="padding:10px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.muted};text-align:center;">${line.quantity}</td>
+      <td style="padding:10px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.ink};text-align:right;">${money(line.amount)}</td>
+    </tr>`).join('');
+
+  const html = emailShell({
+    eyebrow: `Order #${escapeHtml(order.orderNumber)}`,
+    heading: 'Your refund is on its way',
+    bodyHtml: `
+      <p style="margin:0 0 16px;color:${BRAND.ink};font-size:14px;line-height:1.6;">Hi ${fullName},</p>
+      <p style="margin:0 0 20px;color:${BRAND.ink};font-size:14px;line-height:1.6;">We've refunded <strong>${money(refund.amounts?.total)}</strong> to ${card}. Depending on your bank, it usually shows on your statement within 5–10 business days.</p>
+      ${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;border-collapse:collapse;">
+        <thead><tr>
+          <th style="text-align:left;padding-bottom:8px;border-bottom:2px solid ${BRAND.ink};font-size:10px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Refunded item</th>
+          <th style="text-align:center;padding-bottom:8px;border-bottom:2px solid ${BRAND.ink};font-size:10px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Qty</th>
+          <th style="text-align:right;padding-bottom:8px;border-bottom:2px solid ${BRAND.ink};font-size:10px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Amount</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>` : ''}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr><td style="padding:12px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">Total refunded</td><td style="padding:12px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};text-align:right;border-top:2px solid ${BRAND.ink};">${money(refund.amounts?.total)}</td></tr>
+      </table>
+      <p style="margin:24px 0 0;color:${BRAND.muted};font-size:12px;line-height:1.6;">Receipt ${escapeHtml(refund.receiptNumber || '')}${refund.stripeRefundId ? ` · Payment reference ${escapeHtml(refund.stripeRefundId)}` : ''}. Your refund receipt is attached as a PDF.</p>
+    `,
+    preheader: `${money(refund.amounts?.total)} refunded for order #${order.orderNumber}.`,
+  });
+
+  return dispatchEmail({
+    to: order.customer?.email,
+    subject: `Refund receipt — Order #${order.orderNumber}`,
+    html,
+    from: getFromAddress(storeName),
+    label: `Refund receipt (${refund.receiptNumber})`,
+    critical: true,
+    mailOptions: pdfBuffer
+      ? { attachments: [{ filename: `refund-receipt-${refund.receiptNumber || order.orderNumber}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }] }
+      : {},
+  });
+}
+
 // ─── SIZE CONFIRMATION ─────────────────────────────────────────────────────────
 
 /** Address customers' replies should land in (the mailbox we poll over IMAP). */
