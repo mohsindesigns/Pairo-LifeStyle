@@ -625,14 +625,17 @@ export default function CheckoutPage() {
     }
   }, [isCartLoaded, cartItems, cartTotal, cartSubtotal]);
 
-  // GA4 Event: add_shipping_info — fire once when a shipping method is first selected.
+  // GA4 Event: add_shipping_info — fire once the shopper has entered a shipping address and a method is selected.
+  // A method is pre-selected as soon as rates load, so firing on the method alone counted every checkout visitor
+  // (before begin_checkout and before they typed anything) as having added shipping info.
   const hasFiredShipping = useRef(false);
+  const hasShippingAddress = Boolean(formData.street?.trim() && formData.city?.trim());
   useEffect(() => {
-    if (selectedShipping && cartItems.length > 0 && !hasFiredShipping.current) {
+    if (selectedShipping && hasShippingAddress && cartItems.length > 0 && hasFiredBeginCheckout.current && !hasFiredShipping.current) {
       hasFiredShipping.current = true;
       trackAddShippingInfo(cartItems, cartTotal || cartSubtotal || 0, selectedShipping.methodName);
     }
-  }, [selectedShipping, cartItems, cartTotal, cartSubtotal]);
+  }, [selectedShipping, hasShippingAddress, cartItems, cartTotal, cartSubtotal]);
 
   // GA4 Event: add_payment_info — fired from handlePayment on order submission (see below).
   const hasFiredPayment = useRef(false);

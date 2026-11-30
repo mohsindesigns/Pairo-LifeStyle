@@ -16,10 +16,19 @@ function safeNumber(val, fallback = 0) {
   return fallback;
 }
 
+// One item_id for a product at every funnel step: the product's database id, which is also the <g:id> in the
+// Google Merchant Center feed (src/app/feed.xml). GA4 joins list → view → cart → purchase by item_id, and Google Ads
+// matches Shopping / dynamic-remarketing events to feed products by it, so it must never be a SKU or a size SKU.
+// Cart lines carry the product id as _id, saved order lines as productId (an id or a populated product).
+function productItemId(p = {}) {
+  const fromOrder = p.productId && typeof p.productId === "object" ? p.productId._id : p.productId;
+  return String(fromOrder || p._id || p.id || p.item_id || p.sku || "");
+}
+
 // Maps a cart-line item to GA4's item shape (shared by cart/checkout funnel events).
 function mapCartItem(item = {}) {
   return {
-    item_id: String(item.sku || item._id || item.id || item.productId || ""),
+    item_id: productItemId(item),
     item_name: String(item.title || item.name || "Product"),
     price: safeNumber(item.price ?? item.priceAtPurchase),
     quantity: Math.max(1, safeNumber(item.quantity, 1)),
@@ -150,7 +159,7 @@ export function trackAddToCart(product) {
     value: price * quantity,
     items: [
       {
-        item_id: String(product.sku || product._id || product.id || product.item_id || ""),
+        item_id: productItemId(product),
         item_name: String(product.title || product.name || product.item_name || "Product"),
         price,
         quantity,
@@ -174,7 +183,7 @@ export function trackBeginCheckout(cartItems = [], totalValue = 0) {
     currency: String(cartItems[0]?.currency || "USD"),
     value: safeNumber(totalValue),
     items: cartItems.map((item) => ({
-      item_id: String(item.sku || item._id || item.id || item.productId || ""),
+      item_id: productItemId(item),
       item_name: String(item.title || item.name || "Product"),
       price: safeNumber(item.price ?? item.priceAtPurchase),
       quantity: Math.max(1, safeNumber(item.quantity, 1)),
@@ -214,7 +223,7 @@ export function trackPurchase(orderData) {
     value: total,
     currency,
     items: items.map((item) => ({
-      item_id: String(item.sku || item.productId?._id || item.productId || item.id || item._id || ""),
+      item_id: productItemId(item),
       item_name: String(item.name || item.title || "Product"),
       price: safeNumber(item.priceAtPurchase ?? item.price),
       quantity: Math.max(1, safeNumber(item.quantity, 1)),
@@ -233,7 +242,7 @@ export function trackViewItem(product) {
     currency: String(product.currency || "USD"),
     value: price,
     items: [{
-      item_id: String(product.sku || product._id || product.id || product.item_id || ""),
+      item_id: productItemId(product),
       item_name: String(product.title || product.name || product.item_name || "Product"),
       price,
       quantity: 1,
@@ -249,7 +258,7 @@ export function trackViewItemList(products = [], listName = "Product List") {
   trackGAEvent("view_item_list", {
     item_list_name: String(listName),
     items: products.slice(0, 50).map((p, index) => ({
-      item_id: String(p.sku || p._id || p.id || ""),
+      item_id: productItemId(p),
       item_name: String(p.title || p.name || "Product"),
       price: safeNumber(p.price),
       index,
@@ -264,7 +273,7 @@ export function trackSelectItem(product, listName = "Product List") {
   trackGAEvent("select_item", {
     item_list_name: String(listName),
     items: [{
-      item_id: String(product.sku || product._id || product.id || ""),
+      item_id: productItemId(product),
       item_name: String(product.title || product.name || "Product"),
       price: safeNumber(product.price),
       item_list_name: String(listName)

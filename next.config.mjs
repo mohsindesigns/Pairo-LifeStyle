@@ -29,12 +29,22 @@ const nextConfig = {
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
 
+    // Google Ads / GA4 / Tag Manager hosts, per Google's CSP guide
+    // (developers.google.com/tag-platform/security/guides/csp). Without these the browser silently
+    // blocks Google Ads conversion + remarketing requests (googleads.g.doubleclick.net, googleadservices.com),
+    // so ads report no conversions even though the tags are "connected". Country google.<tld> hosts are
+    // where Google sends some ad pings for visitors in that country.
+    const googleTagHosts = "https://*.googletagmanager.com https://tagmanager.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com";
+    const googleConnectHosts = "https://*.googletagmanager.com https://*.g.doubleclick.net https://ad.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com https://*.google.com https://www.google.com.pk https://www.google.ae https://www.google.co.uk https://www.google.ca https://www.google.com.au";
+    // Microsoft Clarity (loaded through the GTM container)
+    const clarityHosts = "https://www.clarity.ms https://*.clarity.ms https://c.bing.com";
+
     // Content Security Policy
     const cspHeader = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com https://s.pinimg.com",
-      "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com https://pay.google.com",
-      "connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com",
+      `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com ${googleTagHosts} ${clarityHosts} https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com https://s.pinimg.com`,
+      "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com https://pay.google.com https://td.doubleclick.net https://*.doubleclick.net https://www.googletagmanager.com",
+      `connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net ${googleConnectHosts} ${clarityHosts} https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com`,
       "img-src 'self' data: blob: https: http:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
