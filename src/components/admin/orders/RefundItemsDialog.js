@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { formatMoney } from "@/components/admin/ui";
+import ThemedSelect from "@/components/ui/ThemedSelect";
 import { quoteRefund, reservedQuantities } from "@/lib/refunds/calc";
 
 const REASONS = [
@@ -165,9 +166,9 @@ export default function RefundItemsDialog({ order, canRefundNow, onClose, onDone
             <div style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
               <div>
                 <label className="wp-label" htmlFor="refund-reason">Reason</label>
-                <select id="refund-reason" className="wp-select" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: "100%" }}>
-                  {REASONS.map((r) => <option key={r}>{r}</option>)}
-                </select>
+                <ThemedSelect id="refund-reason" className="wp-select" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: "100%" }}>
+                  {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </ThemedSelect>
               </div>
               <label className="wp-check">
                 <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} disabled={!unitsSelected} />
