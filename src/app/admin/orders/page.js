@@ -234,6 +234,7 @@ export default function AdminOrdersPage() {
     Failed: "wp-st-failed",
     Refunded: "wp-st-refunded",
     "Partially Refunded": "wp-st-refunded",
+    Cancelled: "wp-st-cancelled",
   };
 
   const allSelected = selectedIds.length > 0 && selectedIds.length === displayedOrders.length;
