@@ -49,7 +49,7 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
 
   const image = getAbsoluteUrl(product.images?.[0] || product.image);
 
-  const handleAdd = () => {
+  const handleAdd = (e) => {
     if (!canAdd) return;
 
     let price = product.price;
@@ -71,7 +71,8 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
       }
     }
 
-    onConfirm({ ...product, price, compareAtPrice, image: itemImage, sku, selectedOptions });
+    // The event lets the caller run the fly-to-cart animation from this modal's button and photo.
+    onConfirm({ ...product, price, compareAtPrice, image: itemImage, sku, selectedOptions }, e);
     setAdded(true);
     setTimeout(() => {
       onClose();
@@ -88,7 +89,7 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-black shrink-0">
           <div className="w-14 h-14 rounded-[var(--radius,0px)] overflow-hidden bg-[var(--secondary)] border border-black/10 shrink-0">
-            <img src={image} alt={product.name} className="w-full h-full object-cover" />
+            <img data-modal-photo src={image} alt={product.name} className="w-full h-full object-cover" />
           </div>
           <div className="min-w-0 flex-1">
             <p

@@ -581,7 +581,13 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
             isOpen={m2mOpen}
             onClose={() => setM2mOpen(false)}
             onAddToCart={(cartItem) => {
-              addToCart(cartItem, true);
+              // Same as Add to cart: fly the product photo into the cart icon first, then open the drawer.
+              addToCart(cartItem, false);
+              const photoEl = document.querySelector("[data-product-photo]");
+              flyToCart({
+                photoEl,
+                cutoutUrl: photoEl?.getAttribute("data-photo-main") === "1" ? product.transparentImage || undefined : undefined,
+              }).then(() => setIsCartOpen(true));
             }}
           />
           <CustomizeProductModal

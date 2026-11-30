@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ShoppingBag, Eye, Star } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useCart } from "@/context/CartContext";
 import { getProductUrl } from "@/lib/routes";
 import { trackSelectItem } from "@/lib/analytics";
@@ -16,6 +16,7 @@ export default function ProductCard({ product, listName = "Product List" }) {
   const [isHovered, setIsHovered] = useState(false);
   const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const cardRef = useRef(null);
   const { addToCart, setIsCartOpen } = useCart();
   const router = useRouter();
 
@@ -42,20 +43,30 @@ export default function ProductCard({ product, listName = "Product List" }) {
     } else if (needsOptions) {
       setIsOptionsModalOpen(true);
     } else {
-      const button = e.currentTarget;
-      if (isFlying(button)) return; // double click while the photo is still flying
-      addToCart(product, false);
-      // Fly whichever card photo is showing (hover swaps to the second photo); the cut-out matches the main one only.
-      const photos = [...(button.closest("[data-product-card]")?.querySelectorAll("[data-card-photo]") || [])];
-      const photoEl = photos.find((p) => Number(getComputedStyle(p).opacity) > 0.5) || photos[0];
-      const showingMain = photoEl?.getAttribute("data-photo-main") === "1";
-      flyToCart({
-        button,
-        photoEl,
-        cutoutUrl: showingMain ? product.transparentImage || undefined : undefined,
-        clickPoint: e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined,
-      }).then(() => setIsCartOpen(true));
+      addAndFly(product, e);
     }
+  };
+
+  // Add without opening the drawer, fly the photo into the header cart icon, then open the drawer once it lands.
+  // From the card: fly whichever card photo is showing (hover swaps to the second photo). From the size picker:
+  // fly the picker's own photo (the one the shopper is looking at). The cut-out is used only for the main photo.
+  const addAndFly = (item, e) => {
+    const button = e?.currentTarget || null;
+    if (isFlying(button)) return; // double click while the photo is still flying
+    addToCart(item, false);
+    let photoEl = button?.closest("[role=dialog], .fixed")?.querySelector("[data-modal-photo]") || null;
+    let showingMain = !!photoEl;
+    if (!photoEl) {
+      const photos = [...(cardRef.current?.querySelectorAll("[data-card-photo]") || [])];
+      photoEl = photos.find((p) => Number(getComputedStyle(p).opacity) > 0.5) || photos[0] || null;
+      showingMain = photoEl?.getAttribute("data-photo-main") === "1";
+    }
+    flyToCart({
+      button,
+      photoEl,
+      cutoutUrl: showingMain ? product.transparentImage || undefined : undefined,
+      clickPoint: e && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : undefined,
+    }).then(() => setIsCartOpen(true));
   };
 
   const getAbsoluteUrl = (url) => {
@@ -71,6 +82,7 @@ export default function ProductCard({ product, listName = "Product List" }) {
 
   return (
     <div
+      ref={cardRef}
       data-product-card
       className="group cursor-pointer w-full"
       onMouseEnter={() => setIsHovered(true)}
@@ -177,7 +189,7 @@ export default function ProductCard({ product, listName = "Product List" }) {
           product={product}
           isOpen={isOptionsModalOpen}
           onClose={() => setIsOptionsModalOpen(false)}
-          onConfirm={(cartItem) => addToCart(cartItem)}
+          onConfirm={(cartItem, e) => addAndFly(cartItem, e)}
         />,
         document.body
       )}
