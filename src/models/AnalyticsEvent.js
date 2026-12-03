@@ -5,6 +5,7 @@ const ItemSchema = new mongoose.Schema({
   item_name: String,
   item_category: String,
   item_category_id: String,
+  item_variant: String, // size / colour the shopper picked (e.g. "XL / Black")
   productId: String,
   price: Number,
   quantity: Number,

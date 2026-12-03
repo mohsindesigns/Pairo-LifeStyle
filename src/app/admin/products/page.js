@@ -5,13 +5,14 @@ import { Image as ImageIcon, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRi
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { Page, PageHeader, Notice, Skeleton, formatDate, formatMoney } from "@/components/admin/ui";
+import { Page, PageHeader, Notice, Skeleton, formatDate, formatMoney, timeAgo } from "@/components/admin/ui";
 import { getProductUrl } from "@/lib/routes";
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { paginate, parseRequiredPrice, slugify } from "@/lib/admin-products-utils";
 import { confirmSlugChange } from "@/components/admin/slugChange";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import CartHistoryDialog from "@/components/admin/products/CartHistoryDialog";
 
 export default function AdminProducts() {
   const { showConfirm } = usePopup();
@@ -34,6 +35,10 @@ export default function AdminProducts() {
   const [bulkAction, setBulkAction] = useState("Bulk actions");
   const [counts, setCounts] = useState({ all: 0, published: 0, draft: 0, trash: 0 });
   const [page, setPage] = useState(1);
+  // "Added to cart" column: per-product add-to-cart analytics (src/lib/productCartStats-server.js)
+  const [cartStats, setCartStats] = useState(null); // null while loading, {} when there is none
+  const [sortByCart, setSortByCart] = useState(false);
+  const [cartHistoryFor, setCartHistoryFor] = useState(null); // { id, name } of the product whose history is open
 
   // Any change to what is listed (filters, search, view) goes back to page 1 and drops the selection
   const resetPaging = () => {
@@ -313,6 +318,15 @@ export default function AdminProducts() {
     });
   }, [fetchProducts, fetchCategories]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/products/cart-stats")
+      .then((res) => (res.ok ? res.json() : { stats: {} }))
+      .then((json) => { if (!cancelled) setCartStats(json?.stats || {}); })
+      .catch(() => { if (!cancelled) setCartStats({}); });
+    return () => { cancelled = true; };
+  }, []);
+
   const filteredProducts = products.filter(p => {
     const nameMatch = p.name?.toLowerCase().includes(searchTerm.toLowerCase());
     const skuMatch = p.sku?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -333,7 +347,14 @@ export default function AdminProducts() {
     return matchesSearch && matchesCategory && matchesStock && matchesType;
   });
 
-  const { items: pageProducts, page: currentPage, totalPages } = paginate(filteredProducts, page);
+  // Sorting by "Added to cart": most added first, then most recently added.
+  const listedProducts = sortByCart && cartStats
+    ? [...filteredProducts].sort((a, b) => {
+        const sa = cartStats[a._id] || {}, sb = cartStats[b._id] || {};
+        return (sb.adds || 0) - (sa.adds || 0) || new Date(sb.lastAt || 0) - new Date(sa.lastAt || 0);
+      })
+    : filteredProducts;
+  const { items: pageProducts, page: currentPage, totalPages } = paginate(listedProducts, page);
   const visibleIds = pageProducts.map(p => p._id);
   const allSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
   const someSelected = visibleIds.some(id => selectedIds.includes(id));
@@ -413,6 +434,16 @@ export default function AdminProducts() {
       <th scope="col" className="wp-hide-sm">SKU</th>
       <th scope="col" className="wp-hide-sm">Stock</th>
       <th scope="col" className="wp-hide-sm wp-num">Price</th>
+      <th scope="col" className="wp-hide-sm wp-num" aria-sort={sortByCart ? "descending" : "none"}>
+        <button
+          type="button"
+          onClick={() => { setSortByCart((v) => !v); resetPaging(); }}
+          title={sortByCart ? "Back to the default order" : "Sort by most added to cart"}
+          style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}
+        >
+          Added to cart{sortByCart ? " ▼" : ""}
+        </button>
+      </th>
       <th scope="col" className="wp-hide-sm">Categories</th>
       <th scope="col">Status</th>
       <th scope="col" className="wp-hide-sm">{view === "trash" ? "Trashed" : "Date"}</th>
@@ -574,13 +605,14 @@ export default function AdminProducts() {
                   <td className="wp-hide-sm"><Skeleton height={14} width={60} /></td>
                   <td className="wp-hide-sm"><Skeleton height={14} width={70} /></td>
                   <td className="wp-hide-sm"><Skeleton height={14} width={60} style={{ marginLeft: "auto" }} /></td>
+                  <td className="wp-hide-sm"><Skeleton height={14} width={40} style={{ marginLeft: "auto" }} /></td>
                   <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                   <td><Skeleton height={22} width={70} /></td>
                   <td className="wp-hide-sm"><Skeleton height={14} width={80} /></td>
                 </tr>
               ))
             ) : pageProducts.length === 0 ? (
-              <tr><td colSpan={9} className="wp-empty" style={{ padding: "14px 10px" }}>{emptyText}</td></tr>
+              <tr><td colSpan={10} className="wp-empty" style={{ padding: "14px 10px" }}>{emptyText}</td></tr>
             ) : (
               pageProducts.map((p) => (
                 <tr key={p._id} className={selectedIds.includes(p._id) ? "is-selected" : undefined}>
@@ -635,6 +667,26 @@ export default function AdminProducts() {
                   </td>
                   <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
                     <span className="wp-price"><ins>{formatMoney(p.price)}</ins></span>
+                  </td>
+                  <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
+                    {cartStats === null ? (
+                      <Skeleton height={14} width={32} style={{ marginLeft: "auto" }} />
+                    ) : (() => {
+                      const cs = cartStats[p._id];
+                      if (!cs?.adds) return <span className="wp-muted" title="Not added to cart yet">0</span>;
+                      return (
+                        <button
+                          type="button"
+                          className="wp-link"
+                          onClick={() => setCartHistoryFor({ id: p._id, name: p.name })}
+                          title={`Added to cart ${cs.adds} time${cs.adds === 1 ? "" : "s"} by ${cs.visitors} shopper${cs.visitors === 1 ? "" : "s"}. Click for the full history.`}
+                          style={{ background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer", textAlign: "right" }}
+                        >
+                          <strong>{cs.adds}</strong>
+                          <div className="wp-muted wp-small">{cs.adds30} in 30d · {timeAgo(cs.lastAt)}</div>
+                        </button>
+                      );
+                    })()}
                   </td>
                   <td className="wp-hide-sm">
                     {(() => {
@@ -733,6 +785,14 @@ export default function AdminProducts() {
             </div>
           </div>
         </div>
+      )}
+
+      {cartHistoryFor && (
+        <CartHistoryDialog
+          productId={cartHistoryFor.id}
+          productName={cartHistoryFor.name}
+          onClose={() => setCartHistoryFor(null)}
+        />
       )}
     </Page>
     </RequirePermission>

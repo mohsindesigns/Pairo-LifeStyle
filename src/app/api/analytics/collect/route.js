@@ -69,6 +69,7 @@ async function buildItems(rawItems) {
     item_id: str(String(i?.item_id ?? ""), 80),
     item_name: str(String(i?.item_name ?? ""), 200),
     item_category: str(String(i?.item_category ?? ""), 120),
+    item_variant: str(String(i?.item_variant ?? ""), 120), // size / colour, shown in the admin cart history
     price: num(i?.price),
     quantity: Math.max(1, Math.min(999, num(i?.quantity) || 1)),
     position: num(i?.position),
