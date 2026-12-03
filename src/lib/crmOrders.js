@@ -65,6 +65,8 @@ export function formatCrmOrder(o) {
       image: item.image,
       priceAtPurchase: item.priceAtPurchase,
       quantity: item.quantity,
+      // Units refunded through the item refund flow. quantity stays as ordered, so the CRM shows both.
+      refundedQuantity: item.refundedQuantity || 0,
       selectedVariant: item.selectedVariant || null,
       madeToMeasure: item.madeToMeasure?.enabled ? item.madeToMeasure : null,
       customization: item.customization?.enabled ? item.customization : null,
