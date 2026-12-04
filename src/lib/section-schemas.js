@@ -188,18 +188,15 @@ export const SECTION_SCHEMAS = {
   new_year_sale: {
     name: "New Year Sale",
     icon: "Sparkles",
-    // The discount (e.g. "30% off") and the countdown come from the live site-wide coupon (Admin → Coupons →
-    // "Apply automatically site-wide"). With no such coupon live, the fallback percentage is shown if set,
-    // otherwise the section hides itself so it never advertises a discount shoppers won't get.
+    // A full-width wavy band: heading, one line, countdown, one button. The discount (e.g. "30% Off") and the
+    // countdown come from the live site-wide coupon (Admin → Coupons → "Apply automatically site-wide"). With no
+    // such coupon live, the fallback figure is used if set, otherwise the section hides itself.
     fields: [
-      { name: "eyebrow", label: "Small label (the year is added automatically)", type: "text" },
-      { name: "heading", label: "Heading", type: "text" },
-      { name: "subheading", label: "Paragraph text", type: "textarea" },
-      { name: "image", label: "Image (shown in an arch; leave empty for a typographic design)", type: "image" },
-      { name: "ctaText", label: "Main button label", type: "text" },
-      { name: "ctaLink", label: "Main button link", type: "text" },
-      { name: "secondaryText", label: "Second link label", type: "text" },
-      { name: "secondaryLink", label: "Second link URL", type: "text" },
+      { name: "eyebrow", label: "Sale name (default: the coupon's sale name)", type: "text" },
+      { name: "heading", label: "Heading (default: \"<Sale name>: 30% Off\")", type: "text" },
+      { name: "subheading", label: "Text under the heading", type: "textarea" },
+      { name: "ctaText", label: "Button label (default: Shop now)", type: "text" },
+      { name: "ctaLink", label: "Button link (default: /shop)", type: "text" },
       { name: "showCountdown", label: "Countdown to the sale's end date", type: "select", options: [
         { label: "Show", value: "show" },
         { label: "Hide", value: "hide" }
