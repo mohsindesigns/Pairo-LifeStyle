@@ -6,6 +6,7 @@ import Affiliate from "@/models/Affiliate";
 import Product from "@/models/Product";
 import Engine from "@/lib/promotionEngine/Engine";
 import { validateLegacyDiscount, calculateEligibleSubtotal, hashFingerprint, applyDiscountCap } from "@/lib/couponValidator";
+import { evaluateAutoDiscount } from "@/lib/autoDiscount";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
 import { shippingService } from "@/services/shipping/ShippingService";
 
@@ -169,9 +170,21 @@ export async function computeAuthoritativeCheckout({
     }
   }
 
-  if (finalAppliedPromotions.length === 0 && financials.promoCode) {
+  // No code on the order and no automatic promotion: the site-wide automatic coupon (if one is live and this cart
+  // qualifies) applies on its own, through the same validation + usage counting below as a typed code. Picked up
+  // here so the charge always includes it, even if the checkout page sent no code.
+  let promoCodeToUse = financials.promoCode;
+  let autoApplied = false;
+  if (!promoCodeToUse && finalAppliedPromotions.length === 0) {
+    const auto = await evaluateAutoDiscount({
+      cartSubtotal: authoritativeSubtotal, items, userId: orderUserId, email: checkoutEmail, ip: ipAddress, session: mongoSession,
+    });
+    if (auto?.applied) { promoCodeToUse = auto.discount.code; autoApplied = true; }
+  }
+
+  if (finalAppliedPromotions.length === 0 && promoCodeToUse) {
     const legacyDiscount = await withSession(Discount.findOne({
-      code: financials.promoCode.toUpperCase().trim(),
+      code: promoCodeToUse.toUpperCase().trim(),
       isActive: true,
       isDeleted: false
     }), mongoSession);
@@ -214,7 +227,10 @@ export async function computeAuthoritativeCheckout({
           { session: mongoSession, new: true }
         );
         if (!updatedDiscount) {
-          throw new Error("Promo code usage limit has been reached.");
+          // Never charge full price silently after the cart showed the sale: stop with a clear message instead.
+          throw new Error(legacyDiscount.autoApply
+            ? `The ${legacyDiscount.autoApplyLabel?.trim() || "site-wide sale"} has just reached its limit. Please review your total and try again.`
+            : "Promo code usage limit has been reached.");
         }
       } else {
         await Discount.updateOne(
@@ -228,11 +244,13 @@ export async function computeAuthoritativeCheckout({
     finalAppliedPromotions = [{
       promotionId: legacyDiscount._id,
       code: legacyDiscount.code,
-      title: `Discount Code: ${legacyDiscount.code}`,
+      title: legacyDiscount.autoApply ? (legacyDiscount.autoApplyLabel?.trim() || "Site-wide sale") : `Discount Code: ${legacyDiscount.code}`,
       type: legacyDiscount.type,
       value: legacyDiscount.value,
       discountAmount: finalDiscountTotal,
-      explanation: `Legacy discount code ${legacyDiscount.code} applied`,
+      explanation: legacyDiscount.autoApply
+        ? `Site-wide sale ${legacyDiscount.code} applied${autoApplied ? " automatically" : ""}`
+        : `Legacy discount code ${legacyDiscount.code} applied`,
       isLegacy: true
     }];
   }
@@ -404,6 +422,8 @@ export async function computeAuthoritativeCheckout({
     authoritativeShippingCost,
     freeShipping,
     authoritativeTax,
-    authoritativeTotal
+    authoritativeTotal,
+    // The coupon code actually applied: the one sent, or the site-wide automatic coupon picked up above.
+    appliedPromoCode: finalAppliedPromotions.find((p) => p.isLegacy)?.code || financials.promoCode || null
   };
 }

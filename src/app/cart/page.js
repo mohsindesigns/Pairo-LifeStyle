@@ -12,6 +12,7 @@ import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
+import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 
 export default function CartPage() {
   const siteData = useSiteData();
@@ -305,6 +306,7 @@ export default function CartPage() {
           {/* Right Column: Order Summary Sidebar (35% / 4 Cols) - STICKY */}
           <div className="lg:col-span-4 bg-[#FAF9F6] border border-black/[0.04] rounded-[4px] p-6 md:p-8 space-y-6 lg:sticky lg:top-28 self-start">
             <h2 className="text-xs font-bold uppercase tracking-wider text-black">Order Summary</h2>
+            <SitewideSaleNotice />
             
             <div className="space-y-4">
               <div className="flex justify-between items-center text-[12px] font-bold uppercase tracking-wider">
@@ -314,7 +316,7 @@ export default function CartPage() {
               
               {discountTotal > 0 && (
                 <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider text-black">
-                  <span>Discount ({appliedPromo?.code})</span>
+                  <span>{appliedPromo?.appliedPromotions?.find((p) => p.isSitewide)?.title || `Discount (${appliedPromo?.code || ""})`}</span>
                   <span className="font-mono">-${discountTotal.toLocaleString()}</span>
                 </div>
               )}
@@ -370,8 +372,11 @@ export default function CartPage() {
               {promoError && <p className="text-[10px] text-red-600 font-bold ml-1 uppercase tracking-wider">{promoError}</p>}
               {appliedPromo && (
                 <div className="flex items-center justify-between px-3 py-2 bg-[#FAF9F6] rounded border border-neutral-200">
-                   <span className="text-[9px] font-bold text-black uppercase tracking-wider">Discount {appliedPromo.code || appliedPromo.appliedPromotions?.[0]?.title || ""} Applied</span>
-                   <button onClick={removePromoCode} className="text-[9px] font-bold text-black hover:underline uppercase tracking-wider">Remove</button>
+                   <span className="text-[9px] font-bold text-black uppercase tracking-wider">{appliedPromo.appliedPromotions?.find((p) => p.isSitewide) ? `${appliedPromo.appliedPromotions.find((p) => p.isSitewide).title} applied automatically` : `Discount ${appliedPromo.code || appliedPromo.appliedPromotions?.[0]?.title || ""} Applied`}</span>
+                   {/* The site-wide sale has nothing to remove: removing it would only re-apply it. */}
+                   {!appliedPromo.appliedPromotions?.some((p) => p.isSitewide) && (
+                     <button onClick={removePromoCode} className="text-[9px] font-bold text-black hover:underline uppercase tracking-wider">Remove</button>
+                   )}
                 </div>
               )}
             </div>

@@ -11,10 +11,13 @@ import { useSiteData } from "@/context/SiteContext";
 import Link from "next/link";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout } from "@/lib/analytics";
+import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 
 export default function CartDrawer() {
   const siteData = useSiteData();
-  const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount } = useCart();
+  const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount, appliedPromo, discountTotal } = useCart();
+  // The site-wide automatic sale, when applied: shown as its own line so the drawer total matches the notice.
+  const sitewidePromo = appliedPromo?.appliedPromotions?.find((p) => p.isSitewide);
   const shippingEstimate = useShippingEstimate();
   const freeShipLeft = amountToFreeShipping(shippingEstimate, (cartSubtotal || 0) - (affiliateDiscountAmount || 0));
 
@@ -179,11 +182,18 @@ export default function CartDrawer() {
             {/* Footer - Professional & Compact */}
             {cartItems.length > 0 && (
               <div className="p-6 space-y-4 bg-white border-t border-black/[0.03]">
+                <SitewideSaleNotice compact />
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Subtotal</span>
                     <span className="text-lg font-bold heading-font tracking-tight">${formatMoney(cartSubtotal)}</span>
                   </div>
+                  {sitewidePromo && discountTotal > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-black uppercase tracking-widest font-bold text-[10px]">{sitewidePromo.title}</span>
+                      <span className="text-[12px] font-bold text-black font-mono">-${formatMoney(discountTotal)}</span>
+                    </div>
+                  )}
                   {affiliateDiscount?.type !== 'None' && affiliateDiscountAmount > 0 && (
                     <div className="flex justify-between items-center">
                       <span className="text-black uppercase tracking-widest font-bold text-[10px]">Referral Discount</span>

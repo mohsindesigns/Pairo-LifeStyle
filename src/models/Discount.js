@@ -15,6 +15,12 @@ const DiscountSchema = new mongoose.Schema({
   deletedAt: { type: Date, default: null },
   // Set when the system (not an admin) created the code, e.g. 'abandoned-cart'.
   source: { type: String, default: null, index: true },
+
+  // Site-wide automatic discount: applied to every cart with no code typed (see src/lib/autoDiscount.js), announced on
+  // the cart, cart drawer and checkout, and shown by the homepage "New Year sale" section. All the coupon's own
+  // conditions (dates, minimum spend, usage limits...) still apply. autoApplyLabel is the name shoppers see.
+  autoApply: { type: Boolean, default: false, index: true },
+  autoApplyLabel: { type: String, default: "" },
   
   // Advanced coupon conditions
   firstOrderOnly: { type: Boolean, default: false },

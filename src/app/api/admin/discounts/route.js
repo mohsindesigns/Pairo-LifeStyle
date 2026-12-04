@@ -276,7 +276,10 @@ export async function POST(req) {
       excludeSaleItems: body.excludeSaleItems !== undefined ? !!body.excludeSaleItems : false,
       specificCustomers,
       specificCustomerEmails,
-      oneRedemptionPerDevice: body.oneRedemptionPerDevice !== undefined ? !!body.oneRedemptionPerDevice : false
+      oneRedemptionPerDevice: body.oneRedemptionPerDevice !== undefined ? !!body.oneRedemptionPerDevice : false,
+      // Site-wide automatic discount (src/lib/autoDiscount.js). A duplicate never starts automatic.
+      autoApply: isDuplicate ? false : !!body.autoApply,
+      autoApplyLabel: String(body.autoApplyLabel || "").trim().slice(0, 60)
     };
 
     if (data.type === "percentage" && data.value > 100) {
@@ -416,6 +419,8 @@ export async function PUT(req) {
 
     const isValidObjectId = (id) => typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id);
 
+    if (body.autoApply !== undefined) discount.autoApply = !!body.autoApply;
+    if (body.autoApplyLabel !== undefined) discount.autoApplyLabel = String(body.autoApplyLabel || "").trim().slice(0, 60);
     if (body.firstOrderOnly !== undefined) discount.firstOrderOnly = !!body.firstOrderOnly;
     if (body.userRegistrationRequired !== undefined) discount.userRegistrationRequired = !!body.userRegistrationRequired;
     if (body.newsletterSubscribedOnly !== undefined) discount.newsletterSubscribedOnly = !!body.newsletterSubscribedOnly;

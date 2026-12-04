@@ -201,7 +201,7 @@ export async function createOrderFromCheckoutPayload(payload, {
           affiliateDiscountAmount,
           total:                 authoritativeTotal,
           currency:              financials.currency || 'USD',
-          promoCode:             financials.promoCode || null,
+          promoCode:             financials.promoCode || pricing.appliedPromoCode || null,
           appliedPromotions:     finalAppliedPromotions
         },
         customer: {

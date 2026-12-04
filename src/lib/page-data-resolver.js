@@ -225,6 +225,13 @@ export async function resolvePageSections(sections) {
          }
       }
 
+      // New Year sale: the live site-wide automatic coupon drives the "% off" and the countdown.
+      if (section.type === 'new_year_sale') {
+         const { getActiveAutoDiscount, publicAutoDiscount } = await import("@/lib/autoDiscount");
+         const live = publicAutoDiscount(await getActiveAutoDiscount());
+         config.liveDiscount = live ? JSON.parse(JSON.stringify(live)) : null;
+      }
+
       // Resolve Category Showcase Data
       if (section.type === 'category_showcase') {
         let categories = [];

@@ -12,6 +12,7 @@ export const SECTION_REGISTRY = {
   blog_grid: dynamic(() => import("@/components/home/BlogSection")),
   testimonials: dynamic(() => import("@/components/home/Testimonials")),
   rack_3d: dynamic(() => import("@/components/home/Rack3DSection")),
+  new_year_sale: dynamic(() => import("@/components/home/NewYearSale")),
   about_hero: dynamic(() => import("@/components/sections/AboutHero")),
   story_section: dynamic(() => import("@/components/sections/StorySection")),
   studio_gallery: dynamic(() => import("@/components/sections/StudioGallery")),

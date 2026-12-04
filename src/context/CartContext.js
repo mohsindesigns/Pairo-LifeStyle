@@ -58,6 +58,11 @@ export function CartProvider({ children }) {
   }, [cartItems, storageKey]);
 
   const [appliedPromo, setAppliedPromo] = useState(null);
+  // The site-wide automatic sale (Admin → Coupons → "Apply automatically site-wide") as /api/coupons/validate last
+  // reported it for this cart: { label, type, value, minPurchase, endDate, applied, amount?, reason? }, or null.
+  const [autoDiscount, setAutoDiscount] = useState(null);
+  // Bumped to re-run the promotion check right away (e.g. after removing a code, so a site-wide sale takes over).
+  const [promoRefresh, setPromoRefresh] = useState(0);
   const [selectedShipping, setSelectedShipping] = useState(null);
   const [affiliateDiscount, setAffiliateDiscount] = useState({ type: 'None', value: 0, code: null });
 
@@ -275,6 +280,7 @@ export function CartProvider({ children }) {
             })
           });
           const data = await res.json();
+          setAutoDiscount(data.autoDiscount || null);
           if (data.success) {
             if (data.appliedPromotions && data.appliedPromotions.length > 0) {
               setAppliedPromo(data);
@@ -297,9 +303,10 @@ export function CartProvider({ children }) {
       evaluatePromotions();
     } else {
       setAppliedPromo(null);
+      setAutoDiscount(null);
       setActiveRecoveryVoucher(null);
     }
-  }, [cartItems, cartSubtotal, session, pendingPromoCode, activeRecoveryVoucher]);
+  }, [cartItems, cartSubtotal, session, pendingPromoCode, activeRecoveryVoucher, promoRefresh]);
 
   // Dynamic promo discount calculation
   const discountTotal = (() => {
@@ -342,6 +349,7 @@ export function CartProvider({ children }) {
       const data = await res.json();
       if (data.success) {
         setAppliedPromo(data);
+        if (data.autoDiscount) setAutoDiscount(data.autoDiscount);
         return { success: true };
       } else {
         return { success: false, error: data.error };
@@ -481,6 +489,7 @@ export function CartProvider({ children }) {
     setAppliedPromo(null);
     clearPendingPromoCode();
     setActiveRecoveryVoucher(null);
+    setPromoRefresh((n) => n + 1); // re-check now, so a live site-wide sale applies in place of the removed code
   }, [clearPendingPromoCode]);
 
   const clearCart = useCallback(() => {
@@ -504,6 +513,7 @@ export function CartProvider({ children }) {
         cartTotal,
         clearCart,
         appliedPromo,
+        autoDiscount,
         discountTotal,
         applyPromoCode,
         removePromoCode,

@@ -16,6 +16,7 @@ import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/analytics";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 
 const STRIPE_APPEARANCE = {
   theme: "flat",
@@ -1381,6 +1382,7 @@ export default function CheckoutPage() {
 
     {/* Coupon Code Input */}
     <div className="pt-5 border-t border-neutral-200/80 space-y-2">
+      <SitewideSaleNotice className="mb-3" />
       <div className="flex gap-2">
         <input
           type="text"
@@ -1402,8 +1404,12 @@ export default function CheckoutPage() {
       {appliedPromo && (
         <div className="flex items-center justify-between px-3 py-2 bg-[#FAF9F6] border border-neutral-200 rounded-[3px]">
           <span className="text-xs font-bold text-black uppercase tracking-wider">
-            Discount ({appliedPromo.code || appliedPromo.appliedPromotions?.[0]?.title || "Promotion"}) Applied
+            {appliedPromo.appliedPromotions?.find((p) => p.isSitewide)
+              ? `${appliedPromo.appliedPromotions.find((p) => p.isSitewide).title} applied automatically`
+              : <>Discount ({appliedPromo.code || appliedPromo.appliedPromotions?.[0]?.title || "Promotion"}) Applied</>}
           </span>
+          {/* The site-wide sale has nothing to remove: removing it would only re-apply it. */}
+          {!appliedPromo.appliedPromotions?.some((p) => p.isSitewide) && (
           <button
             type="button"
             onClick={removePromoCode}
@@ -1411,6 +1417,7 @@ export default function CheckoutPage() {
           >
             Remove
           </button>
+          )}
         </div>
       )}
     </div>
@@ -1424,7 +1431,7 @@ export default function CheckoutPage() {
 
       {discountTotal > 0 && (
         <div className="flex justify-between items-center text-black font-semibold">
-          <span>Discount</span>
+          <span>{appliedPromo?.appliedPromotions?.find((p) => p.isSitewide)?.title || "Discount"}</span>
           <span className="font-mono">-${money(discountTotal)}</span>
         </div>
       )}

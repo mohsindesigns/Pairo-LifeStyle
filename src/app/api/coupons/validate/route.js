@@ -9,6 +9,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { validateLegacyDiscount, calculateEligibleSubtotal, applyDiscountCap } from "@/lib/couponValidator";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { hashRecoveryToken, isWellFormedRecoveryToken, RECOVERY_TOKEN_TTL_MS } from "@/lib/abandonedCartRecovery";
+import { evaluateAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
 
 // Resolves the email an abandoned-cart recovery link belongs to, server-side only: the token (sent only in that
 // shopper's own email) is the proof, so their personal, email-locked voucher can apply the moment the link opens —
@@ -130,19 +131,24 @@ export async function POST(req) {
             : discount.value;
           discountAmount = applyDiscountCap(discount, Math.min(discountAmount, eligibleSubtotal));
 
+          // The site-wide automatic coupon sent back as a code (checkout re-checks it once an email is typed):
+          // keep it labelled as the sale so the cart / checkout notice stays.
+          const sitewide = discount.autoApply ? publicAutoDiscount(discount) : null;
           return NextResponse.json({
             success: true,
             code: discount.code,
             isAutomatic: false,
             appliedPromotions: [{
               code: discount.code,
-              title: `Discount Code: ${discount.code}`,
+              title: sitewide ? sitewide.label : `Discount Code: ${discount.code}`,
               type: discount.type,
               value: discount.value,
-              discountAmount
+              discountAmount,
+              ...(sitewide ? { isSitewide: true } : {})
             }],
             discountAmount,
-            isLegacy: true
+            isLegacy: true,
+            ...(sitewide ? { autoDiscount: { ...sitewide, applied: true, amount: discountAmount } } : {})
           });
       }
 
@@ -165,7 +171,32 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid or expired promo code" }, { status: 404 });
     }
 
-    // If no coupon code was entered, return any applied automatic promotions
+    // No code entered: the site-wide automatic coupon (Admin → Coupons → "Apply automatically site-wide") applies on
+    // its own when it saves more than the engine's automatic promotions. Either way the response says whether it
+    // applied, and why not (e.g. minimum spend), so the cart and checkout can tell the shopper.
+    const auto = await evaluateAutoDiscount({ cartSubtotal, items, userId, email, ip: ipAddress });
+    const engineTotal = engineResults.discountTotal || 0;
+    if (auto?.applied && auto.amount > engineTotal) {
+      return NextResponse.json({
+        success: true,
+        code: auto.discount.code,
+        isAutomatic: true,
+        appliedPromotions: [{
+          code: auto.discount.code,
+          title: auto.info.label,
+          type: auto.discount.type,
+          value: auto.discount.value,
+          discountAmount: auto.amount,
+          isAutomatic: true,
+          isSitewide: true
+        }],
+        discountAmount: auto.amount,
+        freeShipping: false,
+        isLegacy: true,
+        autoDiscount: { ...auto.info, applied: true, amount: auto.amount }
+      });
+    }
+
     return NextResponse.json({
       success: true,
       code: null,
@@ -173,7 +204,8 @@ export async function POST(req) {
       appliedPromotions: engineResults.appliedPromotions,
       discountAmount: engineResults.discountTotal,
       freeShipping: engineResults.freeShipping,
-      isEnterprise: true
+      isEnterprise: true,
+      ...(auto ? { autoDiscount: { ...auto.info, applied: false, reason: auto.applied ? "" : auto.reason } } : {})
     });
 
   } catch (error) {

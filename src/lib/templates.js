@@ -22,7 +22,8 @@ export const TEMPLATE_REGISTRY = {
       "category_showcase",
       "blog_grid",
       "testimonials",
-      "rack_3d"
+      "rack_3d",
+      "new_year_sale"
     ],
     defaultSections: [
       { type: "hero_slider", config: {} },

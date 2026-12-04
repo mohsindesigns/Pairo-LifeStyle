@@ -35,7 +35,9 @@ const EMPTY_FORM = {
   minQuantity: "",
   excludeSaleItems: false,
   specificCustomerEmails: "",
-  oneRedemptionPerDevice: false
+  oneRedemptionPerDevice: false,
+  autoApply: false,
+  autoApplyLabel: ""
 };
 
 function ShareCouponModal({ discount, onClose }) {
@@ -170,7 +172,9 @@ function CouponsContent() {
       minQuantity: discount.minQuantity ?? "",
       excludeSaleItems: !!discount.excludeSaleItems,
       specificCustomerEmails: deriveCustomerEmailsString(discount),
-      oneRedemptionPerDevice: !!discount.oneRedemptionPerDevice
+      oneRedemptionPerDevice: !!discount.oneRedemptionPerDevice,
+      autoApply: !!discount.autoApply,
+      autoApplyLabel: discount.autoApplyLabel || ""
     });
 
     setShowForm(true);
@@ -765,6 +769,46 @@ function CouponsContent() {
                       />
                       <span className="wp-hint">Leave blank for no expiration.</span>
                     </div>
+
+                    <div className="wp-frow">
+                      <span className="wp-flabel">Site-wide sale</span>
+                      <label className="wp-check">
+                        <input
+                          type="checkbox"
+                          checked={!!formData.autoApply}
+                          onChange={(e) => setFormData({
+                            ...formData,
+                            autoApply: e.target.checked,
+                            // A site-wide sale should keep applying to returning customers.
+                            ...(e.target.checked ? { unlimitedPerCustomer: true } : {}),
+                            autoApplyLabel: formData.autoApplyLabel || (e.target.checked ? "New Year Sale" : ""),
+                          })}
+                        />
+                        <span>Apply automatically site-wide (no code needed)</span>
+                      </label>
+                      <span className="wp-hint">
+                        Every cart gets this discount on its own, and shoppers are told on the cart, cart drawer and checkout.
+                        All the other settings here still apply (dates, minimum spend, products, limits). Ticking this also
+                        sets &ldquo;Usage limit per customer&rdquo; to unlimited, so returning customers keep the sale.
+                        The homepage &ldquo;New Year sale&rdquo; section shows the live discount from this coupon.
+                      </span>
+                    </div>
+
+                    {formData.autoApply && (
+                      <div className="wp-frow">
+                        <label htmlFor="coupon-auto-label" className="wp-flabel">Sale name shoppers see</label>
+                        <input
+                          id="coupon-auto-label"
+                          type="text"
+                          maxLength={60}
+                          placeholder="New Year Sale"
+                          className="wp-input"
+                          value={formData.autoApplyLabel}
+                          onChange={(e) => setFormData({ ...formData, autoApplyLabel: e.target.value })}
+                        />
+                        <span className="wp-hint">Shown as e.g. &ldquo;New Year Sale: 30% off applied&rdquo;. If several site-wide coupons are live, the biggest one applies.</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Usage restriction */}
@@ -1315,6 +1359,9 @@ function CouponsContent() {
                         >
                           {d.code}
                         </button>
+                        {d.autoApply && (
+                          <span className="wp-pill wp-pill-sm wp-st-published" title={`Applies automatically site-wide as "${d.autoApplyLabel || "Site-wide sale"}"`}>Auto · site-wide</span>
+                        )}
                         {d.stripeSyncStatus === "synced" && (
                           <span title="Synced to Stripe" role="img" aria-label="Synced to Stripe" style={{ color: "#2f6f1a", display: "inline-flex" }}><CreditCard className="w-3.5 h-3.5" aria-hidden="true" /></span>
                         )}
