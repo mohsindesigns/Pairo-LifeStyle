@@ -104,6 +104,8 @@ export const MENUS = [
   { id: "settings", title: "Settings", icon: SlidersHorizontal, items: [
     { href: "/admin/settings/site", label: "General", perm: "settings.view" },
     { href: "/admin/settings/tax", label: "Tax", perm: "settings.view" },
+    { href: "/admin/settings/emails", label: "Emails", perm: "settings.view" },
+    { href: "/admin/settings/notices", label: "Notices & Consent", perm: "settings.view" },
     { href: "/admin/settings/scripts", label: "Custom Scripts", perm: "scripts.view" },
     { href: "/admin/settings/logs", label: "Audit Log", perm: "settings.view" },
     { href: "/admin/trash", label: "Trash", perm: "__trash" },
