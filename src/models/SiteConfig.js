@@ -54,6 +54,8 @@ const FooterColumnSchema = new mongoose.Schema({
   pageIds: [String],
   // type=custom_links
   customLinks: [FooterCustomLinkSchema],
+  // type=newsletter: a Footer-type sign-up form (Email Marketing > Sign-up forms); empty = the plain email box
+  formId: { type: String, default: '' },
 }, { _id: false });
 
 const SiteConfigSchema = new mongoose.Schema({
@@ -113,7 +115,10 @@ const SiteConfigSchema = new mongoose.Schema({
   // ─── Social Links ──────────────────────────────────────────
   socialLinks: [SocialLinkSchema],
 
-  // ─── Site Popup Configuration ──────────────────────────────
+  // ─── Site Popup Configuration (legacy) ─────────────────────
+  // Replaced by Email Marketing > Sign-up forms: the first storefront load / forms list after the update copies this
+  // into a sign-up form once (src/lib/signupForms/server.js, ensureLegacyPopupMigrated) and records the date here.
+  signupFormsMigratedAt: { type: Date, default: null },
   popup: {
     enabled: { type: Boolean, default: false },
     // 'announcement': banner + button link. 'newsletter': an email sign-up form (subscribes the

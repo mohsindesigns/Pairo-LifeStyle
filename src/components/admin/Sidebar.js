@@ -81,6 +81,7 @@ export const MENUS = [
     { href: "/admin/marketing/automations", label: "Automations" },
     { href: "/admin/marketing/contacts", label: "Contacts" },
     { href: "/admin/marketing/lists", label: "Lists" },
+    { href: "/admin/marketing/forms", label: "Sign-up forms" },
     { href: "/admin/marketing/templates", label: "Templates" },
     { href: "/admin/marketing/messages", label: "Email Log" },
     { href: "/admin/marketing/settings", label: "Settings" },

@@ -9,6 +9,7 @@ import Blog from "@/models/Blog";
 import Page from "@/models/Page";
 import Product from "@/models/Product";
 import { getActiveSaleCountdown } from "@/lib/saleCountdown";
+import { ensureLegacyPopupMigrated, liveFormsForSite } from "@/lib/signupForms/server";
 import { SiteProvider } from "@/context/SiteContext";
 import LayoutWrapper from "@/components/layout/LayoutWrapper";
 import ScriptLoader from "@/components/common/ScriptLoader";
@@ -91,6 +92,7 @@ export default async function RootLayout({ children }) {
     footer: { sections: [{}, { links: [] }] },
     categories: { items: [] },
     popup: { enabled: false },
+    _signupForms: [],
     floatingReviews: { enabled: true, label: 'Reviews', topOffset: 50 },
     _dbCategories: [],
     _dbPages: [],
@@ -189,6 +191,15 @@ export default async function RootLayout({ children }) {
     sanitizedConfig._dbBlogs = JSON.parse(JSON.stringify(dbBlogs.map((b) => ({ _id: b._id, title: b.title, slug: b.slug }))));
     sanitizedConfig._homeBlogs = JSON.parse(JSON.stringify(dbBlogs.slice(0, 12)));
     sanitizedConfig._dbProducts = JSON.parse(JSON.stringify(dbProducts));
+
+    // Live sign-up forms (Email Marketing › Sign-up forms): popups, slide-ins, top bars, footer and page-section forms.
+    // The first load after the update also turns the old Settings › General › Popup into a form (once).
+    try {
+      await ensureLegacyPopupMigrated(config);
+      sanitizedConfig._signupForms = JSON.parse(JSON.stringify(await liveFormsForSite()));
+    } catch (err) {
+      console.error("Layout sign-up forms lookup failed:", err.message);
+    }
 
     // Countdown banner of the live sale coupon (Admin → Coupons → "Countdown banner"); null when none is on.
     try {

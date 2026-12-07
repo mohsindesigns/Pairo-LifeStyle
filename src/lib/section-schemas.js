@@ -373,6 +373,19 @@ export const SECTION_SCHEMAS = {
       { name: "buttonText", label: "Submit Button Text", type: "text" }
     ]
   },
+  signup_form: {
+    name: "Sign-up form",
+    icon: "Mail",
+    fields: [
+      { name: "formId", label: "Form (Page section forms from Email Marketing › Sign-up forms)", type: "select", options: "signup_forms" },
+      { name: "maxWidth", label: "Width", type: "select", default: "640", options: [
+        { label: "Narrow", value: "480" },
+        { label: "Medium", value: "640" },
+        { label: "Wide", value: "900" },
+        { label: "Full width", value: "full" }
+      ]}
+    ]
+  },
   rich_text: {
     name: "Rich Text Content",
     icon: "FileText",
