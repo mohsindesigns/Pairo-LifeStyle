@@ -4,6 +4,7 @@ import AbandonedCart from "@/models/AbandonedCart";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveIpLocation } from "@/lib/geoIp";
 import { recordCheckoutError, BROWSER_REASONS } from "@/lib/checkoutErrors";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 /**
  * Autosaves a snapshot of an in-progress checkout (cart + whatever contact/shipping fields
@@ -119,6 +120,12 @@ export async function POST(req) {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+
+    // Marketing (after the response): the first time this cart carries an email, capture the
+    // shopper as an abandoned-checkout lead and emit cart.abandoned once (see captureAbandonedCart).
+    if (typeof contact?.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.email.trim())) {
+      scheduleCapture("abandoned checkout", (m) => m.captureAbandonedCart(sessionKey));
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

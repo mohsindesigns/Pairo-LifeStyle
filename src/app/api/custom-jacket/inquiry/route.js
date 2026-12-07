@@ -5,6 +5,7 @@ import { sendCustomJacketConfirmation, sendCustomJacketAdminNotification } from 
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeObject, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 export async function POST(req) {
   try {
@@ -78,6 +79,17 @@ export async function POST(req) {
       sendCustomJacketConfirmation(email, firstName, inquiry.toObject()),
       sendCustomJacketAdminNotification(inquiry.toObject())
     ]).catch(err => console.error("[CustomJacket Email Error]", err.message));
+
+    // Marketing contact (after the response): a custom jacket lead, never subscribed by this form.
+    scheduleCapture("custom jacket enquiry", (m) => m.captureLead({
+      type: "custom_jacket",
+      refId: String(inquiry._id),
+      label: "Custom jacket enquiry",
+      email: inquiry.email,
+      firstName: inquiry.firstName,
+      lastName: inquiry.lastName,
+      phone: inquiry.phone,
+    }));
 
     return NextResponse.json({ success: true, id: inquiry._id }, { status: 201 });
   } catch (err) {

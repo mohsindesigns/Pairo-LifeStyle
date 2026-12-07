@@ -17,7 +17,8 @@ export const PERMISSION_MODULES = {
     PAGES: 'pages',
     SUBMISSIONS: 'submissions',
     REVIEWS: 'reviews',
-    AFFILIATES: 'affiliates'
+    AFFILIATES: 'affiliates',
+    MARKETING: 'marketing'
 };
 
 export const ACTIONS = {
@@ -63,7 +64,11 @@ export function can(staff, permissionKey) {
     const rolePermissions = role.permissions || {};
     const moduleActions = rolePermissions[module] || [];
 
-    return moduleActions.includes(action);
+    if (moduleActions.includes(action)) return true;
+
+    // Any email-marketing permission (create, edit, publish, ...) is useless without being able to
+    // open the Marketing screens, so it implies marketing.view.
+    return module === PERMISSION_MODULES.MARKETING && action === ACTIONS.VIEW && moduleActions.length > 0;
 }
 
 /**
@@ -84,7 +89,11 @@ export const ALL_PERMISSIONS = {
     [PERMISSION_MODULES.PAGES]: [ACTIONS.VIEW, ACTIONS.CREATE, ACTIONS.EDIT, ACTIONS.DELETE, ACTIONS.PUBLISH],
     [PERMISSION_MODULES.SUBMISSIONS]: [ACTIONS.VIEW, 'reply', 'assign', ACTIONS.DELETE, 'export', 'manage_spam'],
     [PERMISSION_MODULES.REVIEWS]: [ACTIONS.VIEW, ACTIONS.EDIT, ACTIONS.DELETE, 'moderate'],
-    [PERMISSION_MODULES.AFFILIATES]: [ACTIONS.VIEW, ACTIONS.MANAGE, 'payouts', ACTIONS.SETTINGS]
+    [PERMISSION_MODULES.AFFILIATES]: [ACTIONS.VIEW, ACTIONS.MANAGE, 'payouts', ACTIONS.SETTINGS],
+    // Email marketing: view = see contacts, campaigns, reports and the email log; create/edit/delete =
+    // contacts, lists, templates, campaigns and automations; publish = send or schedule a campaign,
+    // switch an automation on, email a contact; settings = sender identity and delivery mode.
+    [PERMISSION_MODULES.MARKETING]: [ACTIONS.VIEW, ACTIONS.CREATE, ACTIONS.EDIT, ACTIONS.DELETE, ACTIONS.PUBLISH, ACTIONS.SETTINGS]
 };
 
 /** The role's permissions as "module.action" keys; a Super Admin role holds every permission. */

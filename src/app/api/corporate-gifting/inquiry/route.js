@@ -5,6 +5,7 @@ import { sendCorporateGiftingConfirmation, sendCorporateGiftingAdminNotification
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 const str = (v, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const urlList = (v, max) =>
@@ -87,6 +88,16 @@ export async function POST(req) {
       sendCorporateGiftingConfirmation(email, contactName, inquiry.toObject()),
       sendCorporateGiftingAdminNotification(inquiry.toObject())
     ]).catch((err) => console.error("[CorporateGifting Email Error]", err.message));
+
+    // Marketing contact (after the response): a gifting lead, never subscribed by this form.
+    scheduleCapture("corporate gifting enquiry", (m) => m.captureLead({
+      type: "corporate_gifting",
+      refId: String(inquiry._id),
+      label: `Corporate gifting: ${inquiry.company || "company"}`.slice(0, 300),
+      email: inquiry.email,
+      ...m.splitName(inquiry.contactName),
+      phone: inquiry.phone,
+    }));
 
     return NextResponse.json({ success: true, id: inquiry._id }, { status: 201 });
   } catch (err) {

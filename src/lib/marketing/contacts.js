@@ -11,7 +11,7 @@ import { emitMarketingEvent } from "./events";
 // section 2), unsubscribe / resubscribe / bounce, tags and static lists. Every change writes a
 // MarketingActivity; events go to the automation engine via emitMarketingEvent.
 
-const FORM_SOURCES = ["contact_form", "custom_jacket", "affiliate", "product_question"];
+const FORM_SOURCES = ["contact_form", "custom_jacket", "corporate_gifting", "affiliate", "product_question"];
 const MAX_IDS = 10000;
 const CHUNK = 500;
 

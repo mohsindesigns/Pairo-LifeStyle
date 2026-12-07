@@ -7,6 +7,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { newEmailToken } from "@/lib/authTokens";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -123,6 +124,16 @@ export async function POST(req) {
       verificationTokenExpiry,
     });
     console.log(`[Signup] ✨ Customer created (unverified): ${customer._id}`);
+
+    // Marketing contact (after the response), as a customer lead: sign-up is not a newsletter opt-in.
+    scheduleCapture("sign-up", (m) => m.captureLead({
+      type: "customer",
+      refId: String(customer._id),
+      label: "Account sign-up",
+      email: customer.email,
+      ...m.splitName(customer.name),
+      customerId: String(customer._id),
+    }));
 
     // Send verification email
     const siteUrl = process.env.NEXTAUTH_URL || "https://pairolifestyle.com";

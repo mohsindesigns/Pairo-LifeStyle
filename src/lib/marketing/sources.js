@@ -8,6 +8,7 @@ export const SOURCES = {
   order: { label: "Buyers (placed an order)", description: "Placed at least one order." },
   contact_form: { label: "Contact page leads", description: "Sent a message through the contact page." },
   custom_jacket: { label: "Custom jacket enquiries", description: "Sent a custom jacket enquiry." },
+  corporate_gifting: { label: "Corporate gifting requests", description: "Asked for a corporate gifting quote." },
   affiliate: { label: "Affiliate applicants", description: "Applied to the affiliate program." },
   product_question: { label: "Product questions", description: "Asked a question on a product page." },
   abandoned_cart: { label: "Abandoned checkouts", description: "Started a checkout and left before paying." },

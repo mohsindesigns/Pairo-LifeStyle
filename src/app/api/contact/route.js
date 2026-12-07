@@ -5,6 +5,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { NextResponse } from "next/server";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 /**
  * POST /api/contact
@@ -59,7 +60,7 @@ export async function POST(req) {
     }
 
     // 5. Create Verified Submission
-    await Submission.create({
+    const submission = await Submission.create({
       name: data.name,
       email: data.email,
       phone: data.phone,
@@ -70,6 +71,16 @@ export async function POST(req) {
       ipAddress: ip,
       userAgent: req.headers.get("user-agent")
     });
+
+    // Marketing contact (after the response): a lead, never subscribed by this form.
+    scheduleCapture("contact form", (m) => m.captureLead({
+      type: "contact_form",
+      refId: String(submission._id),
+      label: String(data.subject || data.sourceForm || "Contact form").slice(0, 300),
+      email: data.email,
+      ...m.splitName(data.name),
+      phone: data.phone,
+    }));
 
     return NextResponse.json({ 
       success: true, 
