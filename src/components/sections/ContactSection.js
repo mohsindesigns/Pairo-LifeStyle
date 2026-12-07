@@ -7,6 +7,7 @@ import { Mail, Phone, MapPin, ArrowRight, User, Tag, MessageSquare } from "lucid
 import { useSiteData } from "@/context/SiteContext";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 
 const InstagramIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -105,6 +106,8 @@ export default function ContactSection({
 
   const [loading, setLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  // "Email me about new arrivals and offers": unticked until the visitor ticks it.
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const turnstileRef = useRef(null);
   const [formData, setFormData] = useState({
     name: "",
@@ -156,6 +159,7 @@ export default function ContactSection({
           subject: formData.subject,
           message: messageClean,
           hp_field: formData.hp_field,
+          marketingOptIn,
           turnstileToken,
           sourcePage: window.location.pathname
         })
@@ -164,6 +168,7 @@ export default function ContactSection({
       if (res.ok && data.success) {
         toast.success(data.message || "Message sent!");
         setFormData({ name: "", email: "", subject: subjectList[0], message: "", hp_field: "" });
+        setMarketingOptIn(false);
         setTurnstileToken("");
         turnstileRef.current?.reset();
       } else {
@@ -407,6 +412,17 @@ export default function ContactSection({
                       />
                     </div>
                   </div>
+
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none ml-1">
+                    <input
+                      type="checkbox"
+                      name="marketingOptIn"
+                      checked={marketingOptIn}
+                      onChange={(e) => setMarketingOptIn(e.target.checked)}
+                      className="accent-black w-4 h-4 mt-0.5 shrink-0"
+                    />
+                    <span className="text-xs text-foreground/70 leading-relaxed">{OPT_IN_TEXT.contact}</span>
+                  </label>
 
                   <input type="text" className="hidden" value={formData.hp_field} onChange={e => setFormData({ ...formData, hp_field: e.target.value })} tabIndex="-1" autoComplete="off" />
 

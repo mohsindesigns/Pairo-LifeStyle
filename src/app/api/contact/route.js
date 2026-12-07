@@ -72,14 +72,18 @@ export async function POST(req) {
       userAgent: req.headers.get("user-agent")
     });
 
-    // Marketing contact (after the response): a lead, never subscribed by this form.
-    scheduleCapture("contact form", (m) => m.captureLead({
+    // Marketing contact (after the response): a lead, subscribed only if the box was ticked. That
+    // opt-in never lifts an earlier unsubscribe (keepSuppressed).
+    const optedIn = rawData?.marketingOptIn === true;
+    scheduleCapture("contact form", async (m) => m.captureLead({
       type: "contact_form",
       refId: String(submission._id),
       label: String(data.subject || data.sourceForm || "Contact form").slice(0, 300),
       email: data.email,
       ...m.splitName(data.name),
       phone: data.phone,
+      consent: optedIn ? await m.optInConsent("contact", ip, data.sourcePage) : undefined,
+      keepSuppressed: true,
     }));
 
     return NextResponse.json({ 
