@@ -189,12 +189,12 @@ export default function SaleCountdownBar({ preview = null }) {
   // "split" (default)
   return (
     <div ref={barRef} className={wrapClass} style={{ background: bar, color: CREAM }}>
-      <div className="flex min-h-[72px] md:h-[84px]">
-        <div className="flex-none w-[92px] md:w-[190px] flex flex-col justify-center px-3 md:px-6" style={{ background: accent, color: "#2B1A12" }}>
-          <span className="font-extrabold leading-none tracking-tight text-[22px] md:text-[34px]">
+      <div className="flex min-h-[72px] md:min-h-[84px]">
+        <div className="flex-none w-[92px] md:w-auto md:min-w-[190px] flex flex-col justify-center px-3 md:px-6 py-2" style={{ background: accent, color: "#2B1A12" }}>
+          <span className="font-extrabold leading-none tracking-tight text-[22px] md:text-[28px] xl:text-[32px] md:whitespace-nowrap">
             {cd.off}<span className="md:hidden"><br /></span><span className="hidden md:inline"> </span>OFF
           </span>
-          <span className="hidden md:block mt-1 text-xs font-semibold">{offLine}</span>
+          <span className="hidden md:block mt-1.5 text-xs font-semibold whitespace-nowrap">{offLine}</span>
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col md:flex-row md:items-center gap-1.5 md:gap-6 px-3 md:px-6 py-2 md:py-0 pr-10 md:pr-12">
