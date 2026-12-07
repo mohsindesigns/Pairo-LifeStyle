@@ -183,16 +183,21 @@ async function findPurchase(productId, { userId, orderNumber, email }) {
 
 export async function POST(req, { params }) {
   try {
-    const limited = await checkRateLimit(req, { limit: 5, window: 600, keyPrefix: "REVIEW_POST" });
-    if (!limited.success) {
-      return NextResponse.json({ error: "Too many reviews sent. Please wait a few minutes and try again." }, { status: 429 });
+    const session = await getServerSession(authOptions);
+    // Staff (signed in to the admin) can add as many reviews as they need. Shoppers get a
+    // generous per-IP limit: many people can share one IP (an office, a mobile carrier).
+    const isStaff = Boolean(session?.user?.isStaff);
+    if (!isStaff) {
+      const limited = await checkRateLimit(req, { limit: 30, window: 600, keyPrefix: "REVIEW_POST" });
+      if (!limited.success) {
+        return NextResponse.json({ error: "Too many reviews sent. Please wait a few minutes and try again." }, { status: 429 });
+      }
     }
     const rawBody = await req.json().catch(() => ({}));
     const body = sanitizeObject(rawBody);
     const resolvedParams = await params;
     const { id: paramId } = resolvedParams;
 
-    const session = await getServerSession(authOptions);
     const { rating, title, comment, customerName, recommend, guestEmail, email, orderNumber, media } = body;
 
     if (!rating || rating < 1 || rating > 5) {
@@ -258,11 +263,12 @@ export async function POST(req, { params }) {
     const reviewStatus = isSpam ? "Spam" : "Pending";
 
     // "Verified purchase" only when a real order backs it (it used to be set on every review).
-    const purchase = await findPurchase(product._id, { userId: session?.user?.id, orderNumber, email: checkEmail });
+    // Staff reviews are not tied to an order, so the one-review-per-order rule never blocks them.
+    const purchase = isStaff ? null : await findPurchase(product._id, { userId: session?.user?.id, orderNumber, email: checkEmail });
 
     const review = await Review.create({
       productId: product._id,
-      customerId: session ? session.user.id : null,
+      customerId: session && !isStaff ? session.user.id : null,
       orderId: purchase?._id || new mongoose.Types.ObjectId(),
       rating,
       title: sanitizedTitle,
