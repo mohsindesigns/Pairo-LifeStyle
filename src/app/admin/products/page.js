@@ -304,10 +304,13 @@ export default function AdminProducts() {
     const params = new URLSearchParams(urlQuery);
     const category = params.get("category");
     const status = (params.get("status") || "").toLowerCase();
+    // ?stock=low|out|in (Dashboard links) starts the list filtered by stock.
+    const stock = { low: "Low stock", out: "Out of stock", in: "In stock" }[params.get("stock")];
     const viewFromStatus = { published: "published", draft: "draft", drafts: "draft", trash: "trash", all: "all" }[status];
     Promise.resolve().then(() => {
       if (category) setSelectedCategory(category);
       if (viewFromStatus) setView(viewFromStatus);
+      if (stock) setSelectedStock(stock);
     });
   }, [urlQuery]);
 

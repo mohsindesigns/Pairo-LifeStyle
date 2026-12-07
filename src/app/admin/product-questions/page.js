@@ -8,6 +8,7 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Notice, Skeleton, formatDate } from "@/components/admin/ui";
 import { getProductUrl } from "@/lib/routes";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { urlParam } from "@/components/admin/urlParam";
 
 const PER_PAGE = 20;
 const VIEWS = [
@@ -28,7 +29,7 @@ export default function AdminProductQuestionsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const [status, setStatus] = useState("All");
+  const [status, setStatus] = useState(() => urlParam("status", ["Pending", "Approved", "Hidden"], "All"));
   const [searchTerm, setSearchTerm] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
 

@@ -8,6 +8,7 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Notice, Skeleton } from "@/components/admin/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { urlParam } from "@/components/admin/urlParam";
 
 // Helper to format date like WordPress: YYYY/MM/DD at hh:mm am/pm
 const formatDate = (dateString) => {
@@ -44,7 +45,7 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(true);
   
   // Filters & Search
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState(() => urlParam("status", ["Pending", "Approved", "Rejected", "Spam", "Trash"], "All"));
   const [ratingFilter, setRatingFilter] = useState("");
   const [searchInput, setSearchInput] = useState(""); // what is typed
   const [searchQuery, setSearchQuery] = useState(""); // what is searched (debounced / on submit)

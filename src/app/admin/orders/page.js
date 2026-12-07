@@ -8,6 +8,7 @@ import { Page, PageHeader, Notice, Skeleton, StatusPill, formatMoney, formatDate
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { urlParam } from "@/components/admin/urlParam";
 
 // "Completed" = Delivered (an order that reached its final, successful status).
 const STATUS_TABS = [
@@ -33,7 +34,8 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  // ?status=Packed etc. (Dashboard links) starts the list on that status.
+  const [statusFilter, setStatusFilter] = useState(() => urlParam("status", ["Pending", "Confirmed", "Processing", "Packed", "Shipped", "Out for Delivery", "Delivered", "Cancelled", "Refunded", "affiliate", "trash"], "all"));
   const [referralFilter, setReferralFilter] = useState("all");
   const [pagination, setPagination] = useState({ total: 0, pages: 1, currentPage: 1 });
   const [counts, setCounts] = useState(null);
