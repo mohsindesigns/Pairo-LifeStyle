@@ -9,6 +9,12 @@ import { createOrderFromCheckoutPayload } from "@/lib/checkoutFulfillment";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { recordCheckoutError, paymentLabel } from "@/lib/checkoutErrors";
+
+// Errors from our own code or the database (not a problem with the shopper's order): "Site error"
+// on Orders › Abandoned Carts. Anything else (stock, prices, promo, address…) is "Order refused".
+const SITE_ERROR_NAMES = /^(Mongo|Mongoose|MongoServer|CastError|ValidationError|VersionError|TypeError|ReferenceError|SyntaxError|RangeError)/;
+const isSiteError = (error) => SITE_ERROR_NAMES.test(String(error?.name || "")) || error?.code === 11000;
 
 export async function POST(req) {
   const correlationId = req.headers.get("x-correlation-id") || crypto.randomUUID();
@@ -17,15 +23,23 @@ export async function POST(req) {
 
   // 1. Rate Limiting (10 checkouts per minute per IP)
   const rateCheck = await checkRateLimit(req, { limit: 10, window: 60, keyPrefix: "CHECKOUT" });
-  if (!rateCheck.success) {
-    return NextResponse.json(
-      { error: `Too many checkout requests. Please wait ${rateCheck.resetIn} seconds before trying again.` },
-      { status: 429 }
-    );
-  }
-
   const rawBody = await req.json().catch(() => ({}));
   const { turnstileToken } = rawBody;
+
+  // Why an attempt failed goes on the shopper's abandoned cart (Orders › Abandoned Carts › Why not completed).
+  const sessionKey = typeof rawBody.idempotencyKey === "string" ? rawBody.idempotencyKey : "";
+  // This route places Cash on Delivery and free orders only (cards are paid through Stripe).
+  const method = paymentLabel({
+    paymentMethod: rawBody.paymentMethod || "cod",
+    expectedFree: rawBody.expectedFree === true || Number(rawBody.financials?.total) <= 0,
+  });
+  const fail = (reason, message, extra = {}) => recordCheckoutError(sessionKey, { reason, method, message, ...extra });
+
+  if (!rateCheck.success) {
+    const message = `Too many checkout requests. Please wait ${rateCheck.resetIn} seconds before trying again.`;
+    await fail("too_many", message, { detail: "Blocked by the limit of 10 checkout tries a minute" });
+    return NextResponse.json({ error: message }, { status: 429 });
+  }
 
   // A repeat of a checkout that already produced an order (a double tap, or a retry after the response was lost on a flaky
   // mobile connection) must return that order. It is answered before the captcha check, because the first request already
@@ -43,10 +57,9 @@ export async function POST(req) {
   // 2. Cloudflare Turnstile Verification
   const turnstileCheck = await verifyTurnstileToken(turnstileToken, ip);
   if (!turnstileCheck.success) {
-    return NextResponse.json(
-      { error: turnstileCheck.error || "Security check failed. Please complete the captcha." },
-      { status: 400 }
-    );
+    const message = turnstileCheck.error || "Security check failed. Please complete the captcha.";
+    await fail("security", message, { detail: turnstileToken ? "The security check answer was not accepted" : "Sent without a security check answer" });
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   const body = sanitizeObject(rawBody);
@@ -79,7 +92,9 @@ export async function POST(req) {
       if (cartIds.length) {
         const trashed = await Product.findOne({ _id: { $in: cartIds }, $or: [{ isDeleted: true }, { status: "Draft" }] }).select("name").lean().catch(() => null);
         if (trashed) {
-          return NextResponse.json({ error: `${trashed.name || "A product in your cart"} is no longer available.` }, { status: 400 });
+          const message = `${trashed.name || "A product in your cart"} is no longer available.`;
+          await fail("order_refused", message, { summary: message });
+          return NextResponse.json({ error: message }, { status: 400 });
         }
       }
 
@@ -119,9 +134,12 @@ export async function POST(req) {
       }
 
       log.error({ category: LogCategory.CHECKOUT_TRANSACTION, error: error.message }, "Checkout failed");
+      if (isSiteError(error)) await fail("site_error", error.message, { detail: `Server error (${error.name || "Error"}): ${error.message || "unknown"}` });
+      else await fail("order_refused", error.message);
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
   }
 
+  await fail("site_error", "Max retries exceeded", { detail: "The database was busy (write conflicts) on 3 tries in a row" });
   return NextResponse.json({ error: "Max retries exceeded" }, { status: 503 });
 }

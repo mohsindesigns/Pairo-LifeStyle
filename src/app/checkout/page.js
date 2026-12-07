@@ -14,6 +14,7 @@ import StripePaymentForm from "@/components/checkout/StripePaymentForm";
 import { usePopup } from "@/context/PopupContext";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/analytics";
+import { getAnalyticsIds, recordCheckoutChoice } from "@/lib/siteAnalytics";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
@@ -425,6 +426,20 @@ function SearchableDropdown({
 const money = (n) => {
   const v = Math.round((Number(n) || 0) * 100) / 100;
   return v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+};
+
+// Checkout fields by name, for "Form not finished: Email, ZIP code" on Orders › Abandoned Carts.
+const CHECKOUT_FIELD_LABELS = {
+  firstName: "First name",
+  lastName: "Last name",
+  email: "Email",
+  phone: "Phone",
+  country: "Country",
+  state: "State",
+  street: "Street address",
+  city: "City",
+  county: "County",
+  zip: "ZIP code",
 };
 
 export default function CheckoutPage() {
@@ -975,6 +990,25 @@ export default function CheckoutPage() {
     setErrors(prev => ({ ...prev, [name]: error }));
   };
 
+  // The payment method's name as staff know it (Orders › Abandoned Carts).
+  const paymentMethodLabel = () => (isFreeOrder ? "Free order" : paymentMethod === "cod" ? "Cash on Delivery" : "Card");
+  // A payment method the shopper picks (not the default the page sets): noted in their journey.
+  const pickPayment = (key) => {
+    setPaymentMethod(key);
+    recordCheckoutChoice("Payment method", key === "cod" ? "Cash on Delivery" : "Card");
+  };
+  // Why an attempt failed in the browser (form, security check, connection): on the shopper's
+  // abandoned cart, "Why not completed". Server-side failures are recorded by the server.
+  const reportCheckoutError = (entry) => {
+    if (!idempotencyKey) return;
+    fetch("/api/checkout/abandoned-cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({ sessionKey: idempotencyKey, checkoutError: { method: paymentMethodLabel(), ...entry } }),
+    }).catch(() => {});
+  };
+
   const validateForm = () => {
     const newErrors = {};
     Object.keys(formData).forEach(key => {
@@ -999,6 +1033,11 @@ export default function CheckoutPage() {
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      const keys = Object.keys(newErrors);
+      const fields = keys.map((k) => CHECKOUT_FIELD_LABELS[k] || k).join(", ");
+      const empty = keys.filter((k) => !String(formData[k] || "").trim()).length;
+      const lead = empty === keys.length ? "Missing" : empty === 0 ? "Not valid" : "Missing or not valid";
+      reportCheckoutError({ reason: "form", message: "Please check the highlighted fields.", summary: `${lead}: ${fields}`, detail: fields });
       const firstErrKey = Object.keys(newErrors)[0];
       const el = document.getElementsByName(firstErrKey)[0] || (firstErrKey === "country" ? document.querySelector('input[placeholder^="Search Country"]') : null);
       if (el) {
@@ -1009,6 +1048,7 @@ export default function CheckoutPage() {
     }
 
     if (!turnstileToken) {
+      reportCheckoutError({ reason: "security", message: "Please complete the security check before placing your order.", detail: "Pressed Pay before the security check finished" });
       showPopup({
         title: "Security Check Required",
         message: "Please complete the security check before placing your order.",
@@ -1162,6 +1202,8 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionKey: idempotencyKey,
+          // Links this cart to the shopper's visits (Orders › Abandoned Carts › View journey).
+          analytics: getAnalyticsIds(),
           items: cartItems,
           cartSubtotal,
           cartTotal,
@@ -1263,6 +1305,7 @@ export default function CheckoutPage() {
       turnstileRef.current?.reset();
       setTurnstileToken("");
       console.error(err);
+      reportCheckoutError({ reason: "connection", message: "An unexpected error occurred during checkout. Please try again.", detail: `The order request did not complete in the browser (${String(err?.message || err).slice(0, 120)})` });
       showPopup({
         title: "Order Error",
         message: "An unexpected error occurred during checkout. Please try again.",
@@ -2006,7 +2049,7 @@ export default function CheckoutPage() {
                         type="radio"
                         name="paymentMethod"
                         checked={paymentMethod === "card"}
-                        onChange={() => setPaymentMethod("card")}
+                        onChange={() => pickPayment("card")}
                         className="accent-black w-4 h-4"
                       />
                       <div className="flex items-center gap-2">
@@ -2025,7 +2068,7 @@ export default function CheckoutPage() {
                         type="radio"
                         name="paymentMethod"
                         checked={paymentMethod === "cod"}
-                        onChange={() => setPaymentMethod("cod")}
+                        onChange={() => pickPayment("cod")}
                         className="accent-black w-4 h-4"
                       />
                       <div className="flex items-center gap-2">
@@ -2078,6 +2121,7 @@ export default function CheckoutPage() {
                         }}
                         onPaymentAttempt={markPaymentSubmitted}
                         onPaymentSuccess={discardCheckoutDraft}
+                        onReportError={reportCheckoutError}
                         refreshKey={intentVersion}
                         securitySlot={paymentMethod === "card" ? securityCheck : null}
                         disabled={loadingClientSecret || isProcessing}

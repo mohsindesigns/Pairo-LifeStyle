@@ -9,7 +9,7 @@ import { IDEMPOTENCY_STORAGE_KEY } from "@/lib/checkoutStorage";
 // refreshKey: bump it after the server changed the PaymentIntent's amount, so the mounted PaymentElement re-reads it
 // (elements.fetchUpdates) instead of being torn down - which would wipe the card number the shopper already typed.
 // securitySlot: rendered directly above the pay button (the CAPTCHA, so the shopper sees it before paying).
-export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidate, onBeforeSubmit, onPaymentAttempt, onPaymentSuccess, securitySlot = null, refreshKey = 0, disabled = false }) {
+export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidate, onBeforeSubmit, onPaymentAttempt, onPaymentSuccess, onReportError, securitySlot = null, refreshKey = 0, disabled = false }) {
   const stripe = useStripe();
   const elements = useElements();
   const router = useRouter();
@@ -70,6 +70,11 @@ export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidat
 
     if (result.error) {
       setErrorMessage(result.error.message || "Payment failed. Please try again.");
+      // Unfinished card details never reach Stripe's servers, so only the browser can report them
+      // (Orders › Abandoned Carts › Why not completed). Declined cards come from the Stripe webhook.
+      if (result.error.type === "validation_error" && typeof onReportError === "function") {
+        onReportError({ reason: "form", message: result.error.message || "", summary: "Card details not finished", detail: result.error.code || "" });
+      }
       setIsSubmitting(false);
       return;
     }

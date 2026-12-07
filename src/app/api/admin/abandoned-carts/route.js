@@ -5,6 +5,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import AbandonedCart from "@/models/AbandonedCart";
 import { can } from "@/lib/rbac";
+import "@/models/Order"; // registers the model populate() needs
 import { buildAbandonedCartQuery, buildAbandonedCartCountsPipeline, emptyAbandonedCartCounts } from "./listQuery";
 
 // Same rule as trashing/restoring an order (DELETE/PUT /api/admin/orders).
@@ -28,12 +29,16 @@ export async function GET(req) {
   const skip = (page - 1) * limit;
   const search = searchParams.get("search") || "";
   const view = searchParams.get("status") || "active";
+  const reason = searchParams.get("reason") || "";
+  const stop = searchParams.get("stop") || "";
+  // One cart by id (the journey drawer's "Open the abandoned cart" link), whatever its view.
+  const id = searchParams.get("id") || "";
 
-  const query = buildAbandonedCartQuery({ view, search });
+  const query = mongoose.isValidObjectId(id) ? { _id: id } : buildAbandonedCartQuery({ view, search, reason, stop });
 
   try {
     const [items, total, countRows] = await Promise.all([
-      AbandonedCart.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit).lean(),
+      AbandonedCart.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit).populate("orderId", "orderNumber").lean(),
       AbandonedCart.countDocuments(query),
       AbandonedCart.aggregate(buildAbandonedCartCountsPipeline(search)),
     ]);

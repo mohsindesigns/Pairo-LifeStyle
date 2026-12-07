@@ -8,11 +8,14 @@ import { Page, PageHeader, Notice, Skeleton, formatMoney } from "@/components/ad
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
+import { JOURNEY_STEPS, STOP_FILTERS, cartStop } from "@/lib/journeyStage";
 
 // Read-mostly screen: the records are written by the storefront checkout. The admin can
 // view them and move them to the Trash (no Add new / Duplicate — they are shopper data).
 const VIEWS = [
   { value: "active", label: "Not Yet Completed" },
+  { value: "errors", label: "Hit an error" },
   { value: "recovered", label: "Completed (Recovered)" },
   { value: "all", label: "All" },
   { value: "trash", label: "Trash" },
@@ -39,6 +42,123 @@ const fmtDateTime = (v) => (v ? new Date(v).toLocaleString() : "—");
 // the address they typed.
 const placeOf = (loc) => (loc ? [loc.city, loc.state, loc.country].filter(Boolean).join(", ") : "");
 
+// Why a checkout attempt failed (src/lib/checkoutErrors.js): the label and its colours.
+const RED = { background: "#fcf0f1", color: "#8a2424" };
+const AMBER = { background: "#fcf9e8", color: "#6e4f00" };
+const GREY = { background: "#f0f0f1", color: "#3c434a" };
+const REASONS = {
+  card_declined: { label: "Card declined", chip: RED },
+  order_refused: { label: "Order refused", chip: AMBER },
+  form: { label: "Form not finished", chip: GREY },
+  security: { label: "Security check", chip: GREY },
+  site_error: { label: "Site error", chip: RED },
+  connection: { label: "Connection error", chip: GREY },
+  too_many: { label: "Too many attempts", chip: GREY },
+};
+const REASON_FILTERS = ["card_declined", "order_refused", "form", "security", "connection", "site_error", "too_many"];
+const reasonOf = (key) => REASONS[key] || { label: "Error", chip: GREY };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const chipStyle = (c) => ({ ...c, display: "inline-block", padding: "1px 8px", borderRadius: 3, fontWeight: 600 });
+
+// The "Stopped at" bar: one segment per step, coloured by how far the shopper got.
+const STOP_LABELS = Object.fromEntries(JOURNEY_STEPS.map((s) => [s.key, s.short]));
+function segmentColor(stop, i) {
+  if (stop.ordered) return "#00a32a";
+  if (i < stop.index) return "#2271b1";
+  if (i === stop.index) return stop.error ? "#d63638" : "#dba617";
+  return "#dcdcde";
+}
+
+/** The "Stopped at" cell: the step, the bar of steps, and a few words on what happened. */
+function StoppedAt({ item }) {
+  const stop = cartStop(item);
+  const noJourney = !item.visitorId && !stop.ordered;
+  return (
+    <>
+      <div className="wp-strong" style={stop.ordered ? { color: "#00611a" } : undefined}>{stop.short}</div>
+      <div style={{ display: "flex", gap: 3, margin: "5px 0 4px" }} aria-hidden="true">
+        {JOURNEY_STEPS.map((s, i) => <span key={s.key} style={{ width: 22, height: 6, background: segmentColor(stop, i) }} />)}
+      </div>
+      <div className="wp-muted wp-small">{stop.line}</div>
+      {noJourney && (
+        <div className="wp-muted wp-small" style={{ marginTop: 2 }}>
+          {item.journey === "none"
+            ? "No journey recorded: shopper declined analytics cookies"
+            : "No journey recorded: cart is from before journeys were linked"}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The "Why not completed" cell: the latest error's reason, its short line, and how many tries failed. */
+function WhyNotCompleted({ item, onDetails }) {
+  const last = item.lastError;
+  const count = item.errorCount || (item.checkoutErrors || []).length;
+  if (!last?.reason || !count) {
+    return item.status === "recovered"
+      ? <span className="wp-muted">No error.</span>
+      : <span className="wp-muted">No error. Left checkout without pressing Pay.</span>;
+  }
+  const r = reasonOf(last.reason);
+  const recovered = item.status === "recovered";
+  const tries = last.reason === "card_declined" ? plural(count, "failed attempt", "failed attempts") : plural(count, "attempt", "attempts");
+  const line = recovered
+    ? (last.reason === "card_declined" ? "Then paid with another card" : "Then placed the order")
+    : (last.summary || last.message);
+  return (
+    <>
+      <span style={chipStyle(r.chip)}>{r.label}</span>
+      {line && <div className={recovered ? "wp-muted" : undefined} style={{ marginTop: 4, wordBreak: "break-word" }}>{line}</div>}
+      <div className="wp-muted wp-small">
+        {[tries, last.method].filter(Boolean).join(" · ")}
+        {!recovered && (
+          <> · <button type="button" onClick={onDetails} className="wp-link" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", fontSize: "inherit" }}>see details</button></>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Every failed try at checkout, newest first, with what the shopper saw and the details for staff. */
+function CheckoutAttempts({ errors }) {
+  const list = [...(errors || [])].reverse();
+  if (!list.length) return null;
+  const cell = { padding: "6px 10px", verticalAlign: "top", textAlign: "left" };
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <h3>Checkout attempts</h3>
+      <div className="wp-table-box">
+        <table className="wp-list-table" style={{ minWidth: 760 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ ...cell, width: 150 }}>When</th>
+              <th scope="col" style={{ ...cell, width: 120 }}>Payment</th>
+              <th scope="col" style={{ ...cell, width: 140 }}>Reason</th>
+              <th scope="col" style={cell}>What the shopper saw</th>
+              <th scope="col" style={cell}>Details for staff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((e, i) => {
+              const r = reasonOf(e.reason);
+              return (
+                <tr key={i}>
+                  <td style={cell} className="wp-muted">{fmtDateTime(e.at)}</td>
+                  <td style={cell}>{e.method || "—"}</td>
+                  <td style={{ ...cell, fontWeight: 600, color: r.chip.color }}>{r.label}</td>
+                  <td style={{ ...cell, wordBreak: "break-word" }}>{e.message || "—"}</td>
+                  <td style={{ ...cell, wordBreak: "break-word" }} className="wp-muted">{e.detail || e.summary || "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function AbandonedCartsPage() {
   const { showConfirm } = usePopup();
   const [items, setItems] = useState([]);
@@ -51,6 +171,11 @@ export default function AbandonedCartsPage() {
   const [expanded, setExpanded] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkAction, setBulkAction] = useState("Bulk actions");
+  const [reasonFilter, setReasonFilter] = useState("");
+  const [stopFilter, setStopFilter] = useState("");
+  // ?cart=<id> (the journey drawer's "Open the abandoned cart" link): that one cart, opened.
+  const [onlyCart, setOnlyCart] = useState(null);
+  const [journeyCart, setJourneyCart] = useState(null);
   const searchTimer = useRef(null);
 
   const isTrash = view === "trash";
@@ -58,7 +183,9 @@ export default function AbandonedCartsPage() {
   const fetchItems = useCallback(async (page = 1) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), status: view, search });
+      const params = onlyCart
+        ? new URLSearchParams({ id: onlyCart })
+        : new URLSearchParams({ page: String(page), status: view, search, reason: reasonFilter, stop: stopFilter });
       const res = await fetch(`/api/admin/abandoned-carts?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to load abandoned carts.");
@@ -73,7 +200,27 @@ export default function AbandonedCartsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, view]);
+  }, [search, view, reasonFilter, stopFilter, onlyCart]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("cart");
+    if (id && /^[a-f0-9]{24}$/i.test(id)) {
+      Promise.resolve().then(() => { setOnlyCart(id); setExpanded(id); });
+    }
+  }, []);
+
+  const showAllCarts = () => {
+    setOnlyCart(null);
+    setExpanded(null);
+    window.history.replaceState({}, "", window.location.pathname);
+  };
+
+  // From the drawer: show that cart's details in the list (in place when it is on this page).
+  const openCartFromJourney = (id) => {
+    setJourneyCart(null);
+    if (!items.some((i) => i._id === id)) setOnlyCart(id);
+    setExpanded(id);
+  };
 
   // Live search (debounced); submitting the search form runs it immediately.
   useEffect(() => {
@@ -213,6 +360,8 @@ export default function AbandonedCartsPage() {
       <th scope="col" className="wp-hide-sm">Location</th>
       <th scope="col" className="wp-hide-sm wp-num" style={{ textAlign: "right" }}>Cart</th>
       <th scope="col">Status</th>
+      <th scope="col" style={{ minWidth: 170 }}>Stopped at</th>
+      <th scope="col" className="wp-hide-sm" style={{ minWidth: 200 }}>Why not completed</th>
       <th scope="col" className="wp-hide-sm">Last activity</th>
     </tr>
   );
@@ -247,7 +396,7 @@ export default function AbandonedCartsPage() {
       <Page>
         <PageHeader title="Abandoned Carts" actions={<Link href="/admin/abandoned-carts/emails" className="wp-btn">Recovery emails</Link>} />
         <p className="wp-desc" style={{ margin: "0 0 8px" }}>
-          Checkout sessions where a shopper started entering their details. Completed ones turned into an order. The emails sent to them, and when each goes out, are under Recovery emails.
+          Checkout sessions where a shopper started entering their details. Completed ones turned into an order. <b>&ldquo;Stopped at&rdquo;</b> is the furthest step they reached; open <b>View journey</b> to see every page and click that led there. The emails sent to them, and when each goes out, are under Recovery emails.
         </p>
 
         <nav className="wp-subsub" aria-label="Filter abandoned carts by status">
@@ -285,6 +434,26 @@ export default function AbandonedCartsPage() {
             )}
           </ThemedSelect>
           <button type="button" className="wp-btn" onClick={handleBulkAction}>Apply</button>
+          <label htmlFor="abandoned-carts-stop" className="sr-only">Stopped at</label>
+          <ThemedSelect
+            id="abandoned-carts-stop"
+            className="wp-select"
+            value={stopFilter}
+            onChange={(e) => { setStopFilter(e.target.value); setExpanded(null); }}
+          >
+            <option value="">Stopped at: all steps</option>
+            {STOP_FILTERS.map((k) => <option key={k} value={k}>Stopped at: {STOP_LABELS[k]}</option>)}
+          </ThemedSelect>
+          <label htmlFor="abandoned-carts-reason" className="sr-only">Why not completed</label>
+          <ThemedSelect
+            id="abandoned-carts-reason"
+            className="wp-select"
+            value={reasonFilter}
+            onChange={(e) => { setReasonFilter(e.target.value); setExpanded(null); }}
+          >
+            <option value="">All reasons</option>
+            {REASON_FILTERS.map((k) => <option key={k} value={k}>{REASONS[k].label}</option>)}
+          </ThemedSelect>
           <span className="wp-spacer" />
           <form className="wp-search" role="search" onSubmit={runSearchNow}>
             <label htmlFor="abandoned-carts-search" className="sr-only">Search abandoned carts</label>
@@ -314,6 +483,13 @@ export default function AbandonedCartsPage() {
           </Notice>
         )}
 
+        {onlyCart && (
+          <Notice type="info">
+            Showing one cart.{" "}
+            <button type="button" className="wp-link" style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={showAllCarts}>Show all carts</button>
+          </Notice>
+        )}
+
         <div className="wp-table-box">
           <table className="wp-list-table">
             <thead>{headerRow}</thead>
@@ -326,12 +502,14 @@ export default function AbandonedCartsPage() {
                     <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width={60} style={{ marginLeft: "auto" }} /></td>
                     <td><Skeleton height={22} width={84} /></td>
+                    <td><Skeleton height={14} width="70%" /></td>
+                    <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                   </tr>
                 ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="wp-muted">
+                  <td colSpan={8} className="wp-muted">
                     {search
                       ? <>No abandoned carts match &ldquo;{search}&rdquo;.</>
                       : isTrash ? "No abandoned carts in the Trash." : "No abandoned carts found."}
@@ -387,6 +565,7 @@ export default function AbandonedCartsPage() {
                               </>
                             ) : (
                               <>
+                                {item.visitorId && <span><button type="button" className="wp-strong" onClick={() => setJourneyCart(item._id)}>View journey</button></span>}
                                 <span><button type="button" onClick={toggleOpen}>{isOpen ? "Hide details" : "View details"}</button></span>
                                 <span><button type="button" className="is-danger" onClick={() => handleTrash(item)}>Trash</button></span>
                               </>
@@ -409,9 +588,18 @@ export default function AbandonedCartsPage() {
                           <span className={`wp-pill wp-pill-sm ${item.status === "recovered" ? "wp-st-delivered" : "wp-st-confirmed"}`}>
                             {item.status === "recovered" ? "Completed" : "In Progress"}
                           </span>
+                          {item.status === "recovered" && item.orderId?.orderNumber && (
+                            <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Order #{item.orderId.orderNumber}</div>
+                          )}
                           {item.recoveryEmail?.sent && (
                             <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Recovery email sent</div>
                           )}
+                        </td>
+                        <td>
+                          <StoppedAt item={item} />
+                        </td>
+                        <td className="wp-hide-sm">
+                          <WhyNotCompleted item={item} onDetails={() => setExpanded(item._id)} />
                         </td>
                         <td className="wp-hide-sm wp-muted">
                           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -422,7 +610,8 @@ export default function AbandonedCartsPage() {
                       </tr>
                       {isOpen && (
                         <tr className="is-selected">
-                          <td colSpan={6}>
+                          <td colSpan={8}>
+                            <CheckoutAttempts errors={item.checkoutErrors} />
                             <div className="wp-order-cols" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", padding: "4px 0" }}>
                               <div style={{ minWidth: 0 }}>
                                 <h3>Shipping address entered</h3>
@@ -487,10 +676,18 @@ export default function AbandonedCartsPage() {
           </table>
         </div>
 
+        <p className="wp-muted wp-small" style={{ margin: "8px 0 0" }}>
+          Steps in the bar: Viewed product · Added to cart · Started checkout · Entered shipping · Payment · Ordered. Blue = reached, amber = where they stopped, red = stopped on an error, green = ordered.
+        </p>
+
         <div className="wp-toolbar">
           <span className="wp-spacer" />
           {pager}
         </div>
+
+        {journeyCart && (
+          <VisitorJourneyDrawer cartId={journeyCart} onClose={() => setJourneyCart(null)} onOpenCart={openCartFromJourney} />
+        )}
       </Page>
     </RequirePermission>
   );

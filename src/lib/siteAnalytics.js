@@ -279,6 +279,30 @@ export function recordOptionSelect(optionGroup, value, product) {
   });
 }
 
+/**
+ * The visitor and session ids the tracker uses, so a checkout (Orders › Abandoned Carts) can be
+ * linked to the journey that led to it. null when tracking is off (cookies declined, admin, iframe).
+ */
+export function getAnalyticsIds() {
+  if (!isEnabled()) return null;
+  try {
+    return { visitorId: getVisitorId(), sessionId: getSessionId() };
+  } catch {
+    return null;
+  }
+}
+
+/** A choice made at checkout, e.g. ("Payment method", "Card"): shown in the visitor's journey. */
+export function recordCheckoutChoice(group, value) {
+  if (!isEnabled() || !value) return;
+  enqueue({
+    name: "checkout_choice",
+    label: String(group || "").slice(0, 120),
+    variant: String(value).slice(0, 80),
+    path: window.location.pathname.slice(0, 300),
+  });
+}
+
 export function recordSearchResult(term, resultCount) {
   const q = String(term || "").trim();
   if (!q || !isEnabled()) return;
