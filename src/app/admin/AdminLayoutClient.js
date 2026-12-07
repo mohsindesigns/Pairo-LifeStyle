@@ -3,9 +3,10 @@
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminTitle } from "@/lib/admin-title";
-import { useEffect, useState, Suspense } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import AdminSidebar from "@/components/admin/Sidebar";
 import AdminTopbar from "@/components/admin/Topbar";
+import { navMode, useMenuFolded, useViewportSize } from "@/components/admin/adminNav";
 import AuthProvider from "@/components/providers/AuthProvider";
 import { toast } from "react-hot-toast";
 
@@ -53,6 +54,14 @@ function AdminGuard({ children }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // Menu layout: full (>= 961px), icon rail (783-960px, or folded by the user), drawer (<= 782px)
+  const viewport = useViewportSize();
+  const folded = useMenuFolded();
+  const mode = navMode(viewport, folded);
+  // The drawer only exists on small screens: growing the window past it closes it
+  if (sidebarOpen && mode !== "drawer") setSidebarOpen(false);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+
   // Lock the page behind the mobile drawer while it is open
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -77,9 +86,15 @@ function AdminGuard({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f0f1] font-sans selection:bg-[#2271b1] selection:text-white admin-dashboard-container min-w-0 w-full overflow-x-clip">
-      <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="pl-0 md:pl-[160px] flex flex-col min-h-screen admin-content-column min-w-0 w-full overflow-x-clip">
+    <div data-nav={mode} className="adm-shell min-h-screen bg-[#f0f0f1] font-sans selection:bg-[#2271b1] selection:text-white admin-dashboard-container min-w-0 w-full overflow-x-clip">
+      <AdminSidebar
+        open={sidebarOpen}
+        onClose={closeSidebar}
+        mode={mode}
+        canFold={viewport === "wide"}
+        folded={folded}
+      />
+      <div className="adm-content flex flex-col min-h-screen admin-content-column min-w-0 w-full overflow-x-clip">
         <AdminTopbar onMenuToggle={() => setSidebarOpen((v) => !v)} menuOpen={sidebarOpen} />
         <main className="flex-1 bg-[#f0f2f1] min-w-0 w-full overflow-x-clip">
           {children}
