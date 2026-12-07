@@ -187,6 +187,7 @@ export async function PUT(req) {
 
     if (password) {
       affiliate.password = await bcrypt.hash(password, 10);
+      affiliate.passwordChangedAt = new Date();
     }
 
     await affiliate.save();

@@ -55,6 +55,9 @@ export async function middleware(req) {
 
         const res = NextResponse.next();
         res.headers.set("X-Content-Type-Options", "nosniff");
+        // Uploaded files are shown as images, never run: even an SVG opened on its own can't run
+        // a script or load anything (an <img> ignores this header, so images still display).
+        res.headers.set("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox");
         return res;
     }
 

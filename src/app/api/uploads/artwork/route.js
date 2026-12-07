@@ -9,20 +9,8 @@
 
 import { NextResponse } from "next/server";
 import { uploadToStorage } from "@/lib/storage";
-
-const ALLOWED_MIME_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/jpg",
-  "image/svg+xml",
-  "image/webp",
-  "application/pdf",
-  // AI and EPS come through as these MIME types in browsers
-  "application/postscript",
-  "application/illustrator",
-  // Some browsers send AI/EPS as octet-stream
-  "application/octet-stream",
-];
+import { checkRateLimit } from "@/lib/rateLimit";
+import { artworkKind } from "@/lib/artworkFile";
 
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".svg", ".pdf", ".ai", ".eps", ".webp"];
 
@@ -30,6 +18,11 @@ const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(req) {
   try {
+    // Anyone can upload here (custom orders are placed by guests), so it is limited per address.
+    const limited = await checkRateLimit(req, { limit: 20, window: 600, keyPrefix: "ARTWORK_UPLOAD" });
+    if (!limited.success) {
+      return NextResponse.json({ error: "Too many uploads. Please wait a few minutes and try again." }, { status: 429 });
+    }
     const formData = await req.formData();
     const file = formData.get("file");
 
@@ -58,8 +51,18 @@ export async function POST(req) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    const kind = artworkKind(buffer, ext);
+    if (!kind) {
+      return NextResponse.json(
+        { error: "This file couldn't be read as a PNG, JPG, WebP, SVG, PDF, AI or EPS file. SVG files with scripts or links to other files aren't accepted." },
+        { status: 400 }
+      );
+    }
+    // Stored under the extension that matches its content, with a plain name.
+    const base = file.name.replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9-]+/g, "-").slice(0, 60) || "artwork";
+
     // Upload to storage (Cloudinary or local fallback)
-    const stored = await uploadToStorage(buffer, file.name, "pairo-artwork");
+    const stored = await uploadToStorage(buffer, `${base}${kind}`, "pairo-artwork");
 
     return NextResponse.json(
       {

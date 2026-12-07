@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Customer from "@/models/Customer";
 import AffiliateApplication from "@/models/AffiliateApplication";
+import { tokenMatch } from "@/lib/authTokens";
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,12 @@ export async function GET(req) {
     await dbConnect();
 
     // 1. Try to find customer with signup verification token
+    if (typeof token !== "string" || token.length > 200) {
+      return NextResponse.json({ message: "Invalid verification token." }, { status: 400 });
+    }
+
     let customer = await Customer.findOne({
-      verificationToken: token,
+      verificationToken: tokenMatch(token),
       verificationTokenExpiry: { $gt: new Date() },
     });
 
@@ -34,7 +39,7 @@ export async function GET(req) {
 
     // 2. Try to find customer with email-change verification token
     customer = await Customer.findOne({
-      pendingEmailToken: token,
+      pendingEmailToken: tokenMatch(token),
       pendingEmailTokenExpiry: { $gt: new Date() },
     });
 
@@ -61,7 +66,7 @@ export async function GET(req) {
 
     // 3. Try to find affiliate application with verification token
     const affiliateApp = await AffiliateApplication.findOne({
-      verificationToken: token,
+      verificationToken: tokenMatch(token),
       verificationTokenExpiry: { $gt: new Date() },
     });
 

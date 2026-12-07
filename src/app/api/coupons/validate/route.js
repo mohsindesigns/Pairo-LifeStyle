@@ -10,6 +10,7 @@ import { validateLegacyDiscount, calculateEligibleSubtotal, applyDiscountCap } f
 import { checkRateLimit } from "@/lib/rateLimit";
 import { hashRecoveryToken, isWellFormedRecoveryToken, RECOVERY_TOKEN_TTL_MS } from "@/lib/abandonedCartRecovery";
 import { evaluateAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
+import { getClientIp } from "@/lib/rateLimit";
 
 // Resolves the email an abandoned-cart recovery link belongs to, server-side only: the token (sent only in that
 // shopper's own email) is the proof, so their personal, email-locked voucher can apply the moment the link opens —
@@ -31,7 +32,7 @@ export async function POST(req) {
   try {
     await dbConnect();
     const { code, cartSubtotal, items = [], email: requestEmail, recoveryToken } = await req.json();
-    const ipAddress = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+    const ipAddress = getClientIp(req) || null;
 
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id || null;

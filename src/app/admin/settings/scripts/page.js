@@ -31,7 +31,7 @@ export default function ScriptManagementPage() {
 }
 
 function ScriptsList() {
-  const { can } = useRBAC();
+  const { can, session } = useRBAC();
   const router = useRouter();
   const { showConfirm } = usePopup();
   const [scripts, setScripts] = useState([]);
@@ -44,8 +44,10 @@ function ScriptsList() {
   const [bulkAction, setBulkAction] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const canCreate = can("scripts.create");
-  const canEdit = can("scripts.edit");
+  // Adding or changing a script is Super Admin only (a script runs on every shop page).
+  const superAdmin = session?.user?.role?.slug === "super-admin";
+  const canCreate = superAdmin && can("scripts.create");
+  const canEdit = superAdmin && can("scripts.edit");
   const canDelete = can("scripts.delete");
 
   const fetchScripts = useCallback(async () => {
@@ -233,6 +235,9 @@ function ScriptsList() {
       <p className="wp-muted" style={{ margin: "0 0 6px" }}>
         Manage tracking pixels, analytics, and custom injections across the store.
       </p>
+      {!superAdmin && (
+        <Notice type="info">Only a Super Admin can add or change scripts, because a script runs on every page of the shop.</Notice>
+      )}
 
       {loadError && <Notice type="error">{loadError}</Notice>}
 

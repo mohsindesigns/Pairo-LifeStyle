@@ -86,3 +86,37 @@ export const ALL_PERMISSIONS = {
     [PERMISSION_MODULES.REVIEWS]: [ACTIONS.VIEW, ACTIONS.EDIT, ACTIONS.DELETE, 'moderate'],
     [PERMISSION_MODULES.AFFILIATES]: [ACTIONS.VIEW, ACTIONS.MANAGE, 'payouts', ACTIONS.SETTINGS]
 };
+
+/** The role's permissions as "module.action" keys; a Super Admin role holds every permission. */
+export function rolePermissionKeys(role) {
+    if (!role) return [];
+    if (role.slug === 'super-admin') return Object.entries(ALL_PERMISSIONS).flatMap(([m, acts]) => acts.map((a) => `${m}.${a}`)).concat('super-admin.*');
+    const perms = role.permissions instanceof Map ? Object.fromEntries(role.permissions) : (role.permissions || {});
+    return Object.entries(perms).flatMap(([m, acts]) => (Array.isArray(acts) ? acts.map((a) => `${m}.${a}`) : []));
+}
+
+/**
+ * The permissions `role` would give that `actor` (a session user) doesn't have. Staff may only
+ * hand out, or take over accounts with, permissions they hold themselves; otherwise someone who
+ * can create users could create one with more power than they have and sign in as it.
+ */
+export function permissionsBeyond(actor, role) {
+    const actorRole = actor?.role || actor?.roleId;
+    if (actorRole?.slug === 'super-admin') return [];
+    return rolePermissionKeys(role).filter((key) => key === 'super-admin.*' || !can(actor, key));
+}
+
+/** Only the permission keys the dashboard knows; anything else is dropped. */
+export function knownPermissions(permissions) {
+    const out = {};
+    const entries = permissions instanceof Map ? [...permissions.entries()] : Object.entries(permissions || {});
+    for (const [module, actions] of entries) {
+        const allowed = ALL_PERMISSIONS[module];
+        if (!allowed || !Array.isArray(actions)) continue;
+        const kept = [...new Set(actions.filter((a) => typeof a === 'string' && allowed.includes(a)))];
+        if (kept.length) out[module] = kept;
+    }
+    return out;
+}
+
+export const isSuperAdmin = (user) => (user?.role || user?.roleId)?.slug === 'super-admin';

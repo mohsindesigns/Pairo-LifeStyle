@@ -13,6 +13,7 @@ import pairoEvents from "@/lib/events";
 import { resolveIpLocation } from "@/lib/geoIp";
 import { orderLookupQuery } from "@/lib/orderLookup";
 import { orderStatusChangeError } from "@/lib/order-status-flow";
+import { orderTrackingPath } from "@/lib/orderAccess";
 
 export async function GET(req, { params }) {
   try {
@@ -49,7 +50,9 @@ export async function GET(req, { params }) {
       }
     }
 
-    return NextResponse.json({ success: true, order });
+    // The customer's tracking-page link (with its key), for "Customer sees" on the order screen.
+    const trackingPath = orderTrackingPath(order._id);
+    return NextResponse.json({ success: true, order: { ...(typeof order.toJSON === "function" ? order.toJSON() : order), trackingPath } });
 
   } catch (error) {
     return NextResponse.json({ error: "Fetch error" }, { status: 500 });

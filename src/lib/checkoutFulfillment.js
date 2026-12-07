@@ -290,7 +290,9 @@ export async function createOrderFromCheckoutPayload(payload, {
             temporaryPassword: accountPayload.password,
             loginUrl: `${process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://yourdomain.com"}/login`,
           };
-        } else if (existingCustomer) {
+        } else if (existingCustomer && existingCustomer.emailVerified && !existingCustomer.isDeleted) {
+          // Only an account whose owner proved the email gets the order in its history: an
+          // unverified account could have been registered by someone else with this address.
           await Order.updateOne(
             { _id: newOrder._id },
             {

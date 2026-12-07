@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
-import Affiliate, { decryptAffiliate } from "@/models/Affiliate";
+import Affiliate, { decryptAffiliate, maskBankNumber } from "@/models/Affiliate";
 import AffiliateClick from "@/models/AffiliateClick";
 import AffiliateCommission from "@/models/AffiliateCommission";
 import AffiliatePayout from "@/models/AffiliatePayout";
@@ -153,7 +153,12 @@ export async function GET(req) {
         customerDiscountValue: affiliate.customerDiscountValue,
         createdAt: affiliate.createdAt,
         address: affiliate.address || {},
-        bankingInfo: affiliate.bankingInfo || {},
+        // Account number and IBAN are shown masked (last 4 only), so the full numbers never reach a browser.
+        bankingInfo: {
+          ...(affiliate.bankingInfo || {}),
+          accountNumber: maskBankNumber(affiliate.bankingInfo?.accountNumber),
+          iban: maskBankNumber(affiliate.bankingInfo?.iban),
+        },
         businessInfo: affiliate.businessInfo || {},
         identityDocuments: affiliate.identityDocuments || [],
         bankVerificationDocument: affiliate.bankVerificationDocument || null

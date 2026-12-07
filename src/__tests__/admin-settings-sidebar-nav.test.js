@@ -10,7 +10,10 @@ describe("admin sidebar active item", () => {
     ["/admin/products/categories/new", "products", "/admin/categories"],
     ["/admin/product/abc", "products", "/admin/products"],
     ["/admin/blogs/categories/x/edit", "blog", "/admin/blogs/categories"],
-    ["/admin/settings/shipping/pickup-locations", "settings", "/admin/settings/shipping"],
+    // Shipping has its own menu (Shipping Zones, Pickup Locations).
+    ["/admin/settings/shipping/pickup-locations", "shipping", "/admin/settings/shipping/pickup-locations"],
+    ["/admin/settings/shipping", "shipping", "/admin/settings/shipping"],
+    ["/admin/settings/emails", "settings", "/admin/settings/emails"],
     ["/admin/settings/tax", "settings", "/admin/settings/tax"],
     ["/admin/settings/scripts/123", "settings", "/admin/settings/scripts"],
     ["/admin/trash", "settings", "/admin/trash"],

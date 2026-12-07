@@ -3,7 +3,7 @@ import { authOptions } from "../../auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import Staff from "@/models/Staff";
 import Role from "@/models/Role";
-import { can } from "@/lib/rbac";
+import { can, permissionsBeyond } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
@@ -73,6 +73,10 @@ export async function POST(req) {
         if (!targetRole || targetRole.isDeleted) return NextResponse.json({ error: "Role not found" }, { status: 400 });
         if (targetRole.slug === 'super-admin' && !can(session.user, "staff.manage_roles")) {
             return NextResponse.json({ error: "You don't have permission to assign the Super Admin role" }, { status: 403 });
+        }
+        // A new user can't get permissions their creator doesn't have (then sign in as them).
+        if (permissionsBeyond(session.user, targetRole).length) {
+            return NextResponse.json({ error: "You can only create users with a role whose permissions you have yourself" }, { status: 403 });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);

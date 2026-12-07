@@ -5,7 +5,12 @@ import dbConnect from "@/lib/db";
 import Customer from "@/models/Customer";
 import Order from "@/models/Order";
 import Product from "@/models/Product";
-import { reconcilePromotionUsage, isUsageReleasingTransition } from "@/lib/promotionUsageReconciliation";
+import { CUSTOMER_PRIVATE_FIELDS } from "@/lib/customerFields";
+import { newEmailToken } from "@/lib/authTokens";
+import { cancelOrderByCustomer } from "@/lib/customerCancel";
+
+// Responses never carry the account document itself: it holds the password hash and one-time
+// tokens (an email-change token sent back here would let someone confirm an address they don't own).
 
 export async function GET() {
   try {
@@ -14,7 +19,7 @@ export async function GET() {
     await dbConnect();
 
     // Fetch Customer
-    let customer = await Customer.findById(session.user.id).select("-password").lean();
+    let customer = await Customer.findById(session.user.id).select(CUSTOMER_PRIVATE_FIELDS).lean();
     if (!customer) {
       if (session.user.isStaff) {
         const Staff = (await import("@/models/Staff")).default;
@@ -94,7 +99,8 @@ export async function GET() {
 
     return NextResponse.json(profileData);
   } catch (error) {
-    return NextResponse.json({ message: error.message }, { status: 500 });
+    console.error("[Profile GET]", error);
+    return NextResponse.json({ message: "Your account could not be loaded. Please try again." }, { status: 500 });
   }
 }
 
@@ -112,17 +118,15 @@ export async function POST(req) {
         const staff = await Staff.findById(session.user.id);
         if (staff) {
           if (action === "updateInfo") {
-            staff.name = data.name || staff.name;
-            const newEmail = data.email?.trim().toLowerCase();
+            // A staff email is the admin sign-in and decides which orders show on this page, so it is
+            // changed under Users in the dashboard (by someone allowed to), not here.
+            const newEmail = typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
             if (newEmail && newEmail !== staff.email) {
-              const emailExists = await Staff.findOne({ email: newEmail, _id: { $ne: staff._id } });
-              if (emailExists) {
-                return NextResponse.json({ message: "Email is already in use by another staff account." }, { status: 400 });
-              }
-              staff.email = newEmail;
+              return NextResponse.json({ message: "Staff email addresses are changed in the dashboard under Users." }, { status: 400 });
             }
+            if (typeof data?.name === "string" && data.name.trim()) staff.name = data.name.trim().slice(0, 120);
             await staff.save();
-            return NextResponse.json({ message: "Profile updated successfully.", user: staff });
+            return NextResponse.json({ message: "Profile updated successfully." });
           }
         }
       }
@@ -130,9 +134,9 @@ export async function POST(req) {
     }
     switch (action) {
       case "updateInfo": {
-        customer.name = data.name || customer.name;
-        
-        const newEmail = data.email?.trim().toLowerCase();
+        if (typeof data?.name === "string" && data.name.trim()) customer.name = data.name.trim().slice(0, 120);
+
+        const newEmail = typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
         if (newEmail && newEmail !== customer.email) {
           // Check if the new email is already in use by another customer
           const emailExists = await Customer.findOne({ email: newEmail, _id: { $ne: customer._id } });
@@ -140,13 +144,15 @@ export async function POST(req) {
             return NextResponse.json({ message: "Email is already in use by another account." }, { status: 400 });
           }
 
-          // Generate verification token for new email
-          const crypto = await import("crypto");
-          const token = crypto.randomBytes(32).toString("hex");
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+            return NextResponse.json({ message: "Please enter a valid email address." }, { status: 400 });
+          }
+          // The new address only takes over once its owner clicks the link sent to it.
+          const { token, hash } = newEmailToken();
           const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
           customer.pendingEmail = newEmail;
-          customer.pendingEmailToken = token;
+          customer.pendingEmailToken = hash;
           customer.pendingEmailTokenExpiry = expiry;
 
           const siteUrl = process.env.NEXTAUTH_URL || "https://pairolifestyle.com";
@@ -156,24 +162,16 @@ export async function POST(req) {
           try {
             await sendEmailVerification(newEmail, customer.name, verificationUrl);
             await customer.save();
-            return NextResponse.json({ 
-              message: "Profile updated. A verification link has been sent to your new email.", 
+            return NextResponse.json({
+              message: "Profile updated. A verification link has been sent to your new email.",
               emailVerificationPending: true,
-              user: customer 
             });
           } catch (emailError) {
             console.error("[ProfileUpdate] ⚠️ Failed to send verification email for email change:", emailError);
-            // Fallback: update email directly without verification if email system is failing
-            customer.email = newEmail;
-            customer.pendingEmail = null;
-            customer.pendingEmailToken = null;
-            customer.pendingEmailTokenExpiry = null;
-            await customer.save();
-            return NextResponse.json({ 
-              message: "Profile updated successfully.", 
-              emailVerificationPending: false,
-              user: customer 
-            });
+            // Without the email there is no proof the address is theirs, so the email stays as it was.
+            return NextResponse.json({
+              message: "We couldn't send the confirmation email to your new address, so your email was not changed. Please try again later.",
+            }, { status: 503 });
           }
         }
         break;
@@ -195,63 +193,17 @@ export async function POST(req) {
       case "deleteAccount":
         return NextResponse.json({ message: "Account deletion is disabled for this store." }, { status: 403 });
       case "cancelOrder": {
-        const order = await Order.findOne({ _id: data.orderId, "customer.userId": session.user.id, isDeleted: { $ne: true } });
-        if (!order) return NextResponse.json({ message: "Order not found" }, { status: 404 });
-        
-        // Cancellation Logic: Only if not already shipped/packed
-        const cancellableStatuses = ['Pending', 'Confirmed', 'Processing'];
-        if (!cancellableStatuses.includes(order.status)) {
-          return NextResponse.json({ message: `Cannot cancel order with status: ${order.status}` }, { status: 400 });
-        }
-
-        const oldStatus = order.status;
-
-        // Restore stock, matching the dedicated /api/profile/orders/[id]/cancel route.
-        // (A duplicated draft never took any stock, so there is nothing to give back.)
-        const stockRollbacks = (order.stockDeducted === false ? [] : order.items).map((item) => {
-          const variantTitle = item.selectedVariant?.title || "Standard";
-          if (variantTitle !== "Standard") {
-            return Product.updateOne(
-              { _id: item.productId, "variantCombinations.title": variantTitle },
-              { $inc: { "variantCombinations.$.stock": item.quantity, "stock": item.quantity } }
-            );
-          }
-          return Product.updateOne(
-            { _id: item.productId },
-            { $inc: { stock: item.quantity } }
-          );
-        });
-        await Promise.all(stockRollbacks);
-        if (order.stockDeducted !== false) order.stockRestockedAt = new Date();
-
-        order.status = 'Cancelled';
-        order.timeline.push({
-          status: 'Cancelled',
-          message: 'Order cancelled by customer',
-          source: 'Customer'
-        });
-        await order.save();
-
-        if (isUsageReleasingTransition(oldStatus, order.status)) {
-          try {
-            await reconcilePromotionUsage(order, -1);
-          } catch (e) {
-            console.error("[Profile Cancel Promotion Usage Reconciliation Error]", e);
-          }
-        }
-
-        // Dispatch event for listeners (like email)
-        const pairoEvents = (await import("@/lib/events")).default;
-        pairoEvents.dispatch('ORDER_CANCELLED', { order, origin: 'customer' });
-
+        const result = await cancelOrderByCustomer(data?.orderId, session.user.id);
+        if (!result.ok) return NextResponse.json({ message: result.error }, { status: result.code });
         return NextResponse.json({ message: "Order cancelled successfully" });
       }
       default:
         return NextResponse.json({ message: "Invalid action" }, { status: 400 });
     }
     await customer.save();
-    return NextResponse.json({ message: "Profile updated successfully", user: customer });
+    return NextResponse.json({ message: "Profile updated successfully" });
   } catch (error) {
-    return NextResponse.json({ message: error.message }, { status: 500 });
+    console.error("[Profile POST]", error);
+    return NextResponse.json({ message: "Your account could not be updated. Please try again." }, { status: 500 });
   }
 }

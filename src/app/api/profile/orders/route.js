@@ -4,6 +4,7 @@ import Order from "@/models/Order";
 import Product from "@/models/Product";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { customerOrderView } from "@/lib/customerOrderView";
 
 export async function GET(req) {
   try {
@@ -21,9 +22,8 @@ export async function GET(req) {
       .lean();
 
     const enrichedOrders = orders.map(order => ({
-      ...order,
-      // Internal notes (tracking changed, email failed) never reach the customer.
-      timeline: (order.timeline || []).filter(entry => !entry.staffOnly),
+      // Internal notes, refund reviews and payment ids never reach the customer.
+      ...customerOrderView(order),
       items: (order.items || []).map(item => ({
         ...item,
         image: item.image || item.productId?.images?.[0] || item.productId?.image || "/images/placeholder.jpg"

@@ -31,6 +31,11 @@ export async function verifyTurnstileToken(token, remoteIp = null) {
     };
   }
 
+  // Without a real secret the test key accepts every answer, so the captcha protects nothing.
+  if (!process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY && process.env.NODE_ENV === "production" && !globalThis.__pairoTurnstileWarned) {
+    globalThis.__pairoTurnstileWarned = true;
+    console.error("[Turnstile] CLOUDFLARE_TURNSTILE_SECRET_KEY is not set: the captcha accepts every request. Set it (and NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY) in .env.");
+  }
   const secretKey = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY || TEST_SECRET_KEY;
 
   try {

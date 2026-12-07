@@ -55,6 +55,7 @@ export async function POST(req) {
 
     const saltRounds = 12;
     customer.password = await bcrypt.hash(password, saltRounds);
+    customer.passwordChangedAt = new Date();
     customer.resetPasswordToken = undefined;
     customer.resetPasswordExpires = undefined;
     await customer.save({ validateBeforeSave: false });

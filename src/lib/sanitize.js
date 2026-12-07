@@ -90,29 +90,10 @@ export function containsMaliciousPayload(str) {
   return patterns.some(pattern => pattern.test(str));
 }
 
-/**
- * Sanitizes rich HTML for trusted admin inputs (e.g. blog post bodies, rich page sections).
- * Strips script tags, iframes, objects, embeds, and malicious event handlers while preserving safe tags.
- * @param {string} html 
- * @returns {string}
- */
-export function sanitizeRichHtml(html) {
-  if (typeof html !== 'string') return '';
-
-  let clean = html;
-
-  // Strip script, iframe, object, embed, form, applet tags completely with their contents
-  clean = clean.replace(/<(script|iframe|object|embed|applet|meta|link)\b[^<]*(?:(?!<\/\1>)<[^<]*)*<\/\1>/gi, '');
-  clean = clean.replace(/<(script|iframe|object|embed|applet|meta|link)\b[^>]*\/?>/gi, '');
-
-  // Strip javascript: and vbscript: URIs in href/src
-  clean = clean.replace(/(href|src)\s*=\s*["']?\s*(?:javascript|vbscript|data:text\/html):[^"'>\s]*/gi, '$1="#"');
-
-  // Strip all inline event handlers (onerror, onload, onclick, onmouseover, etc.)
-  clean = clean.replace(/\s+on[a-zA-Z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-
-  return clean;
-}
+// Rich HTML (blog posts, product descriptions, CMS sections) is cleaned by a real HTML parser
+// with an allowlist: see src/lib/richHtml.js. The old regex version let <svg/onload=…> through.
+export { sanitizeRichHtml } from "./richHtml";
+import { sanitizeRichHtml as cleanRichHtml } from "./richHtml";
 
 /**
  * Recursively sanitizes an entire object or array:
@@ -153,7 +134,7 @@ export function sanitizeObject(data, options = {}) {
 
       if (typeof value === 'string') {
         if (allowRichHtmlKeys.has(key)) {
-          cleaned[key] = sanitizeRichHtml(value);
+          cleaned[key] = cleanRichHtml(value);
         } else {
           cleaned[key] = sanitizeText(value);
         }
@@ -171,6 +152,6 @@ export default {
   escapeHtml,
   sanitizeText,
   containsMaliciousPayload,
-  sanitizeRichHtml,
+  sanitizeRichHtml: cleanRichHtml,
   sanitizeObject,
 };

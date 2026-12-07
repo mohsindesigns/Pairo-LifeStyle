@@ -61,12 +61,23 @@ const AffiliateSchema = new mongoose.Schema({
   profilePhoto: String, // Profile photo filename (copied from application on approval)
   liveSelfie: String, // Live selfie photo filename (copied from application on approval)
   resetPasswordToken: String, // Used for forgot-password flow
+  passwordChangedAt: Date, // sessions that signed in before it are signed out
   resetPasswordExpires: Date   // Token expiry (1 hour from generation)
 }, { 
   timestamps: true,
   versionKey: '__v',
   optimisticConcurrency: true
 });
+
+// How the dashboard shows a bank number: only its last 4 characters. A value in this form sent
+// back by the settings form means "unchanged" (src/app/api/affiliate/profile/route.js).
+export const MASK_PREFIX = "••••";
+export function maskBankNumber(value) {
+  const v = String(value || "");
+  if (!v) return "";
+  return `${MASK_PREFIX} ${v.slice(-4)}`;
+}
+export const isMaskedBankNumber = (value) => typeof value === "string" && value.startsWith(MASK_PREFIX);
 
 // Pre-save hook to encrypt sensitive fields and run formats validation
 AffiliateSchema.pre('save', function() {

@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // No "X-Powered-By: Next.js" header (it only tells attackers what to try).
+  poweredByHeader: false,
   experimental: {
     // admin 3D rack accepts .glb uploads up to 70MB through the /api/admin proxy matcher (default cap is 10MB)
     proxyClientMaxBodySize: "75mb",

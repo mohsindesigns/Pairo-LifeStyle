@@ -9,6 +9,7 @@ import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import { newEmailToken } from "@/lib/authTokens";
 
 const sanitize = (text) => sanitizeText(text);
 
@@ -76,10 +77,10 @@ export async function POST(req) {
     if (existingApplication) {
       if (!existingApplication.emailVerified) {
         // Resend verification email
-        const verificationToken = crypto.randomBytes(32).toString("hex");
+        const { token: verificationToken, hash: verificationTokenHash } = newEmailToken();
         const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
         
-        existingApplication.verificationToken = verificationToken;
+        existingApplication.verificationToken = verificationTokenHash;
         existingApplication.verificationTokenExpiry = verificationTokenExpiry;
         await existingApplication.save();
 
@@ -235,7 +236,7 @@ export async function POST(req) {
     }
 
     // 12. Generate verification token
-    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const { token: verificationToken, hash: verificationTokenHash } = newEmailToken();
     const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
     // 13. Save Application in DB
@@ -255,7 +256,7 @@ export async function POST(req) {
       bankVerificationDocument: bankDocFilename,
       status: 'Pending',
       emailVerified: false,
-      verificationToken,
+      verificationToken: verificationTokenHash,
       verificationTokenExpiry
     });
 

@@ -6,6 +6,7 @@ import Role from '@/models/Role';
 import { escapeHtml } from './sanitize';
 import { formatTrackingNumber } from './orderTracking';
 import { resolveEmailText } from './emailText';
+import { orderTrackingPath } from './orderAccess';
 import SiteConfig from '@/models/SiteConfig';
 
 function getSmtpPassword(secretKey, region) {
@@ -1710,7 +1711,7 @@ export async function sendShipmentEmail(order) {
   const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
   const numberHtml = `<span style="font-family:Menlo,Consolas,monospace;">${escapeHtml(formatTrackingNumber(number))}</span>`;
   const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
-  const trackPageUrl = `${storeUrl}/order-tracking/${order._id}`;
+  const trackPageUrl = `${storeUrl}${orderTrackingPath(order._id)}`;
 
   const rows = [
     fieldRow('Order', `#${escapeHtml(order.orderNumber)}`),

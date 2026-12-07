@@ -13,6 +13,8 @@ const CustomerSchema = new mongoose.Schema({
   pendingEmailToken: { type: String, default: null },
   pendingEmailTokenExpiry: { type: Date, default: null },
   resetPasswordToken: { type: String, default: null },
+  // Set whenever the password changes; sessions that signed in before it are signed out.
+  passwordChangedAt: { type: Date, default: null },
   resetPasswordExpires: { type: Date, default: null },
   cart: [{
     productId: { type: Number },

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import Script from "@/models/Script";
-import { can } from "@/lib/rbac";
+import { can, isSuperAdmin } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
 import { stripServerFields } from "../helpers";
 
@@ -30,6 +30,8 @@ export async function PUT(req, { params }) {
     if (!session || !session.user.isStaff) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     if (!can(session.user, "scripts.edit")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Custom scripts run on every shop page, with the visitor's (or a signed-in admin's) session.
+    if (!isSuperAdmin(session.user)) return NextResponse.json({ error: "Only a Super Admin can add or change custom scripts: a script runs on every page of the shop." }, { status: 403 });
 
     await dbConnect();
     try {
@@ -125,6 +127,8 @@ export async function PATCH(req, { params }) {
     if (!session || !session.user.isStaff) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     if (!can(session.user, "scripts.edit")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Custom scripts run on every shop page, with the visitor's (or a signed-in admin's) session.
+    if (!isSuperAdmin(session.user)) return NextResponse.json({ error: "Only a Super Admin can add or change custom scripts: a script runs on every page of the shop." }, { status: 403 });
 
     await dbConnect();
     try {

@@ -38,7 +38,8 @@ export async function GET(req) {
     }
 
     let query = { ...baseQuery };
-    if (category && category !== 'all') query.category = { $regex: new RegExp(category, 'i') };
+    // Matched as plain text: a raw pattern from the URL could be a slow (ReDoS) regex.
+    if (category && category !== 'all') query.category = { $regex: new RegExp(String(category).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') };
     if (type) query.type = type;
 
     const products = await Product.find(query)

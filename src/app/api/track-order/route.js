@@ -4,6 +4,7 @@ import Order from "@/models/Order";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { orderTrackingKey } from "@/lib/orderAccess";
 
 export async function POST(req) {
   try {
@@ -51,7 +52,7 @@ export async function POST(req) {
 
     return NextResponse.json({ 
       success: true, 
-      orderId: order._id 
+      orderId: order._id, trackingKey: orderTrackingKey(order._id) 
     });
 
   } catch (error) {
@@ -97,7 +98,7 @@ export async function GET(req) {
 
     return NextResponse.json({ 
       success: true, 
-      orderId: order._id 
+      orderId: order._id, trackingKey: orderTrackingKey(order._id) 
     });
 
   } catch (error) {
