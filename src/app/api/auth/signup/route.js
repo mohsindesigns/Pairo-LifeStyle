@@ -29,6 +29,18 @@ export async function POST(req) {
     const { password, hp_field, turnstileToken } = body;
     const name = sanitizeText(body.name);
     const email = typeof body.email === "string" ? body.email.toLowerCase().trim() : "";
+    // The sign-up page's "email me offers" box: only an explicit true counts as an opt-in.
+    const marketingOptIn = body.marketingOptIn === true;
+    // Marketing contact (after the response): a customer lead, subscribed only if they ticked the box.
+    const captureSignup = (customer) => scheduleCapture("sign-up", async (m) => m.captureLead({
+      type: "customer",
+      refId: String(customer._id),
+      label: "Account sign-up",
+      email: customer.email,
+      ...m.splitName(customer.name),
+      customerId: String(customer._id),
+      consent: marketingOptIn ? await m.optInConsent("signup", ip) : undefined,
+    }));
 
     // 2. Honeypot check
     if (hp_field) {
@@ -81,7 +93,9 @@ export async function POST(req) {
         existingCustomer.passwordChangedAt = new Date();
         existingCustomer.verificationToken = hash;
         existingCustomer.verificationTokenExpiry = expiry;
+        if (marketingOptIn) existingCustomer.marketingOptIn = true;
         await existingCustomer.save();
+        captureSignup(existingCustomer);
 
         const siteUrl = process.env.NEXTAUTH_URL || "https://pairolifestyle.com";
         const verificationUrl = `${siteUrl}/verify-email?token=${token}`;
@@ -122,18 +136,11 @@ export async function POST(req) {
       emailVerified: false,
       verificationToken: verificationTokenHash,
       verificationTokenExpiry,
+      marketingOptIn,
     });
     console.log(`[Signup] ✨ Customer created (unverified): ${customer._id}`);
 
-    // Marketing contact (after the response), as a customer lead: sign-up is not a newsletter opt-in.
-    scheduleCapture("sign-up", (m) => m.captureLead({
-      type: "customer",
-      refId: String(customer._id),
-      label: "Account sign-up",
-      email: customer.email,
-      ...m.splitName(customer.name),
-      customerId: String(customer._id),
-    }));
+    captureSignup(customer);
 
     // Send verification email
     const siteUrl = process.env.NEXTAUTH_URL || "https://pairolifestyle.com";

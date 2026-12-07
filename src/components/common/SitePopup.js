@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { X, ArrowRight } from "lucide-react";
 import { useSiteData } from "@/context/SiteContext";
+import PopupNewsletterForm from "./PopupNewsletterForm";
+import { newsletterPopupText, NEWSLETTER_SUBSCRIBED_KEY } from "@/lib/popupNewsletter";
 
 const SESSION_DISMISSED_KEY = "pairo_site_popup_dismissed";
 const DAILY_DISMISSED_KEY = "pairo_site_popup_daily_ts";
@@ -25,12 +27,16 @@ export default function SitePopup() {
   const isDismissingRef = useRef(false);
 
   const isEnabled = Boolean(popup?.enabled);
+  // "Newsletter sign-up" popups show an email form instead of the button, with default wording
+  // for any field left empty.
+  const isNewsletter = popup?.kind === "newsletter";
+  const newsletterText = isNewsletter ? newsletterPopupText(popup) : null;
 
   // Safe string coercion to prevent fatal TypeError (.trim is not a function)
   const bannerUrl = String(popup?.bannerUrl || "").trim();
   const badgeText = String(popup?.badgeText || "").trim();
-  const title = String(popup?.title || "").trim();
-  const description = String(popup?.description || "").trim();
+  const title = isNewsletter ? newsletterText.title : String(popup?.title || "").trim();
+  const description = isNewsletter ? newsletterText.description : String(popup?.description || "").trim();
   const buttonLabel = String(popup?.buttonLabel || "").trim();
   const rawButtonLink = String(popup?.buttonLink || "").trim();
   const openInNewTab = Boolean(popup?.openInNewTab);
@@ -65,11 +71,11 @@ export default function SitePopup() {
     resolvedLink.startsWith("mailto:") ||
     resolvedLink.startsWith("tel:");
 
-  const hasButton = Boolean(buttonLabel && resolvedLink);
+  const hasButton = !isNewsletter && Boolean(buttonLabel && resolvedLink);
 
   // Check if at least one content item is provided
   const hasContent = Boolean(
-    bannerUrl || badgeText || title || description || hasButton
+    isNewsletter || bannerUrl || badgeText || title || description || hasButton
   );
 
   // Exclude transactional, checkout, and admin pages (always), then apply the admin's
@@ -119,6 +125,8 @@ export default function SitePopup() {
 
     // Check frequency dismissal
     try {
+      // Someone who already subscribed from this browser is not asked again.
+      if (isNewsletter && localStorage.getItem(NEWSLETTER_SUBSCRIBED_KEY)) return;
       if (frequency === "session") {
         const alreadyDismissed = sessionStorage.getItem(SESSION_DISMISSED_KEY);
         if (alreadyDismissed) return;
@@ -151,7 +159,7 @@ export default function SitePopup() {
       if (rafRef2.current) cancelAnimationFrame(rafRef2.current);
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
-  }, [isEnabled, hasContent, frequency, delaySeconds, isExcludedRoute, visible]);
+  }, [isEnabled, hasContent, frequency, delaySeconds, isExcludedRoute, visible, isNewsletter]);
 
   // ESC key listener to dismiss
   useEffect(() => {
@@ -276,6 +284,8 @@ export default function SitePopup() {
                 </p>
               )}
             </div>
+
+            {isNewsletter && <PopupNewsletterForm text={newsletterText} onDone={dismiss} />}
 
             {/* Action Buttons — pinned below content, not pushed to bottom */}
             {hasButton && (

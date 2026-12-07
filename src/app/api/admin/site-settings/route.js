@@ -35,6 +35,7 @@ export async function GET(req) {
     if (!config.popup) {
       config.popup = {
         enabled: false,
+        kind: 'announcement',
         bannerUrl: '',
         badgeText: '',
         title: '',

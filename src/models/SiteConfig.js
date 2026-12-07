@@ -116,6 +116,13 @@ const SiteConfigSchema = new mongoose.Schema({
   // ─── Site Popup Configuration ──────────────────────────────
   popup: {
     enabled: { type: Boolean, default: false },
+    // 'announcement': banner + button link. 'newsletter': an email sign-up form (subscribes the
+    // visitor in Email Marketing through /api/newsletter/subscribe).
+    kind: { type: String, enum: ['announcement', 'newsletter'], default: 'announcement' },
+    emailPlaceholder: { type: String, default: '' },
+    submitLabel: { type: String, default: '' },
+    successMessage: { type: String, default: '' },
+    smallPrint: { type: String, default: '' },
     bannerUrl: { type: String, default: '' },
     badgeText: { type: String, default: '' },
     title: { type: String, default: '' },

@@ -11,12 +11,15 @@ import MediaPickerModal from "@/components/admin/MediaPickerModal";
 import { Postbox, Notice } from "@/components/admin/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { POPUP_PAGE_RULES, normalizePopupPaths } from "@/lib/popup-pages";
+import { NEWSLETTER_POPUP_DEFAULTS, newsletterPopupText } from "@/lib/popupNewsletter";
+import PopupNewsletterForm from "@/components/common/PopupNewsletterForm";
 
 const ctrlWrap = { flex: "1 1 320px", minWidth: 0 };
 
 export default function PopupTab({ config, onChange }) {
   const popup = {
     enabled: false,
+    kind: "announcement",
     bannerUrl: "",
     badgeText: "",
     title: "",
@@ -51,11 +54,14 @@ export default function PopupTab({ config, onChange }) {
     });
   };
 
+  const isNewsletter = popup.kind === "newsletter";
+  const nl = newsletterPopupText(popup);
+
   // Safe string coercion
   const bannerUrl = String(popup.bannerUrl || "").trim();
   const badgeText = String(popup.badgeText || "").trim();
-  const title = String(popup.title || "").trim();
-  const description = String(popup.description || "").trim();
+  const title = isNewsletter ? nl.title : String(popup.title || "").trim();
+  const description = isNewsletter ? nl.description : String(popup.description || "").trim();
   const buttonLabel = String(popup.buttonLabel || "").trim();
   const rawButtonLink = String(popup.buttonLink || "").trim();
 
@@ -82,8 +88,8 @@ export default function PopupTab({ config, onChange }) {
   const hasBadge = Boolean(badgeText);
   const hasTitle = Boolean(title);
   const hasDesc = Boolean(description);
-  const hasButton = Boolean(buttonLabel && resolvedLink);
-  const hasAnyContent = Boolean(hasBanner || hasBadge || hasTitle || hasDesc || hasButton);
+  const hasButton = !isNewsletter && Boolean(buttonLabel && resolvedLink);
+  const hasAnyContent = Boolean(isNewsletter || hasBanner || hasBadge || hasTitle || hasDesc || hasButton);
 
   // Close test modal on ESC key
   useEffect(() => {
@@ -147,6 +153,23 @@ export default function PopupTab({ config, onChange }) {
             </button>
           </div>
           <p className="wp-hint">Show an announcement or promotional modal to visitors when they load the website.</p>
+        </div>
+        <div className="wp-frow">
+          <label className="wp-flabel" htmlFor="popup-kind">Popup type</label>
+          <ThemedSelect
+            id="popup-kind"
+            value={isNewsletter ? "newsletter" : "announcement"}
+            onChange={(e) => update("kind", e.target.value)}
+            className="wp-select"
+          >
+            <option value="announcement">Announcement (image and button link)</option>
+            <option value="newsletter">Newsletter sign-up (email form)</option>
+          </ThemedSelect>
+          <p className="wp-hint">
+            {isNewsletter
+              ? "Visitors enter their email to get discounts and promotions. They become subscribers under Email Marketing → Contacts (source \"Popup\"), and the popup stops showing for anyone who has subscribed."
+              : "A message with an optional image and a button that links anywhere on the site."}
+          </p>
         </div>
       </Postbox>
 
@@ -227,7 +250,11 @@ export default function PopupTab({ config, onChange }) {
           {/* Content Section */}
           <Postbox title="Popup content">
             <Notice type="info">
-              <strong>Tip:</strong> Any field left empty (badge, title, description, or button) will <strong>not</strong> be displayed on the storefront popup.
+              {isNewsletter ? (
+                <><strong>Tip:</strong> Empty fields use the default wording shown greyed out; leave the badge empty to hide it.</>
+              ) : (
+                <><strong>Tip:</strong> Any field left empty (badge, title, description, or button) will <strong>not</strong> be displayed on the storefront popup.</>
+              )}
             </Notice>
 
             <div className="wp-frow">
@@ -250,10 +277,10 @@ export default function PopupTab({ config, onChange }) {
                 type="text"
                 value={popup.title || ""}
                 onChange={(e) => update("title", e.target.value)}
-                placeholder="e.g. Experience Pure Luxury Shearling"
+                placeholder={isNewsletter ? NEWSLETTER_POPUP_DEFAULTS.title : "e.g. Experience Pure Luxury Shearling"}
                 className="wp-input"
               />
-              <p className="wp-hint">Optional. Main headline of the popup. Leave blank to hide.</p>
+              <p className="wp-hint">{isNewsletter ? "Main headline. Leave empty for the default (shown greyed out)." : "Optional. Main headline of the popup. Leave blank to hide."}</p>
             </div>
 
             <div className="wp-frow items-start">
@@ -264,13 +291,37 @@ export default function PopupTab({ config, onChange }) {
                   rows={4}
                   value={popup.description || ""}
                   onChange={(e) => update("description", e.target.value)}
-                  placeholder="e.g. Subscribe today to receive our seasonal lookbook and enjoy complimentary bespoke monogramming on your first handcrafted shearling jacket."
+                  placeholder={isNewsletter ? NEWSLETTER_POPUP_DEFAULTS.description : "e.g. Subscribe today to receive our seasonal lookbook and enjoy complimentary bespoke monogramming on your first handcrafted shearling jacket."}
                   className="wp-textarea min-h-[90px] max-w-[520px]"
                 />
               </div>
-              <p className="wp-hint">Optional. Supporting promotional or informative text. Leave blank to hide.</p>
+              <p className="wp-hint">{isNewsletter ? "Why subscribe, e.g. the offers they get. Leave empty for the default (shown greyed out)." : "Optional. Supporting promotional or informative text. Leave blank to hide."}</p>
             </div>
 
+            {isNewsletter ? (
+              <>
+                {[
+                  ["emailPlaceholder", "Email field placeholder", "Grey text inside the empty email field."],
+                  ["submitLabel", "Subscribe button", "Text on the button."],
+                  ["successMessage", "Thank-you message", "Shown after they subscribe; the popup then closes."],
+                  ["smallPrint", "Small print", "Under the button, e.g. how often you email or how to unsubscribe."],
+                ].map(([key, label, hint]) => (
+                  <div className="wp-frow" key={key}>
+                    <label className="wp-flabel" htmlFor={`popup-${key}`}>{label}</label>
+                    <input
+                      id={`popup-${key}`}
+                      type="text"
+                      value={popup[key] || ""}
+                      onChange={(e) => update(key, e.target.value)}
+                      placeholder={NEWSLETTER_POPUP_DEFAULTS[key]}
+                      className="wp-input"
+                    />
+                    <p className="wp-hint">{hint} Leave empty for the default (shown greyed out).</p>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <>
             <div className="wp-frow">
               <label className="wp-flabel" htmlFor="popup-button-label">Button label</label>
               <input
@@ -311,6 +362,8 @@ export default function PopupTab({ config, onChange }) {
                 </label>
               </div>
             </div>
+              </>
+            )}
           </Postbox>
 
           {/* Behavior & Display Rules */}
@@ -466,6 +519,14 @@ export default function PopupTab({ config, onChange }) {
                       )}
                     </div>
 
+                    {isNewsletter && (
+                      <div className="space-y-1.5 pt-1 mt-auto">
+                        <div className="w-full h-9 rounded-lg border border-black/15 px-3 flex items-center text-[10px] text-neutral-400">{nl.emailPlaceholder}</div>
+                        <div className="w-full h-9 bg-black text-white rounded-lg text-[10px] font-bold uppercase tracking-[0.2em] flex items-center justify-center">{nl.submitLabel}</div>
+                        {nl.smallPrint && <p className="text-[10px] text-neutral-500">{nl.smallPrint}</p>}
+                      </div>
+                    )}
+
                     {/* Button if present */}
                     {hasButton && (
                       <div className="space-y-1.5 pt-1 mt-auto">
@@ -573,6 +634,8 @@ export default function PopupTab({ config, onChange }) {
                   </p>
                 )}
               </div>
+
+              {isNewsletter && <PopupNewsletterForm preview text={nl} />}
 
               {/* Action Button */}
               {hasButton && (

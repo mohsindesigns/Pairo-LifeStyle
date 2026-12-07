@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail, Eye, EyeOff } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import { trackSignup } from "@/lib/analytics";
+import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 
 export default function SignupPage() {
   const [name, setName] = useState("");
@@ -13,6 +14,8 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [hpField, setHpField] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  // "Email me about new arrivals and offers": unticked until the shopper ticks it.
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const turnstileRef = useRef(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,6 +73,7 @@ export default function SignupPage() {
           name, 
           email, 
           password, 
+          marketingOptIn,
           hp_field: hpField,
           turnstileToken 
         }),
@@ -212,6 +216,17 @@ export default function SignupPage() {
               </div>
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              name="marketingOptIn"
+              checked={marketingOptIn}
+              onChange={(e) => setMarketingOptIn(e.target.checked)}
+              className="accent-black w-4 h-4 mt-0.5 shrink-0"
+            />
+            <span className="text-[11px] text-black/70 font-medium leading-relaxed">{OPT_IN_TEXT.signup}</span>
+          </label>
 
           <input
             type="text"

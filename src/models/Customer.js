@@ -52,8 +52,15 @@ const CustomerSchema = new mongoose.Schema({
   // Soft delete ("Trash"). A trashed customer can't sign in and is hidden from
   // admin customer lists/counts until restored; only "Delete permanently" (from
   // the Trash) removes the document. Their orders keep their customer snapshot.
+  // Ticked "email me about new arrivals and offers" at sign-up (a marketing opt-in).
+  marketingOptIn: { type: Boolean, default: false },
   isDeleted: { type: Boolean, default: false, index: true },
   deletedAt: { type: Date, default: null }
 }, { timestamps: true });
+
+// Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Customer && !mongoose.models.Customer.schema.path('marketingOptIn')) {
+  mongoose.deleteModel('Customer');
+}
 
 export default mongoose.models.Customer || mongoose.model('Customer', CustomerSchema);
