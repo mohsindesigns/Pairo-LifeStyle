@@ -11,7 +11,7 @@ import { usePopup } from "@/context/PopupContext";
 import { COUNTRIES, countryName } from "@/lib/countries";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ShippingTaxTabs from "@/components/admin/settings/ShippingTaxTabs";
-import { normalizeMethodSettings } from "./methodSettings";
+import { normalizeMethodSettings, validateConditions } from "./methodSettings";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 
 // ─── Shared WordPress input styles ─────────────────────────────────────────────
@@ -251,9 +251,14 @@ function ProviderSettings({ provider, settings, onChange }) {
   }, [provider]);
 
   if (provider === "FLAT_RATE") return (
-    <FRow label={<>Shipping cost ($) <span className="text-[#d63638]">*</span></>} htmlFor="method-cost">
-      <input id="method-cost" type="number" min="0" className={inp} style={{ maxWidth: 200 }} value={settings.cost ?? ""} onChange={e => s("cost", e.target.value)} placeholder="e.g. 10" required aria-required="true" />
-    </FRow>
+    <>
+      <FRow label={<>Shipping cost ($) <span className="text-[#d63638]">*</span></>} htmlFor="method-cost" hint="Charged once per order. Enter 0 to charge nothing.">
+        <input id="method-cost" type="number" min="0" step="0.01" className={inp} style={{ maxWidth: 200 }} value={settings.cost ?? ""} onChange={e => s("cost", e.target.value)} placeholder="e.g. 10" required aria-required="true" />
+      </FRow>
+      <FRow label="Extra cost per item ($)" htmlFor="method-per-item" hint="Optional. Added for every item after the first, e.g. 2 makes 3 items cost the shipping cost + 4. Leave blank for none.">
+        <input id="method-per-item" type="number" min="0" step="0.01" className={inp} style={{ maxWidth: 200 }} value={settings.perItemCost ?? ""} onChange={e => s("perItemCost", e.target.value)} placeholder="Blank = none" />
+      </FRow>
+    </>
   );
   if (provider === "FREE_SHIPPING") return (
     <>
@@ -292,9 +297,72 @@ function ProviderSettings({ provider, settings, onChange }) {
   return null;
 }
 
+// ─── Conditions: when a method is offered ─────────────────────────────────────
+// Stored in ShippingMethod.conditions and checked by MethodEligibility at checkout (and again on
+// the server when the order is placed); every condition must be met for the method to be offered.
+const money = (v) => `$${(Number(v) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const CONDITION_TYPES = [
+  { value: "subtotal", label: "Order subtotal", money: true },
+  { value: "quantity", label: "Number of items" },
+];
+const CONDITION_OPS = [
+  { value: ">=", label: "is at least" },
+  { value: "<=", label: "is at most" },
+  { value: ">",  label: "is more than" },
+  { value: "<",  label: "is less than" },
+];
+
+function conditionText(c) {
+  const t = CONDITION_TYPES.find(x => x.value === c.type);
+  const op = CONDITION_OPS.find(x => x.value === c.operator);
+  if (!t || !op) return "";
+  return `${t.label} ${op.label} ${t.money ? money(c.value) : c.value}`;
+}
+
+function methodCostText(m) {
+  const st = m.settings || {};
+  if (m.provider === "FREE_SHIPPING") return Number(st.minimumOrderAmount) > 0 ? `Free over ${money(st.minimumOrderAmount)}` : "Free";
+  if (m.provider === "FLAT_RATE" && Number(st.perItemCost) > 0) return `${money(st.cost)} + ${money(st.perItemCost)} per extra item`;
+  return Number(st.cost) > 0 ? money(st.cost) : "Free";
+}
+
+function ConditionsEditor({ conditions, onChange }) {
+  // Only the kinds this screen edits; anything else stored on the method is kept as it is.
+  const editable = conditions.filter(c => CONDITION_TYPES.some(t => t.value === c.type));
+  const others = conditions.filter(c => !CONDITION_TYPES.some(t => t.value === c.type));
+  const update = (i, patch) => onChange([...others, ...editable.map((c, j) => (j === i ? { ...c, ...patch } : c))]);
+  const remove = (i) => onChange([...others, ...editable.filter((_, j) => j !== i)]);
+  const add = () => onChange([...others, ...editable, { type: "subtotal", operator: ">=", value: "" }]);
+  return (
+    <div>
+      {editable.length === 0 && <p className="wp-muted" style={{ margin: "4px 0 8px" }}>No conditions: offered for every order in this zone.</p>}
+      {editable.map((c, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2 mb-2">
+          <select aria-label="Condition" className="wp-select" value={c.type} onChange={e => update(i, { type: e.target.value })}>
+            {CONDITION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+          <select aria-label="Comparison" className="wp-select" value={c.operator} onChange={e => update(i, { operator: e.target.value })}>
+            {CONDITION_OPS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <input
+            aria-label={c.type === "subtotal" ? "Amount ($)" : "Number of items"}
+            type="number" min="0" step={c.type === "subtotal" ? "0.01" : "1"}
+            className="wp-input" style={{ maxWidth: 110 }}
+            value={c.value ?? ""}
+            onChange={e => update(i, { value: e.target.value === "" ? "" : Number(e.target.value) })}
+            placeholder={c.type === "subtotal" ? "0.00" : "0"}
+          />
+          <button type="button" onClick={() => remove(i)} className="wp-link" style={{ color: "#b32d2e", background: "none", border: 0, padding: 0, cursor: "pointer" }}>Remove</button>
+        </div>
+      ))}
+      <button type="button" onClick={add} className="wp-btn">Add condition</button>
+    </div>
+  );
+}
+
 // ─── Add / Edit Method Modal ────────────────────────────────────────────────────
 function MethodModal({ zoneId, initial, onClose, onSaved }) {
-  const blank = { name: "", description: "", provider: "FLAT_RATE", settings: {}, status: "Active", sortOrder: 0, activeFrom: "", activeUntil: "" };
+  const blank = { name: "", description: "", provider: "FLAT_RATE", settings: {}, conditions: [], status: "Active", sortOrder: 0, activeFrom: "", activeUntil: "" };
   const [m, setM] = useState(initial ?? blank);
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setM(p => ({ ...p, [k]: v }));
@@ -303,12 +371,15 @@ function MethodModal({ zoneId, initial, onClose, onSaved }) {
     if (!m.name?.trim()) return toast.error("Method name is required.");
     const normalized = normalizeMethodSettings(m.provider, m.settings);
     if (normalized.error) return toast.error(normalized.error);
+    const conditions = m.conditions ?? [];
+    const conditionError = validateConditions(conditions);
+    if (conditionError) return toast.error(conditionError);
     setSaving(true);
     try {
       const res = await fetch(`/api/admin/shipping/zones/${zoneId}/methods`, {
         method: m._id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...m, settings: normalized.settings, id: m._id }),
+        body: JSON.stringify({ ...m, settings: normalized.settings, conditions, id: m._id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save.");
@@ -358,6 +429,10 @@ function MethodModal({ zoneId, initial, onClose, onSaved }) {
           {/* Provider settings */}
           <ProviderSettings provider={m.provider} settings={m.settings ?? {}} onChange={v => set("settings", v)} />
 
+          <FRow label="Conditions" hint="Offer this method only when every condition is met, e.g. Order subtotal is at least 100 for an express rate, or Number of items is at most 5.">
+            <ConditionsEditor conditions={m.conditions ?? []} onChange={v => set("conditions", v)} />
+          </FRow>
+
           {/* Schedule & status */}
           <FRow label="Active from" htmlFor="method-from">
             <input id="method-from" type="datetime-local" className={inp} value={m.activeFrom || ""} onChange={e => set("activeFrom", e.target.value)} />
@@ -398,7 +473,7 @@ function StatusPill({ status }) {
 }
 
 // ─── Zone row(s) in the zones table ────────────────────────────────────────────
-function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, dragHandle, deleteDisabled, onMoveUp, onMoveDown, moveDisabled }) {
+function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, onMethodsChange, dragHandle, deleteDisabled, onMoveUp, onMoveDown, moveDisabled }) {
   const { showConfirm } = usePopup();
   const [zone, setZone]               = useState(initZone);
   const [methods, setMethods]         = useState([]);
@@ -422,10 +497,11 @@ function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, dragHandle,
       if (data.success) {
         setMethods(data.methods || []);
         setHasLoaded(true);
+        onMethodsChange?.(zone._id, data.methods || []);
       }
     } catch { toast.error("Failed to load methods."); }
     finally { setLM(false); }
-  }, [zone._id]);
+  }, [zone._id, onMethodsChange]);
 
   // Methods are fetched the first time the zone is expanded, then cached
   // (mutations below refresh the cache).
@@ -658,13 +734,14 @@ function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, dragHandle,
                   </thead>
                   <tbody>
                     {methods.map(m => {
-                      const cost = m.provider === "FLAT_RATE" ? `$${m.settings?.cost ?? 0}`
-                        : m.provider === "FREE_SHIPPING" ? (m.settings?.minimumOrderAmount > 0 ? `Free over $${m.settings.minimumOrderAmount}` : "Free") : `$${m.settings?.cost ?? 0}`;
+                      const cost = methodCostText(m);
+                      const onlyWhen = (m.conditions ?? []).map(conditionText).filter(Boolean);
                       return (
                         <tr key={m._id}>
                           <td>
                             <button type="button" onClick={() => { setEM(m); setSMM(true); }} className="wp-row-title bg-transparent border-0 p-0 cursor-pointer text-left">{m.name}</button>
                             {m.description && <div className="wp-muted wp-small mt-0.5">{m.description}</div>}
+                            {onlyWhen.length > 0 && <div className="wp-muted wp-small mt-0.5">Only when: {onlyWhen.join(" and ")}</div>}
                             <div className="wp-mobile-meta">{providerLabel[m.provider]} · {m.status}</div>
                             <div className="wp-row-actions">
                               <span><button type="button" onClick={() => { setEM(m); setSMM(true); }} className="max-[782px]:min-h-[40px]">Edit</button></span>
@@ -795,6 +872,153 @@ function Toggle({ on, onChange, disabled, label }) {
 }
 
 // ─── Main Shipping Settings Page ──────────────────────────────────────────────
+// ─── "What customers pay for shipping" and "Test an address" ──────────────────
+/** One method in plain words: "Express: $25.00, plus $2.00 for each item after the first (only when …)". */
+function methodSentence(m) {
+  const st = m.settings || {};
+  let price;
+  if (m.provider === "FREE_SHIPPING") {
+    price = Number(st.minimumOrderAmount) > 0
+      ? `free on orders of ${money(st.minimumOrderAmount)} or more, otherwise ${money(st.fallbackCost || 0)}`
+      : "free";
+  } else if (m.provider === "LOCAL_PICKUP") {
+    price = Number(st.cost) > 0 ? `pickup, ${money(st.cost)}` : "pickup, free";
+  } else {
+    price = Number(st.cost) > 0 ? money(st.cost) : "free";
+    if (Number(st.perItemCost) > 0) price += `, plus ${money(st.perItemCost)} for each item after the first`;
+  }
+  const conds = (m.conditions || []).map(conditionText).filter(Boolean);
+  return `${m.name}: ${price}${conds.length ? ` (only when ${conds.join(" and ")})` : ""}`;
+}
+
+function SummaryBox({ title, children }) {
+  return (
+    <section className="wp-postbox">
+      <div className="wp-postbox-head"><h2>{title}</h2></div>
+      <div className="wp-inside">{children}</div>
+    </section>
+  );
+}
+
+/** The whole setup in sentences, top-down the way checkout reads it. */
+function ShippingSummary({ shippingEnabled, zones, methodsByZone }) {
+  const active = zones.filter(z => z.status !== "Inactive");
+  const catchAll = active.find(z => z.isCatchAll);
+  return (
+    <SummaryBox title="What customers pay for shipping">
+      {!shippingEnabled ? (
+        <p style={{ margin: 0 }}>Shipping is off, so <strong>every order ships free</strong>. Turn it on above to charge for shipping.</p>
+      ) : (
+        <>
+          <p style={{ margin: "0 0 8px" }}>The customer&apos;s address (in the bag they pick a country) is matched to one zone, and that zone&apos;s methods are the shipping options they can choose. The most specific match wins (a postcode beats a state, a state beats a country); if two zones match equally, the one higher in the list wins. A zone with no regions catches every other address.</p>
+          {active.length === 0 ? (
+            <Notice type="error">There are no active zones, so no shipping option is offered and customers cannot finish checkout.</Notice>
+          ) : (
+            <ol style={{ margin: "0 0 8px", paddingLeft: 20, listStyle: "decimal" }}>
+              {active.map(z => {
+                const ms = (methodsByZone[z._id] || []).filter(m => m.status !== "Inactive");
+                const where = z.isCatchAll ? "Every other address" : regionChips(z.matchRules).join(", ") || z.name;
+                return (
+                  <li key={z._id} style={{ marginBottom: 6 }}>
+                    <strong>{where}</strong>
+                    <span className="wp-muted"> (zone &ldquo;{z.name}&rdquo;)</span>
+                    {!methodsByZone[z._id] ? (
+                      <div className="wp-muted">Loading…</div>
+                    ) : ms.length === 0 ? (
+                      <div style={{ color: "#b32d2e" }}>No active shipping method: customers here cannot finish checkout.</div>
+                    ) : (
+                      <ul style={{ margin: "2px 0 0", paddingLeft: 16, listStyle: "disc" }}>{ms.map(m => <li key={m._id}>{methodSentence(m)}</li>)}</ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {active.length > 0 && !catchAll && (
+            <p style={{ margin: "0 0 8px" }}>Any other address gets no shipping option, so the order cannot be placed (checkout tells the customer you don&apos;t ship there). To ship everywhere else too, add a zone with no regions.</p>
+          )}
+        </>
+      )}
+      <p className="wp-strong" style={{ margin: "8px 0 4px" }}>Other things that change the shipping price</p>
+      <ul style={{ margin: 0, paddingLeft: 16, listStyle: "disc" }}>
+        <li>A promotion with a free-shipping action makes shipping free for the orders it applies to (<Link href="/admin/promotions" className="wp-link">Promotions</Link>).</li>
+        <li>The order subtotal used for rules such as &ldquo;free over $100&rdquo; is after coupon and affiliate discounts.</li>
+        <li>An order whose total is already $0 after discounts ships free.</li>
+      </ul>
+    </SummaryBox>
+  );
+}
+
+/** Asks the checkout's own rate calculator what a given address and cart would be offered. */
+function ShippingTester() {
+  const [f, setF] = useState({ country: "US", state: "", zip: "", subtotal: "100", quantity: "1" });
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const setField = k => e => setF(p => ({ ...p, [k]: e.target.value }));
+
+  const run = async e => {
+    e.preventDefault();
+    setBusy(true); setError(""); setResult(null);
+    try {
+      const qty = Math.max(1, parseInt(f.quantity, 10) || 1);
+      const res = await fetch("/api/shipping/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          address: { country: f.country, countryCode: f.country, state: f.state.trim(), zip: f.zip.trim() },
+          subtotal: Math.max(0, Number(f.subtotal) || 0),
+          items: [{ quantity: qty }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Could not calculate shipping.");
+      setResult(data);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+
+  const l = "wp-label";
+  return (
+    <SummaryBox title="Test an address">
+      <p style={{ margin: "0 0 8px" }}>See exactly which shipping options checkout offers for an address and cart. Nothing is saved.</p>
+      <form onSubmit={run} className="grid grid-cols-2 sm:grid-cols-[2.2fr_1fr_1fr_1fr_0.8fr_auto] gap-2 items-end">
+        <label className="col-span-2 sm:col-span-1"><span className={l}>Country</span>
+          <select value={f.country} onChange={setField("country")} className="wp-select wp-full">
+            {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </label>
+        <label><span className={l}>State</span><input value={f.state} onChange={setField("state")} placeholder="e.g. CA" className="wp-input wp-full" /></label>
+        <label><span className={l}>Postcode</span><input value={f.zip} onChange={setField("zip")} placeholder="e.g. 90210" className="wp-input wp-full" /></label>
+        <label><span className={l}>Subtotal ($)</span><input type="number" min="0" step="0.01" value={f.subtotal} onChange={setField("subtotal")} className="wp-input wp-full" /></label>
+        <label><span className={l}>Items</span><input type="number" min="1" step="1" value={f.quantity} onChange={setField("quantity")} className="wp-input wp-full" /></label>
+        <button type="submit" disabled={busy} className="wp-btn col-span-2 sm:col-span-1">{busy ? "Checking…" : "Show rates"}</button>
+      </form>
+      {error && <div style={{ marginTop: 12 }}><Notice type="error">{error}</Notice></div>}
+      {result && (
+        <div style={{ marginTop: 12 }}>
+          {result.shippingEnabled === false ? (
+            <Notice type="info">Shipping is off: this order ships free.</Notice>
+          ) : !result.zone ? (
+            <Notice type="error">No zone matches this address, so checkout offers no shipping option and the customer cannot place the order.</Notice>
+          ) : (
+            <>
+              <p style={{ margin: "0 0 4px" }}>Matched zone: <strong>{result.zone.name}</strong></p>
+              {result.rates.length === 0 ? (
+                <Notice type="warning">This zone has no shipping method this cart qualifies for, so the customer cannot place the order.</Notice>
+              ) : (
+                <ul style={{ margin: 0, paddingLeft: 16, listStyle: "disc" }}>
+                  {result.rates.map(rt => <li key={rt.methodId}>{rt.methodName}: <strong>{Number(rt.cost) === 0 ? "Free" : money(rt.cost)}</strong></li>)}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </SummaryBox>
+  );
+}
+
 export default function ShippingSettingsPage() {
   const { showConfirm } = usePopup();
   const [zones, setZones]   = useState([]);
@@ -805,6 +1029,9 @@ export default function ShippingSettingsPage() {
   const [overIndex, setOverIndex] = useState(null);
   const [reordering, setReordering] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // Every zone's methods, for "What customers pay for shipping" (zone rows report their changes here).
+  const [methodsByZone, setMethodsByZone] = useState({});
+  const onMethodsChange = useCallback((zoneId, list) => setMethodsByZone(p => ({ ...p, [zoneId]: list })), []);
 
   const openAddZone = () => {
     setAddOpen(true);
@@ -835,7 +1062,17 @@ export default function ShippingSettingsPage() {
         const zonesData = await zonesRes.json();
         const settingsData = await settingsRes.json();
 
-        if (zonesData.success) setZones(zonesData.zones);
+        if (zonesData.success) {
+          setZones(zonesData.zones);
+          // Load every zone's methods once for the summary.
+          Promise.all((zonesData.zones || []).map(async (z) => {
+            try {
+              const r = await fetch(`/api/admin/shipping/zones/${z._id}/methods`);
+              const d = await r.json();
+              if (d.success) onMethodsChange(z._id, d.methods || []);
+            } catch { /* the summary says it is loading */ }
+          }));
+        }
         else toast.error(zonesData.error || "Failed to load zones.");
 
         if (settingsData.success) {
@@ -973,6 +1210,13 @@ export default function ShippingSettingsPage() {
         </div>
       </section>
 
+      {!loading && (
+        <div className="grid gap-x-5 lg:grid-cols-2" style={{ maxWidth: 1200 }}>
+          <ShippingSummary shippingEnabled={shippingEnabled} zones={zones} methodsByZone={methodsByZone} />
+          <ShippingTester />
+        </div>
+      )}
+
       {loading ? (
         <p className="wp-muted flex items-center gap-2 py-6">
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />Loading shipping zones…
@@ -1036,6 +1280,7 @@ export default function ShippingSettingsPage() {
                     zone={zone}
                     onDelete={handleDelete}
                     onDuplicate={handleDuplicate}
+                    onMethodsChange={onMethodsChange}
                     onUpdate={updated => setZones(p => p.map(z => z._id === updated._id ? { ...z, ...updated } : z))}
                     deleteDisabled={zone.isCatchAll && catchAllCount <= 1}
                     onMoveUp={index > 0 ? () => moveZone(index, -1) : undefined}

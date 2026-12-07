@@ -10,15 +10,18 @@ export const revalidate = 0;
  * GET /api/shipping/calculate
  * Quick public status check for checkout to see if shipping module is enabled.
  */
-export async function GET() {
+export async function GET(req) {
   try {
     await dbConnect();
     const config = await SiteConfig.findOne({ key: 'main' }).select('commerce').lean();
     const shippingEnabled = config?.commerce?.shippingEnabled !== false;
+    // The visitor's country from the CDN (Cloudflare / Vercel), so the bag can show its shipping options first.
+    const visitorCountry = String(req?.headers?.get('cf-ipcountry') || req?.headers?.get('x-vercel-ip-country') || '').slice(0, 2).toUpperCase();
     return NextResponse.json({
       success: true,
       shippingEnabled,
-      currency: config?.commerce?.storeCurrency ?? 'USD'
+      currency: config?.commerce?.storeCurrency ?? 'USD',
+      visitorCountry: /^[A-Z]{2}$/.test(visitorCountry) && visitorCountry !== 'XX' ? visitorCountry : '',
     });
   } catch (error) {
     return NextResponse.json({ success: true, shippingEnabled: true, currency: 'USD' });

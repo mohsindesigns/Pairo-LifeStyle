@@ -60,3 +60,30 @@ describe("ZoneMatcher.matchZone", () => {
     expect(matchZone(zones, { country: "CA" })).toBeNull();
   });
 });
+
+describe("ZoneMatcher: country and state written as a name or a code", () => {
+  const us = { _id: "us", name: "United States", priority: 0, matchRules: [{ type: "country", values: ["US"] }] };
+  const ca = { _id: "ca", name: "California", priority: 0, matchRules: [{ type: "country", values: ["US"] }, { type: "state", values: ["CA"] }] };
+  const rest = { _id: "rest", name: "Everywhere else", priority: 0, matchRules: [] };
+  it("matches a zone saved with a code to the country name checkout sends", () => {
+    expect(matchZone([us, rest], { country: "United States" })._id).toBe("us");
+    expect(matchZone([us, rest], { country: "United States", countryCode: "US" })._id).toBe("us");
+  });
+  it("matches a state code when checkout sends the state's code alongside its name", () => {
+    expect(matchZone([us, ca, rest], { country: "United States", countryCode: "US", state: "California", stateCode: "CA" })._id).toBe("ca");
+    expect(matchZone([us, ca, rest], { country: "United States", state: "Texas", stateCode: "TX" })._id).toBe("us");
+  });
+  it("still falls back to the catch-all for other countries", () => {
+    expect(matchZone([us, rest], { country: "Canada", countryCode: "CA" })._id).toBe("rest");
+  });
+});
+
+describe("ZoneMatcher: everyday country spellings", () => {
+  const us = { _id: "us", name: "United States", priority: 0, matchRules: [{ type: "country", values: ["US"] }] };
+  const pk = { _id: "pk", name: "Pakistan", priority: 0, matchRules: [{ type: "country", values: ["PK"] }] };
+  it("matches USA and Pakistan whichever way they are written", () => {
+    expect(matchZone([us, pk], { country: "USA" })._id).toBe("us");
+    expect(matchZone([us, pk], { country: "pakistan" })._id).toBe("pk");
+    expect(matchZone([us, pk], { country: "PK" })._id).toBe("pk");
+  });
+});
