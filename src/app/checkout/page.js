@@ -19,6 +19,7 @@ import { getAnalyticsIds, recordCheckoutChoice } from "@/lib/siteAnalytics";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 
 const STRIPE_APPEARANCE = {
   theme: "flat",
@@ -474,6 +475,8 @@ export default function CheckoutPage() {
   const [promoError, setPromoError] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  // "Email me about new arrivals and offers": unticked until the shopper ticks it.
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const turnstileRef = useRef(null);
   const paymentMethods = siteData?.commerce?.paymentMethods || {};
   const cardMethodEnabled = paymentMethods.cardEnabled !== false;
@@ -1069,6 +1072,7 @@ export default function CheckoutPage() {
     expectedFree: isFreeOrder,
     customerEmail: formData.email,
     customerNote: formData.customerNote,
+    marketingOptIn,
     shippingAddress: {
       fullName: `${formData.firstName} ${formData.lastName}`,
       street: formData.street,
@@ -1650,6 +1654,16 @@ export default function CheckoutPage() {
                   />
                   {errors.email && <p role="alert" className="text-xs text-red-500 font-semibold mt-1">{errors.email}</p>}
                 </div>
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    name="marketingOptIn"
+                    checked={marketingOptIn}
+                    onChange={(e) => setMarketingOptIn(e.target.checked)}
+                    className="accent-black w-4 h-4 mt-0.5 shrink-0"
+                  />
+                  <span className="text-xs text-neutral-700 leading-relaxed">{OPT_IN_TEXT.checkout}</span>
+                </label>
               </div>
             </section>
 

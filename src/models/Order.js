@@ -222,6 +222,8 @@ const OrderSchema = new mongoose.Schema({
 
   idempotencyKey: { type: String },
   customerNote: String,
+  // Ticked "email me about new arrivals and offers" at checkout (a marketing opt-in).
+  marketingOptIn: { type: Boolean, default: false },
   adminNotes: [String],
 
   // ─── Shipping Snapshot ─────────────────────────────────────────────────────
@@ -335,7 +337,7 @@ OrderSchema.post('save', async function deactivateCancelledPaymentLink(doc) {
 });
 
 // Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
-if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled'))) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled') || !mongoose.models.Order.schema.path('marketingOptIn'))) {
   mongoose.deleteModel('Order');
 }
 
