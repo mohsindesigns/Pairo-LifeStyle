@@ -71,22 +71,29 @@ export function PickerPopup({ open, host, popRef, look, close, triggerRef, label
       data-variant={look.variant}
       style={look.style}
       onKeyDown={(e) => {
+        // The popup is portalled, so to the page it is "outside" whatever form or popover holds the
+        // trigger. Keep its keys and presses to itself: React's stopPropagation alone does not stop
+        // listeners added on document (where React itself listens), stopImmediatePropagation does.
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation?.();
         if (e.key === "Escape") {
           e.preventDefault();
-          e.stopPropagation();
           close(true);
-          return;
         }
-        // Keep keys inside the picker (a parent modal must not react to Enter / arrows).
-        e.stopPropagation();
       }}
       onBlur={(e) => {
         const to = e.relatedTarget;
         if (to && !popRef.current?.contains(to) && to !== triggerRef.current) close(false);
       }}
       onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation?.();
+      }}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        e.nativeEvent.stopImmediatePropagation?.();
+      }}
     >
       <div className="ui-pk__body">{children}</div>
       {footer ? <div className="ui-pk__foot">{footer}</div> : null}
