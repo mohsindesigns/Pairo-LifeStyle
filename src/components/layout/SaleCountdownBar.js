@@ -35,23 +35,25 @@ function useNow() {
   return now;
 }
 
-// The "closed" choice lives in localStorage (so it survives page loads) and is read through useSyncExternalStore,
-// so the server render and first browser render agree (no stored value on the server).
+// The "closed" choice lasts until the page is reloaded: it is kept in memory only, so it holds while
+// the shopper moves between pages (the layout stays mounted) and the bar is back on the next visit or
+// refresh. Read through useSyncExternalStore so the server and first browser render agree.
+let dismissed = null;
 const dismissListeners = new Set();
 function subscribeDismiss(cb) {
   dismissListeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => { dismissListeners.delete(cb); window.removeEventListener("storage", cb); };
+  return () => { dismissListeners.delete(cb); };
 }
 function readDismiss() {
-  try { return localStorage.getItem(DISMISS_KEY); } catch { return null; }
+  return dismissed;
 }
 function writeDismiss(value) {
-  try {
-    if (value) localStorage.setItem(DISMISS_KEY, value);
-    else localStorage.removeItem(DISMISS_KEY);
-  } catch { /* storage blocked: the choice lasts until the next page load */ }
+  dismissed = value || null;
   dismissListeners.forEach((cb) => cb());
+}
+// Earlier versions remembered "closed" across visits; forget that so those shoppers see the bar again.
+if (typeof window !== "undefined") {
+  try { localStorage.removeItem(DISMISS_KEY); } catch { /* storage blocked */ }
 }
 
 const pad = (n) => String(n).padStart(2, "0");
