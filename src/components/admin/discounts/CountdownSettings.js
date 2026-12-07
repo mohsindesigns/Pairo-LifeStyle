@@ -185,7 +185,7 @@ export default function CountdownSettings({ formData, setFormData }) {
             </label>
             <label className="wp-check">
               <input type="checkbox" checked={cd.dismissible} onChange={(e) => set({ dismissible: e.target.checked })} />
-              <span>Let shoppers close it (a small &ldquo;{off} off · time left&rdquo; button stays in the corner to reopen it)</span>
+              <span>Let shoppers close it (it comes back when they reload the page or visit again; meanwhile a small &ldquo;{off} off · time left&rdquo; button in the corner reopens it)</span>
             </label>
             </div>
           </div>
