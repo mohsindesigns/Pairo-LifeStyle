@@ -8,6 +8,7 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "react-hot-toast";
+import InlineSignupForm from "@/components/signup-forms/InlineSignupForm";
 import logo from "../../assets/pairo.webp";
 
 const FacebookIcon = ({ className }) => (
@@ -54,6 +55,8 @@ const SOCIAL_ICONS = {
   whatsapp: WhatsappIcon,
 };
 
+const hasLiveForm = (siteData, id) => (siteData?._signupForms || []).some((f) => f._id === String(id) && f.kind !== 'announcement');
+
 // ── Dynamic Column Renderer ────────────────────────────────────────────────────
 function FooterColumn({ col, siteData, handleNewsletterSubmit, email, setEmail, submitting, itemVariants }) {
   const { _dbCategories, _dbBlogs, _dbPages } = siteData;
@@ -62,6 +65,18 @@ function FooterColumn({ col, siteData, handleNewsletterSubmit, email, setEmail, 
 
   // ── Newsletter ──
   if (col.type === 'newsletter') {
+    // A Footer-type sign-up form picked in Settings > General > Footer (Email Marketing > Sign-up forms).
+    // Falls back to the plain email box below when none is picked or the form is a draft / deleted.
+    if (col.formId) {
+      if (hasLiveForm(siteData, col.formId)) {
+        return (
+          <motion.div variants={itemVariants} className="space-y-6">
+            {heading && <p className="text-[13px] font-bold text-white/90 uppercase tracking-[0.2em]">{heading}</p>}
+            <InlineSignupForm formId={col.formId} placement="footer" className="max-w-sm" />
+          </motion.div>
+        );
+      }
+    }
     return (
       <motion.div variants={itemVariants} className="space-y-6">
         <p className="text-[13px] font-bold text-white/90 uppercase tracking-[0.2em]">{heading}</p>

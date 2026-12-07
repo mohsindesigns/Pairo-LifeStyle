@@ -282,6 +282,45 @@ async function resolveAdminEmail(label) {
   return adminEmail;
 }
 
+// ─── SIGN-UP FORMS (Email Marketing › Sign-up forms) ───────────────────────────────────────────
+
+/** Double opt-in: asks someone who signed up through a sign-up form to confirm their address. */
+export async function sendSignupConfirmEmail({ to, confirmUrl, formName }) {
+  const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
+  const html = emailShell({
+    eyebrow: 'Newsletter',
+    heading: 'Confirm your subscription',
+    subheading: 'One click and you are on the list.',
+    bodyHtml: `
+      <p style="margin:0 0 16px;color:${BRAND.muted};font-size:14px;line-height:1.7;">You signed up for emails from ${escapeHtml(storeName)}${formName ? ` (${escapeHtml(formName)})` : ''}. Please confirm it was you:</p>
+      ${buttonBlock(confirmUrl, 'Confirm my subscription')}
+      <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:24px;">
+        This link works for 7 days. If you did not sign up, ignore this email and you will not hear from us.
+      </p>
+    `,
+    preheader: 'Confirm your email to start receiving our news and offers.',
+  });
+  return dispatchEmail({ to, subject: `Confirm your subscription to ${storeName}`, html, from: getFromAddress(storeName), label: 'Sign-up confirmation' });
+}
+
+/** "Notify team" on a sign-up form: tells the given address someone signed up. */
+export async function sendSignupTeamNotification({ to, formName, email, firstName, phone, rewardCode }) {
+  const rows = [
+    fieldRow('Form', escapeHtml(formName || '')),
+    fieldRow('Email', escapeHtml(email || '')),
+    firstName ? fieldRow('First name', escapeHtml(firstName)) : '',
+    phone ? fieldRow('Phone', escapeHtml(phone)) : '',
+    rewardCode ? fieldRow('Reward code', escapeHtml(rewardCode)) : '',
+  ].join('');
+  const html = emailShell({
+    eyebrow: 'Admin Notification',
+    heading: 'New sign-up',
+    subheading: `Someone joined through “${escapeHtml(formName || 'a sign-up form')}”.`,
+    bodyHtml: fieldTable(rows),
+  });
+  return dispatchEmail({ to, subject: `New sign-up: ${email}`, html, label: 'Sign-up team notification' });
+}
+
 /**
  * Single send path for every email in this file: simulates (logs only) when
  * no SMTP provider is configured, otherwise sends and logs the result the

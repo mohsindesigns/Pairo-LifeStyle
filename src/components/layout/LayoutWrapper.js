@@ -6,7 +6,7 @@ import SaleCountdownBar from "@/components/layout/SaleCountdownBar";
 import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/layout/CartDrawer";
 import ReferralDiscountPopup from "@/components/common/ReferralDiscountPopup";
-import SitePopup from "@/components/common/SitePopup";
+import SignupFormsHost from "@/components/signup-forms/SignupFormsHost";
 import FloatingReviews from "@/components/layout/FloatingReviews";
 
 export default function LayoutWrapper({ children }) {
@@ -26,7 +26,7 @@ export default function LayoutWrapper({ children }) {
       <SaleCountdownBar />
       <Navbar />
       <ReferralDiscountPopup />
-      <SitePopup />
+      <SignupFormsHost />
       <CartDrawer />
       <FloatingReviews />
       <main className="flex-1 flex flex-col">{children}</main>

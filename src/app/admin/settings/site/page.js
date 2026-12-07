@@ -8,7 +8,8 @@ import {
   Camera, MessageSquare, Link2, Users, ChevronDown, ChevronUp,
 } from "lucide-react";
 import MediaPickerModal from "@/components/admin/MediaPickerModal";
-import PopupTab from "@/components/admin/settings/PopupTab";
+import SignupFormsNotice from "@/components/admin/settings/SignupFormsNotice";
+import Link from "next/link";
 import FloatingReviewsTab from "@/components/admin/settings/FloatingReviewsTab";
 import { migrateLegalLinks, normalizePublishedProducts } from "@/components/admin/settings/siteSettingsUtils";
 import { usePopup } from "@/context/PopupContext";
@@ -570,7 +571,7 @@ const COLUMN_TYPES = [
   { value: 'custom_links', label: 'Custom Links' },
 ];
 
-function ColumnEditor({ col, idx, total, dbCategories, dbBlogs, dbPages, onChange, onDelete, onMove }) {
+function ColumnEditor({ col, idx, total, dbCategories, dbBlogs, dbPages, footerForms = [], onChange, onDelete, onMove }) {
   const [expanded, setExpanded] = useState(true);
 
   const addCustomLink = () => onChange({ customLinks: [...(col.customLinks || []), { id: generateId(), label: '', url: '', order: (col.customLinks || []).length }] });
@@ -633,7 +634,26 @@ function ColumnEditor({ col, idx, total, dbCategories, dbBlogs, dbPages, onChang
 
           {/* Newsletter */}
           {col.type === 'newsletter' && (
-            <p className="wp-muted m-0">Newsletter signup form will render in this column. Customize the heading above — email input and submit are automatic.</p>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor={`footer-col-${idx}-form`} className="wp-strong">Use form</label>
+                <ThemedSelect
+                  id={`footer-col-${idx}-form`}
+                  className="wp-select min-w-0 flex-[1_1_220px] max-w-[320px] max-[782px]:max-w-none"
+                  value={col.formId || ''}
+                  onChange={e => onChange({ formId: e.target.value })}
+                >
+                  <option value="">Plain email box (default)</option>
+                  {footerForms.map(f => (
+                    <option key={f._id} value={f._id}>{f.status === 'live' ? f.name : `${f.name} (draft)`}</option>
+                  ))}
+                </ThemedSelect>
+              </div>
+              <p className="wp-muted m-0">
+                Pick a Footer column form from <Link href="/admin/marketing/forms" className="text-[#2271b1] underline">Email Marketing &rsaquo; Sign-up forms</Link> to choose its wording, fields, reward and lists.
+                With the plain email box (or a draft form) the column shows the heading above and an email field.
+              </p>
+            </div>
           )}
 
           {/* Collections */}
@@ -733,6 +753,16 @@ function BottomLinkFields({ idBase, children }) {
 
 function FooterTab({ config, onChange, dbCategories, dbBlogs, dbPages }) {
   const fc = config.footerConfig || {};
+  // Footer-type sign-up forms for the newsletter column's "Use form" picker.
+  const [footerForms, setFooterForms] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/admin/marketing/forms/picker?type=footer', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : { forms: [] }))
+      .then(d => { if (alive) setFooterForms(Array.isArray(d.forms) ? d.forms : []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const setFc = (u) => onChange({ ...config, footerConfig: { ...fc, ...u } });
 
   const columns = (fc.footerColumns || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -790,6 +820,7 @@ function FooterTab({ config, onChange, dbCategories, dbBlogs, dbPages }) {
               dbCategories={dbCategories}
               dbBlogs={dbBlogs}
               dbPages={dbPages}
+              footerForms={footerForms}
               onChange={u => updateColumn(idx, u)}
               onDelete={() => deleteColumn(idx)}
               onMove={(i, dir) => moveColumn(i, dir)}
@@ -1347,7 +1378,7 @@ const TABS = [
   { key: 'header', label: 'Header' },
   { key: 'footer', label: 'Footer' },
   { key: 'social', label: 'Social Links' },
-  { key: 'popup', label: 'Popup' },
+  { key: 'popup', label: 'Popup' }, // now a notice pointing to Email Marketing > Sign-up forms
   { key: 'floating-reviews', label: 'Floating Reviews' },
   { key: 'redirects', label: 'Redirects' },
 ];
@@ -1469,7 +1500,7 @@ export default function SiteSettingsPage() {
         {tab === 'header' && <HeaderTab config={config} onChange={setConfig} dbPages={dbPages} dbCategories={dbCategories} dbProducts={dbProducts} />}
         {tab === 'footer' && <FooterTab config={config} onChange={setConfig} dbCategories={dbCategories} dbBlogs={dbBlogs} dbPages={dbPages} />}
         {tab === 'social' && <SocialLinksTab config={config} onChange={setConfig} />}
-        {tab === 'popup' && <PopupTab config={config} onChange={setConfig} />}
+        {tab === 'popup' && <SignupFormsNotice />}
         {tab === 'floating-reviews' && <FloatingReviewsTab config={config} onChange={setConfig} />}
         {tab === 'redirects' && <RedirectsTab />}
       </div>

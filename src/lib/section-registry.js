@@ -37,6 +37,8 @@ export const SECTION_REGISTRY = {
   size_chart_display: dynamic(() => import("@/components/sections/SizeChartDisplay")),
   // Blog Page
   blog_hero: dynamic(() => import("@/components/sections/BlogHero")),
+  // Sign-up form (Email Marketing › Sign-up forms, "Page section" type)
+  signup_form: dynamic(() => import("@/components/sections/SignupFormSection")),
 };
 
 export const getSectionComponent = (type) => {

@@ -23,7 +23,8 @@ export const TEMPLATE_REGISTRY = {
       "blog_grid",
       "testimonials",
       "rack_3d",
-      "new_year_sale"
+      "new_year_sale",
+      "signup_form"
     ],
     defaultSections: [
       { type: "hero_slider", config: {} },
@@ -46,7 +47,8 @@ export const TEMPLATE_REGISTRY = {
       "story_section",
       "studio_gallery",
       "promise_section",
-      "cta_section"
+      "cta_section",
+      "signup_form"
     ],
     defaultSections: [
       { type: "about_hero", config: {} },
@@ -61,7 +63,8 @@ export const TEMPLATE_REGISTRY = {
     component: ContactTemplate,
     allowedSections: [
       "contact_hero",
-      "contact_section"
+      "contact_section",
+      "signup_form"
     ],
     defaultSections: [
       { type: "contact_hero", config: {} },
@@ -77,7 +80,8 @@ export const TEMPLATE_REGISTRY = {
       "blog_grid",
       "testimonials",
       "rich_text",
-      "blog_hero"
+      "blog_hero",
+      "signup_form"
     ],
     defaultSections: []
   },
@@ -87,7 +91,8 @@ export const TEMPLATE_REGISTRY = {
     allowedSections: [
       "custom_jacket_hero",
       "custom_jacket_process",
-      "custom_jacket_form"
+      "custom_jacket_form",
+      "signup_form"
     ],
     defaultSections: [
       { type: "custom_jacket_hero", config: {} },
@@ -105,7 +110,8 @@ export const TEMPLATE_REGISTRY = {
       "corporate_gifting_form",
       "trust_badges",
       "testimonials",
-      "rich_text"
+      "rich_text",
+      "signup_form"
     ],
     defaultSections: [
       { type: "corporate_gifting_hero", config: {} },
@@ -134,7 +140,8 @@ export const TEMPLATE_REGISTRY = {
     component: GalleryTemplate,
     allowedSections: [
       "gallery_hero",
-      "gallery_grid"
+      "gallery_grid",
+      "signup_form"
     ],
     defaultSections: [
       { type: "gallery_hero", config: {} },
@@ -146,7 +153,8 @@ export const TEMPLATE_REGISTRY = {
     component: SizeChartTemplate,
     allowedSections: [
       "size_chart_hero",
-      "size_chart_display"
+      "size_chart_display",
+      "signup_form"
     ],
     defaultSections: [
       { type: "size_chart_hero", config: {} },

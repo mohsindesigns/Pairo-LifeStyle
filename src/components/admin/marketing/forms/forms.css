@@ -1,0 +1,120 @@
+/* Email Marketing › Sign-up forms (list + editor). Builds on marketing.css (mk-*). */
+
+.mkfo-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 0; border: 1px solid #c3c4c7; background: #fff; }
+.mkfo-step { display: flex; gap: 10px; padding: 12px 14px; border-right: 1px solid #f0f0f1; min-width: 0; }
+.mkfo-step:last-child { border-right: 0; }
+.mkfo-step-num { flex: none; width: 24px; height: 24px; border-radius: 999px; background: #2271b1; color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.mkfo-step-title { margin: 0 0 2px; font-weight: 600; color: #1d2327; font-size: 13px; }
+.mkfo-step-text { margin: 0; font-size: 12px; line-height: 1.45; color: #646970; }
+@media (max-width: 960px) { .mkfo-step { border-right: 0; border-bottom: 1px solid #f0f0f1; } .mkfo-step:last-child { border-bottom: 0; } }
+
+.mkfo-section-title { margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: #1d2327; }
+.mkfo-note { margin: 14px 0 0; font-size: 12px; color: #646970; line-height: 1.5; }
+
+/* editor */
+.mkfo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; }
+.mkfo-head-name { flex: 1 1 260px; min-width: 0; max-width: 520px; font-size: 18px; height: 38px; }
+.mkfo-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.mkfo-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start; }
+@media (max-width: 1180px) { .mkfo-cols { grid-template-columns: minmax(0, 1fr); } }
+.mkfo-sticky { position: sticky; top: 46px; }
+@media (max-width: 1180px) { .mkfo-sticky { position: static; } }
+
+.mkfo-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.mkfo-type { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #c3c4c7; background: #fff; text-align: left; cursor: pointer; min-width: 0; }
+.mkfo-type:hover { border-color: #2271b1; }
+.mkfo-type[aria-pressed="true"] { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; background: #f0f6fc; }
+.mkfo-type-name { font-weight: 600; color: #1d2327; font-size: 13px; }
+.mkfo-type-hint { font-size: 11px; color: #646970; line-height: 1.35; }
+.mkfo-type-art { height: 46px; background: #f0f0f1; position: relative; overflow: hidden; }
+.mkfo-type-art span { position: absolute; background: #8c8f94; }
+
+.mkfo-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .mkfo-grid2 { grid-template-columns: minmax(0, 1fr); } }
+.mkfo-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.mkfo-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #1d2327; cursor: pointer; }
+.mkfo-check input { accent-color: #2271b1; width: 16px; height: 16px; margin: 0; }
+.mkfo-check--locked { color: #646970; cursor: default; }
+.mkfo-radio-list { display: flex; flex-direction: column; gap: 8px; }
+.mkfo-inline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mkfo-num { width: 76px; }
+
+/* editor tabs (Content / Display rules / After sign-up / Sign-ups) */
+.mkfo-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid #c3c4c7; margin: 0 0 16px; }
+.mkfo-tab { padding: 8px 14px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; background: transparent; font-size: 14px; color: #50575e; cursor: pointer; }
+.mkfo-tab:hover { color: #1d2327; }
+.mkfo-tab[aria-selected="true"] { background: #fff; border-color: #c3c4c7; color: #1d2327; font-weight: 600; }
+
+/* code-mode tab buttons (same as the abandoned-cart email editor) */
+.mkfo-modebar { display: flex; justify-content: flex-end; gap: 4px; }
+.mkfo-modebtn { padding: 5px 10px; border: 1px solid #dcdcde; border-bottom: 0; font-size: 13px; cursor: pointer; background: #f6f7f7; color: #646970; }
+.mkfo-modebtn:hover { color: #1d2327; }
+.mkfo-modebtn[aria-selected="true"] { background: #fff; border-color: #c3c4c7; color: #1d2327; font-weight: 600; }
+.mkfo-modebtn--html[aria-selected="true"] { background: #1e1e1e; border-color: #1e1e1e; color: #fff; }
+
+.mkfo-taglist { list-style: none; margin: 0; padding: 0; }
+.mkfo-taglist li { padding: 6px 0; border-bottom: 1px solid #f0f0f1; }
+.mkfo-taglist button { background: none; border: 0; padding: 0; cursor: pointer; font-family: Menlo, Consolas, monospace; font-size: 12px; color: #2271b1; text-align: left; word-break: break-all; }
+.mkfo-taglist button:hover { color: #135e96; }
+.mkfo-taglist .mkfo-req { margin-left: 6px; font-size: 11px; color: #b32d2e; }
+.mkfo-taglist p { margin: 2px 0 0; font-size: 12px; color: #646970; line-height: 1.35; }
+.mkfo-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.mkfo-checklist li { display: flex; align-items: flex-start; gap: 6px; }
+.mkfo-checklist svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.mkfo-ok { color: #008a20; }
+.mkfo-bad { color: #b32d2e; }
+.mkfo-warn { color: #996800; }
+
+/* chips (pages, tags, countries) */
+.mkfo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mkfo-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; background: #f0f0f1; border: 1px solid #dcdcde; font-size: 12px; color: #1d2327; font-family: Menlo, Consolas, monospace; }
+.mkfo-chip button { background: none; border: 0; padding: 0 2px; cursor: pointer; color: #646970; display: inline-flex; }
+.mkfo-chip button:hover { color: #b32d2e; }
+.mkfo-chip svg { width: 12px; height: 12px; }
+.mkfo-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #646970; }
+.mkfo-linkbtn { background: none; border: 0; padding: 0; color: #2271b1; cursor: pointer; font-size: 12px; text-decoration: underline; }
+.mkfo-linkbtn:hover { color: #135e96; }
+.mkfo-suggest { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid #c3c4c7; background: #fff; max-height: 200px; overflow: auto; }
+.mkfo-suggest button { display: block; width: 100%; text-align: left; padding: 6px 10px; background: none; border: 0; cursor: pointer; font-size: 13px; }
+.mkfo-suggest button:hover, .mkfo-suggest button:focus-visible { background: #f0f6fc; outline: none; }
+
+.mkfo-summary { padding: 10px 12px; background: #f0f6fc; border-left: 4px solid #2271b1; font-size: 13px; color: #1d2327; line-height: 1.5; margin: 0 0 16px; }
+
+/* preview */
+.mkfo-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.mkfo-stage { background: repeating-linear-gradient(45deg, #eceff1, #eceff1 10px, #f4f6f7 10px, #f4f6f7 20px); border: 1px solid #c3c4c7; padding: 18px; min-height: 360px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mkfo-stage--topbar { align-items: flex-start; padding: 0; }
+.mkfo-stage--slidein { align-items: flex-end; justify-content: flex-end; }
+.mkfo-frame { width: 100%; transition: max-width .2s ease; }
+.mkfo-frame--mobile { max-width: 360px; }
+.mkfo-frame--slidein { max-width: 360px; }
+.mkfo-frame--footer { background: #000; padding: 18px; }
+
+/* colour input */
+.mkfo-color { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.mkfo-color-swatch { width: 30px; height: 30px; border: 1px solid #8c8f94; cursor: pointer; padding: 0; }
+.mkfo-color-input { width: 96px; font-family: Menlo, Consolas, monospace; }
+.mkfo-color-pop { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 8px; display: grid; grid-template-columns: repeat(6, 22px); gap: 6px; }
+.mkfo-color-pop button { width: 22px; height: 22px; border: 1px solid rgba(0,0,0,.15); cursor: pointer; padding: 0; }
+.mkfo-color-pop button[aria-pressed="true"] { outline: 2px solid #2271b1; outline-offset: 1px; }
+
+/* date input */
+.mkfo-date { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.mkfo-date-btn { min-width: 170px; text-align: left; }
+.mkfo-cal { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 10px; width: 252px; }
+.mkfo-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; font-size: 13px; }
+.mkfo-cal-head button { background: none; border: 1px solid #dcdcde; width: 26px; height: 26px; cursor: pointer; }
+.mkfo-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 12px; }
+.mkfo-cal-grid span { color: #646970; padding: 4px 0; }
+.mkfo-cal-grid button { border: 0; background: none; padding: 6px 0; cursor: pointer; font-size: 12px; }
+.mkfo-cal-grid button:hover { background: #f0f6fc; }
+.mkfo-cal-grid button[aria-pressed="true"] { background: #2271b1; color: #fff; }
+.mkfo-cal-grid button.is-today { font-weight: 700; }
+
+/* site preview panel */
+.mkfo-site { position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.mkfo-site-box { background: #fff; width: 100%; max-width: 1280px; height: calc(100dvh - 24px); display: flex; flex-direction: column; box-shadow: 0 5px 15px rgba(0,0,0,.7); }
+.mkfo-site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #dcdcde; }
+.mkfo-site-bar h2 { margin: 0 8px 0 0; font-size: 16px; font-weight: 600; color: #1d2327; }
+.mkfo-site-stage { flex: 1; min-height: 0; background: #f0f0f1; display: flex; justify-content: center; }
+.mkfo-site-stage iframe { width: 100%; height: 100%; border: 0; background: #fff; transition: max-width .2s ease; }

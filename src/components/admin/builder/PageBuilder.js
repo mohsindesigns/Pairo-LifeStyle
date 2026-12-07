@@ -241,7 +241,7 @@ export default function PageBuilder({ initialPage }) {
   const [expandedSections, setExpandedSections] = useState({});
   const [previewMode, setPreviewMode] = useState("desktop");
   const [mediaPicker, setMediaPicker] = useState({ open: false, onSelect: null });
-  const [dynamicOptions, setDynamicOptions] = useState({ categories: [], products: [], blogs: [] });
+  const [dynamicOptions, setDynamicOptions] = useState({ categories: [], products: [], blogs: [], signup_forms: [] });
   // UI only: whether the "Add section" picker dialog is open.
   const [sectionPickerOpen, setSectionPickerOpen] = useState(false);
   
@@ -254,16 +254,19 @@ export default function PageBuilder({ initialPage }) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [catsRes, prodsRes, blogsRes] = await Promise.all([
+        const [catsRes, prodsRes, blogsRes, formsRes] = await Promise.all([
           fetch("/api/admin/categories", { cache: "no-store" }),
           fetch("/api/admin/products", { cache: "no-store" }),
-          fetch("/api/admin/blogs", { cache: "no-store" })
+          fetch("/api/admin/blogs", { cache: "no-store" }),
+          fetch("/api/admin/marketing/forms/picker?type=section", { cache: "no-store" }).catch(() => null)
         ]);
-        const [cats, prods, blogs] = await Promise.all([catsRes.json(), prodsRes.json(), blogsRes.json()]);
+        const [cats, prods, blogs, forms] = await Promise.all([catsRes.json(), prodsRes.json(), blogsRes.json(), formsRes?.ok ? formsRes.json() : { forms: [] }]);
         setDynamicOptions({
           categories: Array.isArray(cats) ? cats.map(c => ({ label: c.name, value: c._id })) : [],
           products: Array.isArray(prods) ? prods.map(p => ({ label: p.name, value: p._id })) : [],
-          blogs: Array.isArray(blogs) ? blogs.map(b => ({ label: b.title, value: b._id })) : []
+          blogs: Array.isArray(blogs) ? blogs.map(b => ({ label: b.title, value: b._id })) : [],
+          // Sign-up forms of the "Page section" type (Email Marketing › Sign-up forms)
+          signup_forms: Array.isArray(forms?.forms) ? forms.forms.map(f => ({ label: f.status === "live" ? f.name : `${f.name} (draft)`, value: f._id })) : []
         });
       } catch (err) { console.error("[PageBuilder] Dynamic options fetch failed", err); }
     };
@@ -383,6 +386,7 @@ export default function PageBuilder({ initialPage }) {
             {(field.options === 'categories' ? dynamicOptions.categories : 
               field.options === 'products' ? dynamicOptions.products :
               field.options === 'blogs' ? dynamicOptions.blogs :
+              field.options === 'signup_forms' ? dynamicOptions.signup_forms :
               Array.isArray(field.options) ? field.options : []).map(opt => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
