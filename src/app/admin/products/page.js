@@ -13,6 +13,7 @@ import { paginate, parseRequiredPrice, slugify } from "@/lib/admin-products-util
 import { confirmSlugChange } from "@/components/admin/slugChange";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import CartHistoryDialog from "@/components/admin/products/CartHistoryDialog";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 export default function AdminProducts() {
   const { showConfirm } = usePopup();
@@ -654,11 +655,11 @@ export default function AdminProducts() {
                           <span><button type="button" onClick={() => handleDuplicate(p)}>Duplicate</button></span>
                           <span><button type="button" onClick={() => handleTrash(p._id)} className="is-danger">Trash</button></span>
                           <span>
-                            <Link href={getProductUrl({
+                            <PreviewLink href={getProductUrl({
                               ...p,
                               categories: p.categories?.map(id => categories.find(c => c._id === id)).filter(Boolean),
                               primaryCategory: p.primaryCategory ? categories.find(c => c._id === p.primaryCategory) : null
-                            })} target="_blank">View</Link>
+                            })} title={p.name || "Product"}>View</PreviewLink>
                           </span>
                         </>
                       )}

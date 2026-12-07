@@ -13,6 +13,8 @@ import { Page, PageHeader, Postbox } from "@/components/admin/ui";
 import SEOConfigPanel from "@/components/admin/SEOConfigPanel";
 import { toast } from "react-hot-toast";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
+import { openPreview } from "@/components/ui/preview-panel";
 
 export default function BlogForm({ blogId }) {
    const router = useRouter();
@@ -586,7 +588,7 @@ export default function BlogForm({ blogId }) {
                      >
                          Save Draft
                      </button>
-                     <button type="button" onClick={() => formData.slug && window.open(`/blog/${formData.slug}`, '_blank')} className="wp-btn" title={formData.slug ? `Preview /blog/${formData.slug}` : 'Save first to preview'}>Preview</button>
+                     <button type="button" onClick={() => formData.slug && openPreview({ url: `/blog/${formData.slug}`, title: formData.title || "Blog preview" })} className="wp-btn" title={formData.slug ? `Preview /blog/${formData.slug}` : 'Save first to preview'}>Preview</button>
                   </div>
                   <div className="wp-misc">
                      <div className="wp-misc-row">
@@ -607,9 +609,8 @@ export default function BlogForm({ blogId }) {
                      <div className="wp-misc-row">
                         <Calendar className="w-4 h-4" aria-hidden="true" style={{ color: "#8c8f94" }} />
                         <label htmlFor="bf-published-at" className="wp-muted">Published on:</label>
-                        <input
+                        <DatePicker
                            id="bf-published-at"
-                           type="date"
                            className="wp-input"
                            style={{ marginLeft: "auto", minWidth: 0, maxWidth: "100%" }}
                            value={formData.publishedAt}

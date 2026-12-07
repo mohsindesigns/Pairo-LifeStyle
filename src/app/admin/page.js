@@ -10,6 +10,7 @@ import { Notice } from "@/components/admin/wp-list";
 import Select from "@/components/ui/Select";
 import { StatusPill } from "@/components/admin/ui";
 import SalesChart from "@/components/admin/dashboard/SalesChart";
+import DatePicker from "@/components/ui/DatePicker";
 
 /*
  * The store's home: a date range (Today / 7 days / 30 days / This month / Custom, compared with
@@ -374,8 +375,8 @@ export default function AdminDashboard() {
       </div>
       {customOpen && (
         <form onSubmit={applyCustom} className={`${BOX} absolute left-0 top-[calc(100%+4px)] z-30 p-3 flex flex-wrap items-end gap-2 w-max shadow-[0_3px_6px_rgba(0,0,0,.12)]`}>
-          <label className="text-[13px]! text-[#1d2327]!">From<input type="date" required value={draft.from} max={draft.to || r?.today} onChange={(e) => setDraft((v) => ({ ...v, from: e.target.value }))} className={`${WP.input} block w-[150px] mt-1`} /></label>
-          <label className="text-[13px]! text-[#1d2327]!">To<input type="date" required value={draft.to} min={draft.from} max={r?.today} onChange={(e) => setDraft((v) => ({ ...v, to: e.target.value }))} className={`${WP.input} block w-[150px] mt-1`} /></label>
+          <label className="text-[13px]! text-[#1d2327]!">From<DatePicker required value={draft.from} max={draft.to || r?.today} onChange={(e) => setDraft((v) => ({ ...v, from: e.target.value }))} className={`${WP.input} block w-[150px] mt-1`} /></label>
+          <label className="text-[13px]! text-[#1d2327]!">To<DatePicker required value={draft.to} min={draft.from} max={r?.today} onChange={(e) => setDraft((v) => ({ ...v, to: e.target.value }))} className={`${WP.input} block w-[150px] mt-1`} /></label>
           <button type="submit" className={WP.btnPrimary}>Apply</button>
         </form>
       )}
@@ -694,8 +695,8 @@ export default function AdminDashboard() {
           </div>
           {customOpen && (
             <form onSubmit={applyCustom} className="grid grid-cols-2 gap-2 items-end">
-              <label className="text-[13px]! text-[#1d2327]!">From<input type="date" required value={draft.from} max={draft.to || r?.today} onChange={(e) => setDraft((v) => ({ ...v, from: e.target.value }))} className={`${WP.input} block mt-1 min-h-10`} /></label>
-              <label className="text-[13px]! text-[#1d2327]!">To<input type="date" required value={draft.to} min={draft.from} max={r?.today} onChange={(e) => setDraft((v) => ({ ...v, to: e.target.value }))} className={`${WP.input} block mt-1 min-h-10`} /></label>
+              <label className="text-[13px]! text-[#1d2327]!">From<DatePicker required value={draft.from} max={draft.to || r?.today} onChange={(e) => setDraft((v) => ({ ...v, from: e.target.value }))} className={`${WP.input} block mt-1 min-h-10`} /></label>
+              <label className="text-[13px]! text-[#1d2327]!">To<DatePicker required value={draft.to} min={draft.from} max={r?.today} onChange={(e) => setDraft((v) => ({ ...v, to: e.target.value }))} className={`${WP.input} block mt-1 min-h-10`} /></label>
               <button type="submit" className={`${WP.btnPrimary} col-span-2 h-9`}>Apply</button>
             </form>
           )}

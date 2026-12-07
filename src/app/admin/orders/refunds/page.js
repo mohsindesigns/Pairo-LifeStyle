@@ -7,6 +7,7 @@ import { FileText } from "lucide-react";
 import { Page, PageHeader, formatMoney } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { RefundStatus, refundLinesText } from "@/components/admin/orders/OrderRefundsPanel";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const TABS = [
   { key: "Pending", label: "Awaiting approval" },
@@ -153,9 +154,9 @@ export default function RefundApprovalsPage() {
                             <span className="wp-muted wp-small">{r.status === "Rejected" ? "Rejected" : "Approved"} by {r.reviewedBy.name}</span>
                           )}
                           {r.status === "Completed" && (
-                            <a className="wp-link wp-small" href={`/api/admin/orders/${row.orderId}/refunds/${r._id}/receipt`} target="_blank" rel="noopener noreferrer">
+                            <PreviewLink className="wp-link wp-small" href={`/api/admin/orders/${row.orderId}/refunds/${r._id}/receipt`} title="Refund receipt">
                               <FileText size={12} aria-hidden="true" /> Receipt
-                            </a>
+                            </PreviewLink>
                           )}
                         </div>
                       )}

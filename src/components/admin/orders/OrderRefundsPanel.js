@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { FileText, Download, Send } from "lucide-react";
 import { formatMoney } from "@/components/admin/ui";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const STATUS_STYLE = {
   Pending: { background: "#fcf9e8", color: "#7a5300", border: "1px solid #dba617" },
@@ -110,7 +111,7 @@ export default function OrderRefundsPanel({ order, canApprove, currentUserId, on
 
               {refund.status === "Completed" && (
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 }}>
-                  <a className="wp-btn" href={receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={14} aria-hidden="true" /> View receipt</a>
+                  <PreviewLink className="wp-btn" href={receiptUrl} title="Refund receipt"><FileText size={14} aria-hidden="true" /> View receipt</PreviewLink>
                   <a className="wp-btn" href={`${receiptUrl}?download=1`}><Download size={14} aria-hidden="true" /> Download PDF</a>
                   <button type="button" className="wp-btn" disabled={busy === `${refund._id}:email` || !order.customer?.email} onClick={() => emailReceipt(refund)}>
                     <Send size={14} aria-hidden="true" /> {busy === `${refund._id}:email` ? "Sending…" : refund.receiptSentAt ? "Email again" : "Email to customer"}

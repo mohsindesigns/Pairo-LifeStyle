@@ -9,6 +9,7 @@ import { Page, PageHeader, Notice, Skeleton, formatDate } from "@/components/adm
 import { getProductUrl } from "@/lib/routes";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { urlParam } from "@/components/admin/urlParam";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const PER_PAGE = 20;
 const VIEWS = [
@@ -392,9 +393,9 @@ export default function AdminProductQuestionsPage() {
                 const dateLabel = formatDate(isTrash ? (q.deletedAt || q.updatedAt) : q.createdAt);
                 const isSelected = selectedIds.includes(q._id);
                 const productLink = q.productId ? (
-                  <a href={getProductUrl(q.productId)} target="_blank" rel="noopener noreferrer" className="wp-link" style={{ wordBreak: "break-word" }}>
+                  <PreviewLink href={getProductUrl(q.productId)} title={q.productId?.name || "Product"} className="wp-link" style={{ wordBreak: "break-word" }}>
                     {q.productId.name}
-                  </a>
+                  </PreviewLink>
                 ) : (
                   <span style={{ color: "#d63638" }}>Deleted product</span>
                 );

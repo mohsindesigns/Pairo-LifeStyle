@@ -9,6 +9,7 @@ import { getCategoryUrl } from "@/lib/routes";
 import { usePopup } from "@/context/PopupContext";
 import { buildCategoryDuplicate } from "@/app/api/admin/categories/helpers";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const PER_PAGE = 20;
 const VIEWS = [
@@ -440,7 +441,7 @@ export default function CategoryManager({ type = "product", title = "Categories"
                           <span><button type="button" disabled={busy} onClick={() => handleDuplicate(cat)}>Duplicate</button></span>
                           <span><button type="button" disabled={busy} className="is-danger" onClick={() => handleDelete(cat)}>Trash</button></span>
                           {/* Blog categories have no public per-category page (/blog lists all posts). */}
-                          {type === "product" && <span><Link href={getCategoryUrl(cat)} target="_blank">View</Link></span>}
+                          {type === "product" && <span><PreviewLink href={getCategoryUrl(cat)} title={cat.name || "Category"}>View</PreviewLink></span>}
                         </div>
                       )}
                     </td>

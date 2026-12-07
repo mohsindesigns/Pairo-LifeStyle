@@ -1,0 +1,290 @@
+/* The app's own confirm dialog (confirm-dialog.js) and preview panel (preview-panel.js).
+   Both are mounted on <body>, outside .admin-dashboard-container, so they carry their own look:
+   data-variant="wp" inside the dashboard, "store" on the public site and the affiliate area. */
+
+.app-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  color: #1d2327;
+}
+.app-layer[data-variant="store"] {
+  font-family: inherit;
+  color: #0b1017;
+}
+.app-layer__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  animation: app-fade 0.12s ease-out;
+}
+@keyframes app-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-layer__backdrop,
+  .app-confirm,
+  .app-preview { animation: none !important; }
+}
+
+/* ---- Confirm --------------------------------------------------------------------------- */
+.app-confirm {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  outline: none;
+  animation: app-pop 0.14s ease-out;
+}
+@keyframes app-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.app-layer[data-variant="store"] .app-confirm {
+  border-color: #e3e4e8;
+  border-radius: 14px;
+}
+.app-confirm__body {
+  padding: 20px 20px 8px;
+}
+.app-confirm__title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.app-confirm__message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #50575e;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.app-confirm__foot {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 20px 20px;
+}
+.app-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #2271b1;
+  border-radius: 3px;
+  background: #f6f7f7;
+  color: #2271b1;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app-btn:hover {
+  background: #f0f0f1;
+  border-color: #0a4b78;
+  color: #0a4b78;
+}
+.app-btn:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 1px;
+}
+.app-btn--primary {
+  background: #2271b1;
+  color: #fff;
+}
+.app-btn--primary:hover {
+  background: #135e96;
+  color: #fff;
+}
+.app-btn--danger {
+  background: #d63638;
+  border-color: #d63638;
+  color: #fff;
+}
+.app-btn--danger:hover {
+  background: #b32d2e;
+  border-color: #b32d2e;
+  color: #fff;
+}
+.app-btn--danger:focus-visible {
+  outline-color: #d63638;
+}
+.app-btn--icon {
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.app-btn--icon:hover {
+  background: #f0f0f1;
+  border-color: transparent;
+  color: inherit;
+}
+.app-layer[data-variant="store"] .app-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  border-color: #0b1017;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b1017;
+  font-size: 14px;
+  font-weight: 600;
+}
+.app-layer[data-variant="store"] .app-btn--primary {
+  background: #0b1017;
+  color: #fff;
+}
+.app-layer[data-variant="store"] .app-btn--danger {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+.app-layer[data-variant="store"] .app-btn--icon {
+  width: 40px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+@media (max-width: 782px) {
+  .app-btn {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .app-btn--icon {
+    width: 40px;
+  }
+}
+
+/* ---- Preview panel --------------------------------------------------------------------- */
+.app-layer--preview {
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+.app-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 92vw);
+  height: 100%;
+  background: #fff;
+  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.25);
+  outline: none;
+  animation: app-slide 0.18s ease-out;
+}
+@keyframes app-slide {
+  from { transform: translateX(24px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+@media (max-width: 782px) {
+  .app-preview { width: 100vw; }
+}
+.app-preview__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid #dcdcde;
+  background: #fff;
+}
+.app-preview__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-preview__address {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #dcdcde;
+  border-radius: 15px;
+  background: #f6f7f7;
+  color: #50575e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-preview__address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.app-preview__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #f0f0f1;
+}
+.app-preview__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.app-preview__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.app-preview__media img,
+.app-preview__media video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
+}
+.app-preview__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #646970;
+  font-size: 13px;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .app-preview__address { display: none; }
+}

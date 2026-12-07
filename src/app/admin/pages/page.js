@@ -11,6 +11,7 @@ import { usePopup } from "@/context/PopupContext";
 import { useRBAC } from "@/hooks/useRBAC";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const VIEWS = ["all", "published", "draft", "trash"];
 
@@ -379,7 +380,7 @@ export default function PagesManagementPage() {
                           {canEdit && <span><Link href={`/admin/pages/${p._id}`}>Edit</Link></span>}
                           {canCreate && <span><button type="button" onClick={() => handleDuplicate(p)}>Duplicate</button></span>}
                           {canDelete && !p.isSystem && <span><button type="button" onClick={() => deletePage(p._id, p.isSystem)} className="is-danger">Trash</button></span>}
-                          <span><Link href={p.slug === 'home' ? '/' : `/${p.slug}`} target="_blank" rel="noopener noreferrer">{p.status === "Published" ? "View" : "Preview"}</Link></span>
+                          <span><PreviewLink href={p.slug === 'home' ? '/' : `/${p.slug}`} title={p.title || "Page"}>{p.status === "Published" ? "View" : "Preview"}</PreviewLink></span>
                         </div>
                       )}
                     </td>

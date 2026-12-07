@@ -9,6 +9,7 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { urlParam } from "@/components/admin/urlParam";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // "Completed" = Delivered (an order that reached its final, successful status).
 const STATUS_TABS = [
@@ -468,7 +469,7 @@ export default function AdminOrdersPage() {
                       {latestReceipt && (
                         <div className="wp-small" style={{ marginTop: 4, whiteSpace: "nowrap" }}>
                           Refund receipt:{" "}
-                          <a className="wp-link" href={latestReceipt} target="_blank" rel="noopener noreferrer">View</a>
+                          <PreviewLink className="wp-link" href={latestReceipt} title="Refund receipt">View</PreviewLink>
                           {" · "}
                           <a className="wp-link" href={`${latestReceipt}?download=1`}>PDF</a>
                         </div>

@@ -25,6 +25,10 @@ import {
   X
 } from "lucide-react";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
+import { openPreview, PreviewLink } from "@/components/ui/preview-panel";
+import { downloadUrl } from "@/components/ui/preview-panel";
+import { openExternal } from "@/components/ui/OffsiteLink";
 
 export default function AffiliateDashboardClient({ userSession }) {
   const [activeTab, setActiveTab] = useState("overview");
@@ -487,7 +491,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                 return (
                   <div 
                     key={product._id} 
-                    onClick={() => window.open(product.referralUrl, "_blank")}
+                    onClick={() => openPreview({ url: product.referralUrl, title: product.name || "Product" })}
                     className="bg-white border border-[#dcdcde] rounded-lg overflow-hidden flex flex-col group hover:border-[#2271b1] hover:shadow-md transition-all duration-300 cursor-pointer select-none"
                   >
                     {/* Image container */}
@@ -531,7 +535,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              window.open(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(product.referralUrl)}`, "_blank");
+                              openPreview({ url: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(product.referralUrl)}`, title: `QR code: ${product.name || "referral link"}`, kind: "image" });
                             }}
                             className="px-3 py-2.5 border border-[#dcdcde] rounded-lg flex items-center justify-center hover:border-[#1d2327] hover:bg-neutral-50 transition-all text-neutral-600 cursor-pointer"
                             title="Generate QR code"
@@ -547,7 +551,8 @@ export default function AffiliateDashboardClient({ userSession }) {
                             <button 
                               onClick={(e) => {
                                 e.stopPropagation();
-                                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent("Check this out: " + product.referralUrl)}`, "_blank");
+                                // WhatsApp's share page cannot run inside the app: it opens in its own tab.
+                                openExternal(`https://api.whatsapp.com/send?text=${encodeURIComponent("Check this out: " + product.referralUrl)}`);
                               }}
                               className="text-neutral-500 hover:text-[#2271b1] transition-colors text-[10px] font-bold cursor-pointer"
                             >
@@ -556,7 +561,8 @@ export default function AffiliateDashboardClient({ userSession }) {
                             <button 
                               onClick={(e) => {
                                 e.stopPropagation();
-                                window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(product.referralUrl)}&text=${encodeURIComponent(product.name)}`, "_blank");
+                                // X/Twitter's share page cannot run inside the app: it opens in its own tab.
+                                openExternal(`https://twitter.com/intent/tweet?url=${encodeURIComponent(product.referralUrl)}&text=${encodeURIComponent(product.name)}`);
                               }}
                               className="text-neutral-500 hover:text-[#2271b1] transition-colors text-[10px] font-bold cursor-pointer"
                             >
@@ -738,7 +744,7 @@ export default function AffiliateDashboardClient({ userSession }) {
               assets.map((asset) => (
                 <div 
                   key={asset._id} 
-                  onClick={() => window.open(asset.fileUrl, "_blank")}
+                  onClick={() => openPreview({ url: asset.fileUrl, title: asset.title || "Marketing asset" })}
                   className="bg-white border border-[#dcdcde] rounded-lg p-6 space-y-4 flex flex-col justify-between hover:border-[#2271b1] hover:shadow-md transition-all duration-300 cursor-pointer shadow-sm"
                 >
                   <div className="space-y-3">
@@ -757,7 +763,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        window.open(asset.fileUrl, "_blank");
+                        downloadUrl(asset.fileUrl);
                       }}
                       className="block w-full py-2 bg-[#2271b1] hover:bg-[#135e96] text-white text-[10px] font-bold uppercase tracking-widest rounded-lg transition-all text-center shadow-sm cursor-pointer"
                     >
@@ -849,8 +855,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[11px] uppercase tracking-wider font-bold text-neutral-500">Date of Birth</label>
-                  <input
-                    type="date"
+                  <DatePicker
                     value={settingsForm.dob}
                     onChange={(e) => setSettingsForm({ ...settingsForm, dob: e.target.value })}
                     className="w-full px-4 py-3 rounded-lg border border-[#8c8f94] bg-white focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] focus:outline-none text-[13px] transition-all text-[#1d2327] font-semibold"
@@ -1061,28 +1066,26 @@ export default function AffiliateDashboardClient({ userSession }) {
               <div className="space-y-2">
                 {profile?.identityDocuments?.length > 0 ? (
                   profile.identityDocuments.map((filename, idx) => (
-                    <a
+                    <PreviewLink
                       key={idx}
                       href={`/api/admin/affiliates/requests/document?file=${encodeURIComponent(filename)}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      title="Identity document"
                       className="flex items-center justify-between bg-neutral-50 px-4 py-3 rounded-lg border border-[#dcdcde] text-xs hover:border-[#2271b1] hover:bg-blue-50/10 transition-colors"
                     >
                       <span className="font-mono text-neutral-600 truncate max-w-[200px]" title={filename}>{filename}</span>
                       <span className="text-[10px] font-bold uppercase text-[#2271b1]">Identity Document (Click to View)</span>
-                    </a>
+                    </PreviewLink>
                   ))
                 ) : null}
                 {profile?.bankVerificationDocument ? (
-                  <a
+                  <PreviewLink
                     href={`/api/admin/affiliates/requests/document?file=${encodeURIComponent(profile.bankVerificationDocument)}`}
-                    target="_blank"
-                    rel="noreferrer"
+                    title="Bank verification document"
                     className="flex items-center justify-between bg-neutral-50 px-4 py-3 rounded-lg border border-[#dcdcde] text-xs hover:border-[#2271b1] hover:bg-blue-50/10 transition-colors"
                   >
                     <span className="font-mono text-neutral-600 truncate max-w-[200px]" title={profile.bankVerificationDocument}>{profile.bankVerificationDocument}</span>
                     <span className="text-[10px] font-bold uppercase text-[#2271b1]">Bank Verification (Click to View)</span>
-                  </a>
+                  </PreviewLink>
                 ) : null}
                 {(!profile?.identityDocuments || profile.identityDocuments.length === 0) && !profile?.bankVerificationDocument && (
                   <p className="text-xs text-neutral-400 italic">No KYC verification documents uploaded yet.</p>

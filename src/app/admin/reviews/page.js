@@ -9,6 +9,9 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Notice, Skeleton } from "@/components/admin/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { urlParam } from "@/components/admin/urlParam";
+import DatePicker from "@/components/ui/DatePicker";
+import DateTimePicker from "@/components/ui/DateTimePicker";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // Helper to format date like WordPress: YYYY/MM/DD at hh:mm am/pm
 const formatDate = (dateString) => {
@@ -580,9 +583,8 @@ export default function AdminReviewsPage() {
         </ThemedSelect>
 
         <label htmlFor="reviews-date-from" className="sr-only">Submitted from</label>
-        <input
+        <DatePicker
           id="reviews-date-from"
-          type="date"
           value={dateFrom}
           onChange={e => { setDateFrom(e.target.value); resetPaging(); }}
           max={dateTo || undefined}
@@ -590,9 +592,8 @@ export default function AdminReviewsPage() {
         />
         <span className="wp-muted">to</span>
         <label htmlFor="reviews-date-to" className="sr-only">Submitted to</label>
-        <input
+        <DatePicker
           id="reviews-date-to"
-          type="date"
           value={dateTo}
           onChange={e => { setDateTo(e.target.value); resetPaging(); }}
           min={dateFrom || undefined}
@@ -739,9 +740,8 @@ export default function AdminReviewsPage() {
                             <div>
                               <div className="wp-field">
                                 <label htmlFor={`qe-date-${review._id}`} className="wp-label">Submitted on</label>
-                                <input
+                                <DateTimePicker
                                   id={`qe-date-${review._id}`}
-                                  type="datetime-local"
                                   className="wp-input wp-full"
                                   value={quickEditData.createdAt}
                                   onChange={e => setQuickEditData({ ...quickEditData, createdAt: e.target.value })}
@@ -783,15 +783,14 @@ export default function AdminReviewsPage() {
                 }
 
                 const productLink = review.productId ? (
-                  <a
+                  <PreviewLink
                     href={getProductUrl(review.productId)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    title={review.productId.name || "Product"}
                     className="wp-link"
                     style={{ wordBreak: "break-word" }}
                   >
                     {review.productId.name}
-                  </a>
+                  </PreviewLink>
                 ) : (
                   <span className="wp-muted" style={{ fontStyle: "italic" }}>Deleted product</span>
                 );
@@ -849,10 +848,10 @@ export default function AdminReviewsPage() {
                             m.type === "video" ? (
                               <video key={i} src={m.url} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 360, borderRadius: 6, background: "#000" }} />
                             ) : (
-                              <a key={i} href={m.url} target="_blank" rel="noopener noreferrer">
+                              <PreviewLink key={i} href={m.url} title="Customer photo" kind="image">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={m.url} alt="Customer upload" style={{ height: 110, width: 110, objectFit: "cover", borderRadius: 6 }} />
-                              </a>
+                              </PreviewLink>
                             )
                           ))}
                         </div>
@@ -917,14 +916,13 @@ export default function AdminReviewsPage() {
                       {productLink}
                       {review.productId && (
                         <div>
-                          <a
+                          <PreviewLink
                             href={getProductUrl(review.productId)}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            title={review.productId.name || "Product"}
                             className="wp-link wp-small"
                           >
                             View Product
-                          </a>
+                          </PreviewLink>
                         </div>
                       )}
                     </td>

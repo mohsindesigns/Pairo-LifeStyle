@@ -9,6 +9,7 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import { toast } from "react-hot-toast";
 import { paginate } from "@/lib/admin-products-utils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const VIEWS = [
   { key: "all", label: "All" },
@@ -371,7 +372,7 @@ export default function AdminBlogs() {
                             <span><Link href={`/admin/blogs/${b._id}`}>Edit</Link></span>
                             <span><button type="button" disabled={busy} onClick={() => handleDuplicate(b)}>Duplicate</button></span>
                             <span><button type="button" disabled={busy} onClick={() => handleTrash(b)} className="is-danger">Trash</button></span>
-                            <span><Link href={`/blog/${b.slug}`} target="_blank">{b.status === "Published" ? "View" : "Preview"}</Link></span>
+                            <span><PreviewLink href={`/blog/${b.slug}`} title={b.title || "Blog post"}>{b.status === "Published" ? "View" : "Preview"}</PreviewLink></span>
                           </>
                         )}
                       </div>

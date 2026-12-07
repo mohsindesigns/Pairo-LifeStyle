@@ -6,6 +6,7 @@ import { Save, Users } from "lucide-react";
 import { Button, Field, Modal, Notice, Skeleton, StatusBadge, api, formatNumber, toast } from "@/components/admin/marketing/ui";
 import SegmentRuleBuilder, { cleanRules, isComplete, newCondition } from "./SegmentRuleBuilder";
 import { LIST_COLORS } from "./constants";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 /** Swatch picker for list / segment colours. */
 export function ColorPicker({ value, onChange }) {
@@ -63,9 +64,9 @@ function LivePreview({ rules, incomplete }) {
               <ul className="mka-preview-list">
                 {d.sample.map((c) => (
                   <li key={c._id}>
-                    <Link className="mk-link mk-truncate" href={`/admin/marketing/contacts/${c._id}`} target="_blank">
+                    <PreviewLink className="mk-link mk-truncate" href={`/admin/marketing/contacts/${c._id}`} title={c.email}>
                       {c.email}
-                    </Link>
+                    </PreviewLink>
                     <StatusBadge status={c.status} />
                   </li>
                 ))}

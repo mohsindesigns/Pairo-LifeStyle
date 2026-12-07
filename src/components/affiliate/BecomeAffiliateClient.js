@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { toast } from "react-hot-toast";
 import { User, MapPin, Globe, Award, Upload, ArrowRight, ArrowLeft, Loader2, Check, Camera, RefreshCw, ChevronDown, Search } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
+import DatePicker from "@/components/ui/DatePicker";
 
 function SearchableDropdown({
   label,
@@ -555,8 +556,7 @@ export default function BecomeAffiliateClient() {
               </div>
               <div className="space-y-1">
                 <label className="text-[11px] uppercase tracking-wider font-semibold text-gray-500">Date of Birth *</label>
-                <input 
-                  type="date" 
+                <DatePicker
                   name="dob" 
                   value={formData.dob} 
                   onChange={handleInputChange} 

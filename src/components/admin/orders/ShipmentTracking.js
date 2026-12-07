@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { Postbox } from "@/components/admin/ui";
+import ThemedSelect from "@/components/ui/ThemedSelect";
 import {
   SHIPMENT_CARRIER_KEYS,
   carrierChoice,
@@ -14,6 +15,7 @@ import {
   normalizeTrackingNumber,
   trackingPosition,
 } from "@/lib/orderTracking";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // Dates are typed US style (MM/DD/YYYY, as the rest of the admin shows them) whatever the
 // browser's language, and sent to the server as YYYY-MM-DD.
@@ -153,9 +155,9 @@ export function ShipmentTrackingBox({ order, canEdit, onSaved, onNotice }) {
     <Postbox title="Shipment tracking" id="shipment-tracking">
       <fieldset disabled={!canEdit} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
         <Row label="Carrier" htmlFor="ship-carrier">
-          <select id="ship-carrier" className="wp-select" value={carrier} onChange={(e) => setCarrier(e.target.value)} style={{ width: 220, maxWidth: "100%" }}>
+          <ThemedSelect id="ship-carrier" className="wp-select" value={carrier} onChange={(e) => setCarrier(e.target.value)} style={{ width: 220, maxWidth: "100%" }}>
             {SHIPMENT_CARRIER_KEYS.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </ThemedSelect>
         </Row>
         {isOther && (
           <Row label="Carrier name" htmlFor="ship-carrier-name">
@@ -276,9 +278,9 @@ export function CustomerSeesBox({ order }) {
           </>
         )}
         <span style={{ display: "flex", gap: 6, flexWrap: "wrap", color: "#a7aaad" }}>
-          <a href={path} target="_blank" rel="noopener noreferrer" className="wp-link">
-            View tracking page ↗<span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}> (opens in a new tab)</span>
-          </a>
+          <PreviewLink href={path} title="Order tracking page" className="wp-link">
+            View tracking page
+          </PreviewLink>
           <span aria-hidden="true">|</span>
           <button
             type="button"

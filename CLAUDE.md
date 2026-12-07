@@ -56,6 +56,18 @@ Rendering a page (`src/lib/page-cache.js` → `resolvePageAndTemplate`, `src/lib
 - `src/app/[slug]/[productSlug]/` is the product detail route nested under a resolved category/collection slug; `src/app/product/[id]/` is a separate direct-by-id product route.
 - `src/lib/*-server.js` files (`products-server.js`, `routes-server.js`) contain server-only data-fetching helpers, kept separate from their client-safe counterparts (`routes.js`).
 
+## App UI, not browser UI
+
+Admin, the affiliate area and the storefront use the app's own controls, never the browser's native dialogs, pickers or new tabs. Use:
+- **Confirmations**: `confirmDialog({ title, message, confirmLabel, danger })` from `src/components/ui/confirm-dialog.js` (promise → `true`/`false`; no provider needed). Never `window.alert/confirm/prompt`.
+- **Messages**: `toast` from `react-hot-toast`.
+- **Dropdowns**: `ThemedSelect` (`src/components/ui/ThemedSelect.js`), same props/children as `<select>`.
+- **Dates / times / colours**: `DatePicker`, `TimePicker`, `DateTimePicker`, `ColorPicker` in `src/components/ui/`. They emit the native formats (`YYYY-MM-DD`, `HH:mm`, `YYYY-MM-DDTHH:mm`, `#rrggbb`) through an event-like `onChange` (`e.target.value`), so handlers stay unchanged.
+- **Opening pages and files**: `openPreview({ url, title })` / `<PreviewLink href title>` from `src/components/ui/preview-panel.js` (side panel with an iframe for our own pages and API documents; images/videos shown directly; document files on another host download). `downloadUrl(url, name)` downloads in place, `printUrl(url)` prints from a hidden iframe.
+- **Third-party sites that refuse to be framed** (Stripe, Google Maps, share intents, an applicant's website): `<OffsiteLink>` / `openExternal()` from `src/components/ui/OffsiteLink.js`, with a comment saying why. Storefront links to social profiles etc. may keep a plain `target="_blank"`.
+
+`eslint.config.mjs` enforces this: `no-alert` everywhere, and in `src/{app,components}/admin/**` and `src/{app,components}/affiliate/**` it rejects JSX `<select>`, `<input type="date|time|datetime-local|color">`, `target="_blank"` and `window.open`.
+
 ## Notable non-obvious things
 
 - `next.config.mjs` disables Next's image optimization (`images.unoptimized: true`) and allows all remote image hosts — do not assume `next/image` optimization is active.

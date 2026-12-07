@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { formatMoney } from "@/lib/money";
+import ThemedSelect from "@/components/ui/ThemedSelect";
 
 const METHOD_KEY = "pairo-shipping-method";
 const COUNTRY_KEY = "pairo-ship-country";
@@ -132,14 +133,14 @@ export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeBy
     <div className="space-y-2.5">
       <label className="flex items-center justify-between gap-3 text-[11px] font-bold text-black/60 uppercase tracking-wider">
         <span>Ship to</span>
-        <select
+        <ThemedSelect
           value={bag.country}
           onChange={(e) => bag.setCountry(e.target.value)}
           className="max-w-[60%] bg-white border border-neutral-300 rounded-[4px] px-2 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-black outline-none focus:border-black"
         >
           <option value="" disabled>Choose a country</option>
           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-        </select>
+        </ThemedSelect>
       </label>
       {bag.status === "loading" && <p className="text-[11px] text-black/50">Checking shipping options…</p>}
       {bag.status === "none" && bag.country && (

@@ -73,6 +73,8 @@ import { usePopup } from "@/context/PopupContext";
 import { confirmSlugChange } from "@/components/admin/slugChange";
 import { validatePrices, priceWarning, buildVariantSku } from "@/lib/admin-products-utils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import ColorPicker from "@/components/ui/ColorPicker";
+import { PreviewLink, openPreview } from "@/components/ui/preview-panel";
 
 // Tiny inline image button — opens MediaPickerModal without the full MediaPicker drop-zone UI
 function InlinePick({ value, onChange, label = "+ Image", doneLabel = "✓ Change", title = "Pick image" }) {
@@ -1017,14 +1019,14 @@ export default function ProductForm({ productId = null }) {
                                                                       {/* Color 1 */}
                                                                       <div className="relative flex items-center justify-center">
                                                                          <div className="w-6 h-6 rounded-full cursor-pointer shrink-0" style={{ backgroundColor: val.hex || "#000000", border: "1px solid #8c8f94" }} title="Color 1" aria-hidden="true" />
-                                                                         <input type="color" aria-label="Color 1" value={val.hex || "#000000"} onChange={e=>updateVal(vIdx,"hex",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
+                                                                         <ColorPicker aria-label="Color 1" value={val.hex || "#000000"} onChange={e=>updateVal(vIdx,"hex",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
                                                                       </div>
 
                                                                       {/* Color 2 */}
                                                                       {(val.colorMode === "dual" || val.colorMode === "triple" || val.colorMode === "quad") && (
                                                                          <div className="relative flex items-center justify-center">
                                                                             <div className="w-6 h-6 rounded-full cursor-pointer shrink-0" style={{ backgroundColor: val.hex2 || "#ffffff", border: "1px solid #8c8f94" }} title="Color 2" aria-hidden="true" />
-                                                                            <input type="color" aria-label="Color 2" value={val.hex2 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex2",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
+                                                                            <ColorPicker aria-label="Color 2" value={val.hex2 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex2",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
                                                                          </div>
                                                                       )}
 
@@ -1032,7 +1034,7 @@ export default function ProductForm({ productId = null }) {
                                                                       {(val.colorMode === "triple" || val.colorMode === "quad") && (
                                                                          <div className="relative flex items-center justify-center">
                                                                             <div className="w-6 h-6 rounded-full cursor-pointer shrink-0" style={{ backgroundColor: val.hex3 || "#ffffff", border: "1px solid #8c8f94" }} title="Color 3" aria-hidden="true" />
-                                                                            <input type="color" aria-label="Color 3" value={val.hex3 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex3",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
+                                                                            <ColorPicker aria-label="Color 3" value={val.hex3 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex3",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
                                                                          </div>
                                                                       )}
 
@@ -1040,7 +1042,7 @@ export default function ProductForm({ productId = null }) {
                                                                       {(val.colorMode === "quad") && (
                                                                          <div className="relative flex items-center justify-center">
                                                                             <div className="w-6 h-6 rounded-full cursor-pointer shrink-0" style={{ backgroundColor: val.hex4 || "#ffffff", border: "1px solid #8c8f94" }} title="Color 4" aria-hidden="true" />
-                                                                            <input type="color" aria-label="Color 4" value={val.hex4 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex4",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
+                                                                            <ColorPicker aria-label="Color 4" value={val.hex4 || "#ffffff"} onChange={e=>updateVal(vIdx,"hex4",e.target.value)} className="w-6 h-6 opacity-0 absolute inset-0 cursor-pointer" />
                                                                          </div>
                                                                       )}
                                                                    </div>
@@ -1374,7 +1376,7 @@ export default function ProductForm({ productId = null }) {
                                                </ThemedSelect>
                                                {sizeCharts.length === 0 && (
                                                   <p className="wp-desc" style={{ color: "#b32d2e" }}>
-                                                     No published size charts found. <a href="/admin/products/size-charts/new" className="wp-link" style={{ textDecoration: "underline" }} target="_blank" rel="noopener noreferrer">Create one here</a>
+                                                     No published size charts found. <PreviewLink href="/admin/products/size-charts/new" title="New size chart" className="wp-link" style={{ textDecoration: "underline" }}>Create one here</PreviewLink>
                                                   </p>
                                                )}
                                             </div>
@@ -1722,7 +1724,7 @@ export default function ProductForm({ productId = null }) {
                   <div className="wp-postbox-head"><h2 id="pf-publish-title">Publish</h2></div>
                   <div className="flex flex-wrap justify-between items-center gap-2" style={{ padding: "10px 12px 2px" }}>
                      <button type="button" disabled={saving} onClick={(e) => handleSubmit(e, { asDraft: true })} className="wp-btn">Save Draft</button>
-                     <button type="button" onClick={() => previewUrl && window.open(previewUrl, '_blank')} className="wp-btn" title={previewUrl ? `Preview ${previewUrl}` : 'Save first to preview'}>Preview</button>
+                     <button type="button" onClick={() => previewUrl && openPreview({ url: previewUrl, title: formData.name || "Product preview" })} className="wp-btn" title={previewUrl ? `Preview ${previewUrl}` : 'Save first to preview'}>Preview</button>
                   </div>
                   <div className="wp-misc">
                      <div className="wp-misc-row">

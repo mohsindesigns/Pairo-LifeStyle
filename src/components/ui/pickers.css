@@ -1,0 +1,447 @@
+/* The app's own date / time / colour pickers (DatePicker, TimePicker, DateTimePicker, ColorPicker).
+   The popup reuses the dropdown shell from select.css (.ui-pop + data-variant="wp" | "store"); this
+   file only adds the calendar, time columns and colour panel. */
+
+/* ---- Trigger ---------------------------------------------------------------------------- */
+@layer base {
+  .ui-pk-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .ui-pk-trigger:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+}
+.ui-pk-trigger.block {
+  display: flex;
+}
+.ui-pk-trigger__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-pk-trigger[data-empty] .ui-pk-trigger__text {
+  opacity: 0.6;
+}
+.ui-pk-trigger__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.75;
+}
+.admin-dashboard-container .ui-pk-trigger .ui-pk-trigger__text:not(.fr *) {
+  font-size: inherit;
+}
+.admin-dashboard-container .ui-pk-trigger[aria-expanded="true"]:not(.fr *) {
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+
+/* Colour trigger: the button is the swatch (like a native colour input). */
+.ui-pk-swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid #8c8f94;
+  border-radius: 3px;
+  width: 36px;
+  height: 28px;
+  vertical-align: middle;
+}
+.ui-pk-swatch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.ui-pk-swatch:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 1px;
+}
+
+/* ---- Popup body ------------------------------------------------------------------------- */
+.ui-pop.ui-pk {
+  min-width: 0 !important;
+  outline: none;
+}
+.ui-pk__body {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  overflow: auto;
+}
+.ui-pop[data-variant="store"] .ui-pk__body {
+  padding: 6px;
+}
+.ui-pk__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid #dcdcde;
+}
+.ui-pop[data-variant="store"] .ui-pk__foot {
+  border-top-color: var(--ui-line, #e3e4e8);
+  padding: 8px 6px 2px;
+}
+.ui-pk__btn {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #2271b1;
+  cursor: pointer;
+}
+.ui-pk__btn:hover {
+  background: #f0f6fc;
+}
+.ui-pk__btn:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 1px;
+}
+.ui-pk__btn--primary {
+  background: #2271b1;
+  border-color: #2271b1;
+  color: #fff;
+}
+.ui-pk__btn--primary:hover {
+  background: #135e96;
+}
+.ui-pop[data-variant="store"] .ui-pk__btn {
+  color: var(--ui-ink, #0b1017);
+  border-radius: calc(var(--ui-radius, 14px) - 6px);
+  min-height: 34px;
+}
+.ui-pop[data-variant="store"] .ui-pk__btn:hover {
+  background: color-mix(in srgb, var(--ui-accent, #ee3823) 9%, #fff);
+}
+.ui-pop[data-variant="store"] .ui-pk__btn--primary {
+  background: var(--ui-ink, #0b1017);
+  border-color: var(--ui-ink, #0b1017);
+  color: #fff;
+}
+
+/* ---- Calendar --------------------------------------------------------------------------- */
+.ui-cal {
+  width: 252px;
+  flex: none;
+}
+.ui-cal__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ui-cal__title {
+  flex: 1 1 auto;
+  appearance: none;
+  font: inherit;
+  font-weight: 600;
+  min-height: 30px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ui-cal__nav {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ui-cal__title:hover,
+.ui-cal__nav:hover {
+  background: #f0f0f1;
+}
+.ui-cal__title:focus-visible,
+.ui-cal__nav:focus-visible,
+.ui-cal__cell:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: -1px;
+}
+.ui-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.ui-cal__grid--wide {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.ui-cal__row {
+  display: contents;
+}
+.ui-cal__dow {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #646970;
+  padding: 2px 0 4px;
+}
+.ui-cal__cell {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.ui-cal__grid--wide .ui-cal__cell {
+  height: 40px;
+}
+.ui-cal__cell[data-outside] {
+  color: #a7aaad;
+}
+.ui-cal__cell[data-today] {
+  border-color: #8c8f94;
+}
+.ui-cal__cell:hover:not([aria-disabled]) {
+  background: #f0f6fc;
+}
+.ui-cal__cell[aria-selected="true"],
+.ui-cal__cell[aria-pressed="true"] {
+  background: #2271b1;
+  border-color: #2271b1;
+  color: #fff;
+  font-weight: 600;
+}
+.ui-cal__cell[aria-disabled] {
+  color: #c3c4c7;
+  cursor: default;
+  text-decoration: line-through;
+}
+.ui-pop[data-variant="store"] .ui-cal__cell,
+.ui-pop[data-variant="store"] .ui-cal__nav,
+.ui-pop[data-variant="store"] .ui-cal__title {
+  border-radius: calc(var(--ui-radius, 14px) - 6px);
+}
+.ui-pop[data-variant="store"] .ui-cal__cell {
+  height: 36px;
+}
+.ui-pop[data-variant="store"] .ui-cal__cell:hover:not([aria-disabled]),
+.ui-pop[data-variant="store"] .ui-cal__title:hover,
+.ui-pop[data-variant="store"] .ui-cal__nav:hover {
+  background: color-mix(in srgb, var(--ui-accent, #ee3823) 9%, #fff);
+}
+.ui-pop[data-variant="store"] .ui-cal__cell[aria-selected="true"],
+.ui-pop[data-variant="store"] .ui-cal__cell[aria-pressed="true"] {
+  background: var(--ui-ink, #0b1017);
+  border-color: var(--ui-ink, #0b1017);
+  color: #fff;
+}
+.ui-pop[data-variant="store"] .ui-cal__cell[data-today] {
+  border-color: var(--ui-accent, #ee3823);
+}
+.ui-pop[data-variant="store"] .ui-cal__title:focus-visible,
+.ui-pop[data-variant="store"] .ui-cal__nav:focus-visible,
+.ui-pop[data-variant="store"] .ui-cal__cell:focus-visible {
+  outline-color: var(--ui-ink, #0b1017);
+}
+
+/* ---- Time columns ----------------------------------------------------------------------- */
+.ui-time {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.ui-time__col {
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+}
+.ui-time__label {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #646970;
+  padding: 2px 0 4px;
+}
+.ui-time__list {
+  height: 252px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dcdcde;
+  border-radius: 3px;
+  outline: none;
+  scrollbar-width: thin;
+}
+.ui-time__list:focus-visible {
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+.ui-time__opt {
+  padding: 5px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ui-time__opt[data-active] {
+  background: #f0f6fc;
+}
+.ui-time__opt[aria-selected="true"] {
+  background: #2271b1;
+  color: #fff;
+  font-weight: 600;
+}
+.ui-pop[data-variant="store"] .ui-time__list {
+  border-color: var(--ui-line, #e3e4e8);
+  border-radius: calc(var(--ui-radius, 14px) - 6px);
+}
+.ui-pop[data-variant="store"] .ui-time__opt[data-active] {
+  background: color-mix(in srgb, var(--ui-accent, #ee3823) 9%, #fff);
+}
+.ui-pop[data-variant="store"] .ui-time__opt[aria-selected="true"] {
+  background: var(--ui-ink, #0b1017);
+  color: #fff;
+}
+
+/* ---- Colour panel ----------------------------------------------------------------------- */
+.ui-color {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 232px;
+}
+.ui-color__sv {
+  position: relative;
+  height: 150px;
+  border-radius: 3px;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+}
+.ui-color__sv:focus-visible,
+.ui-color__hue:focus-visible {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2271b1;
+}
+.ui-color__thumb {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.ui-color__hue {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+}
+.ui-color__hue .ui-color__thumb {
+  top: 50%;
+}
+.ui-color__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-color__preview {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+.ui-color__hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #8c8f94;
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: inherit;
+  background: #fff;
+}
+.ui-color__hex:focus {
+  outline: none;
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+.ui-color__hex[aria-invalid="true"] {
+  border-color: #d63638;
+}
+.ui-color__palette {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.ui-color__chip {
+  appearance: none;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.ui-color__chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #2271b1;
+}
+.ui-color__chip:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 1px;
+}
+.ui-pop[data-variant="store"] .ui-color__sv,
+.ui-pop[data-variant="store"] .ui-color__preview,
+.ui-pop[data-variant="store"] .ui-color__hex {
+  border-radius: calc(var(--ui-radius, 14px) - 6px);
+}
+
+@media (max-width: 782px) {
+  .ui-cal {
+    width: min(300px, calc(100vw - 40px));
+  }
+  .ui-cal__cell {
+    height: 40px;
+    font-size: 15px;
+  }
+  .ui-time__opt {
+    padding: 9px 0;
+    font-size: 16px;
+  }
+  .ui-pk__btn {
+    min-height: 40px;
+    font-size: 15px;
+  }
+  .ui-pk__body {
+    flex-wrap: wrap;
+  }
+}
