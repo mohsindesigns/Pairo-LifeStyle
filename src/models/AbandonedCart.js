@@ -63,6 +63,9 @@ const AbandonedCartSchema = new mongoose.Schema({
   visitorId: { type: String, default: undefined, index: true },
   analyticsSessionId: { type: String, default: undefined },
   journey: { type: String, enum: ['linked', 'none'], default: undefined },
+  // Set on carts saved before journeys were linked, when src/scripts/link-old-cart-journeys.mjs matched
+  // them afterwards: by the signed-in email, or by checkout time + device. The drawer says so.
+  journeyLinkedBy: { type: String, enum: ['email', 'checkout-time'], default: undefined },
 
   // Why checkout attempts failed (src/lib/checkoutErrors.js), oldest first, the last 30 kept.
   // reason: card_declined | order_refused | form | security | site_error | connection | too_many

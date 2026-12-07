@@ -365,6 +365,13 @@ export default function VisitorJourneyDrawer({ visitorId, cartId, onClose, onOpe
                     })}
                   </ol>
 
+                  {cart?.journeyLinkedBy && (
+                    <p className={`m-0 mt-2.5 text-[12px] ${WP.muted}`}>
+                      This cart was saved before carts recorded the shopper&apos;s visits. The journey was linked to it afterwards by{" "}
+                      {cart.journeyLinkedBy === "email" ? "the signed-in account's email" : "the time of checkout and the shopper's device and browser"}.
+                    </p>
+                  )}
+
                   {(cart || email) && (
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0 mt-3 text-[12px] max-sm:text-[14px]">
                       {openCart}
