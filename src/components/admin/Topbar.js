@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { usePopup } from "@/context/PopupContext";
 import { can } from "@/lib/rbac";
+import { MENU_BUTTON_ID, SIDEBAR_ID } from "./adminNav";
 
 // "+ New" menu: every module that has an Add screen, shown only to roles that may create it.
 const NEW_ITEMS = [
@@ -621,25 +622,26 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
   // Shared admin-bar item look (WordPress #wpadminbar): 13px #f0f0f1, hover bg #2c3338 / text #72aee6
   const newItems = NEW_ITEMS.filter((it) => can(session?.user, it.perm));
 
-  const barItem = "flex items-center gap-1.5 h-11 md:h-8 px-2 md:px-[7px] text-[13px] leading-8 text-[#f0f0f1] no-underline hover:bg-[#2c3338] hover:text-[#72aee6] focus:outline-none focus-visible:bg-[#2c3338] focus-visible:text-[#72aee6] cursor-pointer shrink-0";
+  const barItem = "flex items-center gap-1.5 h-11 min-[783px]:h-8 px-2 min-[783px]:px-[7px] text-[13px] leading-8 text-[#f0f0f1] no-underline hover:bg-[#2c3338] hover:text-[#72aee6] focus:outline-none focus-visible:bg-[#2c3338] focus-visible:text-[#72aee6] cursor-pointer shrink-0";
   const barItemActive = "bg-[#2c3338] text-[#72aee6]";
   const subItem = "flex items-center gap-2 w-full min-h-10 md:min-h-[26px] px-3 py-1 text-left text-[13px] leading-[1.4] text-[#f0f0f1] no-underline hover:text-[#72aee6] hover:bg-[#2c3338] focus:outline-none focus-visible:text-[#72aee6] cursor-pointer";
 
   return (
     <header
       id="wpadminbar"
-      className="h-11 md:h-8 bg-[#1d2327] sticky top-0 z-[100] flex items-center justify-between gap-0 px-0 text-[13px] text-[#f0f0f1] font-sans select-none max-w-full"
+      className="h-11 min-[783px]:h-8 bg-[#1d2327] sticky top-0 z-[100] flex items-center justify-between gap-0 px-0 text-[13px] text-[#f0f0f1] font-sans select-none max-w-full"
     >
 
-      {/* Left items: Menu toggle (mobile), site name / visit store, + New */}
+      {/* Left items: Menu toggle (<= 782px, opens the sidebar drawer), site name / visit store, + New */}
       <div className="flex items-center h-full shrink-0">
         <button
           type="button"
+          id={MENU_BUTTON_ID}
           onClick={onMenuToggle}
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-label="Menu"
           aria-expanded={menuOpen}
-          aria-controls="admin-sidebar"
-          className={`md:hidden flex items-center justify-center w-11 h-11 text-[#f0f0f1] hover:bg-[#2c3338] hover:text-[#72aee6] cursor-pointer shrink-0 ${menuOpen ? barItemActive : ""}`}
+          aria-controls={SIDEBAR_ID}
+          className={`min-[783px]:hidden flex items-center justify-center w-11 h-11 text-[#f0f0f1] hover:bg-[#2c3338] hover:text-[#72aee6] cursor-pointer shrink-0 ${menuOpen ? barItemActive : ""}`}
         >
           {menuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
         </button>
@@ -649,7 +651,7 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
           </span>
           <span className="hidden sm:inline">Pairo Admin</span>
         </Link>
-        <Link href="/" target="_blank" className={`${barItem} hidden xs:flex`} title="Visit Store">
+        <Link href="/" className={`${barItem} hidden xs:flex`} title="Visit Store">
           <Globe className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#a7aaad]" aria-hidden="true" />
           <span className="hidden md:inline">Visit Store</span>
           <span className="sr-only md:hidden">Visit Store</span>

@@ -1,0 +1,113 @@
+/*
+ * Admin shell: the left menu (Sidebar.js) and the content column beside it.
+ * AdminLayoutClient sets data-nav on .adm-shell from the viewport width (see components/admin/adminNav.js):
+ *   full   >= 961px        160px menu
+ *   rail   783px - 960px   36px icon-only menu (also >= 961px when the user chose "Collapse menu")
+ *   drawer <= 782px        menu off-canvas, slid in over a backdrop by the top bar's "Menu" button
+ */
+
+.adm-shell {
+  --adm-menu-w: 160px;
+  --adm-bar-h: 2.75rem; /* top bar height below 783px (h-11 in Topbar.js) */
+}
+.adm-shell[data-nav="rail"] { --adm-menu-w: 36px; }
+.adm-shell[data-nav="drawer"] { --adm-menu-w: 0px; }
+
+.adm-content {
+  padding-left: var(--adm-menu-w);
+}
+
+.adm-sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: var(--adm-menu-w);
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- drawer (phones / small tablets) ---------- */
+.adm-shell[data-nav="drawer"] .adm-sidebar {
+  top: var(--adm-bar-h);
+  z-index: 95;
+  width: min(280px, 85vw);
+  height: calc(100vh - var(--adm-bar-h));
+  height: calc(100dvh - var(--adm-bar-h));
+  transform: translateX(-100%);
+  /* hidden (not just moved) while closed, so its links are out of the tab order and the a11y tree */
+  visibility: hidden;
+  transition: transform 0.2s ease-out, visibility 0s linear 0.2s;
+}
+.adm-shell[data-nav="drawer"] .adm-sidebar.is-open {
+  transform: none;
+  visibility: visible;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease-out;
+}
+
+.adm-backdrop {
+  display: none;
+}
+.adm-shell[data-nav="drawer"] .adm-backdrop {
+  display: block;
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--adm-bar-h);
+  bottom: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.adm-shell[data-nav="drawer"] .adm-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.adm-sub-chevron {
+  transition: transform 0.15s;
+}
+.adm-sub-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* ---------- flyout submenus (full + rail) ---------- */
+.adm-flyout {
+  position: fixed;
+  z-index: 96;
+  min-width: 180px;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  background: #2c3338;
+  padding: 7px 0;
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.2);
+}
+.adm-flyout-arrow {
+  position: fixed;
+  z-index: 96;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 8px solid #2c3338;
+  pointer-events: none;
+}
+
+/* Menu scrollbar */
+.admin-menu-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
+.admin-menu-scroll::-webkit-scrollbar { width: 6px; }
+.admin-menu-scroll::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.15); border-radius: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-shell[data-nav="drawer"] .adm-sidebar,
+  .adm-shell[data-nav="drawer"] .adm-sidebar.is-open,
+  .adm-shell[data-nav="drawer"] .adm-backdrop,
+  .adm-sub-chevron {
+    transition: none;
+  }
+}

@@ -1,5 +1,6 @@
 import AdminLayoutClient from "./AdminLayoutClient";
 import "./admin-ui.css";
+import "./admin-shell.css";
 
 export const metadata = {
   title: "Pairo Admin",
