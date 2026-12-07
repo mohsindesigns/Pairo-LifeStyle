@@ -3,6 +3,7 @@ import dbConnect from "@/lib/db";
 import AbandonedCart from "@/models/AbandonedCart";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { resolveIpLocation } from "@/lib/geoIp";
+import { recordCheckoutError, BROWSER_REASONS } from "@/lib/checkoutErrors";
 
 /**
  * Autosaves a snapshot of an in-progress checkout (cart + whatever contact/shipping fields
@@ -27,6 +28,34 @@ export async function POST(req) {
     if (!sessionKey) {
       return NextResponse.json({ error: "sessionKey is required" }, { status: 400 });
     }
+
+    // A failed checkout attempt the server never saw (form errors, an unfinished security check,
+    // a dropped connection): recorded on this cart, the snapshot itself left as it is.
+    if (body.checkoutError) {
+      const e = body.checkoutError;
+      if (!BROWSER_REASONS.includes(e?.reason)) return NextResponse.json({ error: "Unknown reason" }, { status: 400 });
+      await recordCheckoutError(String(sessionKey), {
+        reason: e.reason,
+        method: e.method,
+        message: e.message,
+        summary: e.summary,
+        detail: e.detail,
+        source: "browser",
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    // The shopper's journey ids (siteAnalytics.getAnalyticsIds). Once linked, a later save without
+    // them (tracking switched off mid-checkout) keeps the link; "none" only marks a cart never linked.
+    const ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
+    const analytics = body.analytics && typeof body.analytics === "object" ? body.analytics : null;
+    const journeySet = analytics && ID_RE.test(String(analytics.visitorId || ""))
+      ? {
+        visitorId: String(analytics.visitorId),
+        journey: "linked",
+        ...(ID_RE.test(String(analytics.sessionId || "")) ? { analyticsSessionId: String(analytics.sessionId) } : {}),
+      }
+      : null;
 
     const ipAddress = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "";
@@ -82,7 +111,9 @@ export async function POST(req) {
           ipAddress,
           ...(ipLocation ? { ipLocation } : {}),
           userAgent,
+          ...(journeySet || {}),
         },
+        ...(journeySet ? {} : { $setOnInsert: { journey: "none" } }),
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );

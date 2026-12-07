@@ -57,6 +57,40 @@ const AbandonedCartSchema = new mongoose.Schema({
   },
   userAgent: String,
 
+  // The shopper's Site Analytics ids, so the admin can open the journey that led to this cart
+  // (src/components/admin/VisitorJourneyDrawer.js). journey: "linked" (ids saved) | "none" (tracking
+  // was off: cookies declined or blocked). Missing on carts saved before journeys were linked.
+  visitorId: { type: String, default: undefined, index: true },
+  analyticsSessionId: { type: String, default: undefined },
+  journey: { type: String, enum: ['linked', 'none'], default: undefined },
+  // Set on carts saved before journeys were linked, when src/scripts/link-old-cart-journeys.mjs matched
+  // them afterwards: by the signed-in email, or by checkout time + device. The drawer says so.
+  journeyLinkedBy: { type: String, enum: ['email', 'checkout-time'], default: undefined },
+
+  // Why checkout attempts failed (src/lib/checkoutErrors.js), oldest first, the last 30 kept.
+  // reason: card_declined | order_refused | form | security | site_error | connection | too_many
+  // message: what the shopper saw · summary: the short line for the list · detail: staff only.
+  checkoutErrors: [{
+    _id: false,
+    at: Date,
+    reason: String,
+    method: String,
+    message: String,
+    summary: String,
+    detail: String,
+    source: String,
+  }],
+  lastError: {
+    at: Date,
+    reason: String,
+    method: String,
+    message: String,
+    summary: String,
+    detail: String,
+    source: String,
+  },
+  errorCount: { type: Number, default: 0 },
+
   // Set to 'recovered' the moment this session's idempotencyKey turns into a real Order —
   // cheaper and more reliable than a background job guessing who "gave up".
   status: { type: String, enum: ['active', 'recovered'], default: 'active', index: true },
@@ -113,7 +147,7 @@ AbandonedCartSchema.index({ 'recoveryTokens.hash': 1 }, { sparse: true });
 
 // A dev server that hot-reloads this file keeps the model compiled from the old schema,
 // which would silently drop the newer Trash fields; recompile it when they are missing.
-if (mongoose.models.AbandonedCart && (!mongoose.models.AbandonedCart.schema.path('isDeleted') || !mongoose.models.AbandonedCart.schema.path('recoveryTokens'))) {
+if (mongoose.models.AbandonedCart && (!mongoose.models.AbandonedCart.schema.path('isDeleted') || !mongoose.models.AbandonedCart.schema.path('recoveryTokens') || !mongoose.models.AbandonedCart.schema.path('errorCount'))) {
   mongoose.deleteModel('AbandonedCart');
 }
 

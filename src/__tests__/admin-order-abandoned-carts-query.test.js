@@ -37,9 +37,25 @@ describe("admin abandoned carts list query", () => {
   it("counts pipeline groups every tab and only matches when searching", () => {
     const plain = buildAbandonedCartCountsPipeline("");
     expect(plain).toHaveLength(1);
-    expect(Object.keys(plain[0].$group).sort()).toEqual(["_id", "active", "all", "recovered", "trash"]);
+    expect(Object.keys(plain[0].$group).sort()).toEqual(["_id", "active", "all", "errors", "recovered", "trash"]);
     const searched = buildAbandonedCartCountsPipeline("bob");
     expect(searched[0].$match.$or).toHaveLength(5);
-    expect(emptyAbandonedCartCounts()).toEqual({ active: 0, recovered: 0, all: 0, trash: 0 });
+    expect(emptyAbandonedCartCounts()).toEqual({ active: 0, errors: 0, recovered: 0, all: 0, trash: 0 });
+  });
+
+  it("errors view shows live carts that hit a checkout error", () => {
+    expect(buildAbandonedCartQuery({ view: "errors" }).$and).toEqual([{ isDeleted: { $ne: true } }, { errorCount: { $gt: 0 } }]);
+  });
+
+  it("reason filter matches any failed attempt with that reason; unknown reasons are ignored", () => {
+    expect(buildAbandonedCartQuery({ view: "all", reason: "card_declined" }).$and[1]).toEqual({ "checkoutErrors.reason": "card_declined" });
+    expect(buildAbandonedCartQuery({ view: "all", reason: "nope" }).$and).toHaveLength(1);
+  });
+
+  it("stopped-at filter adds the journey-stage clause; unknown steps are ignored", () => {
+    const q = buildAbandonedCartQuery({ view: "all", stop: "shipping" });
+    expect(q.$and).toHaveLength(2);
+    expect(JSON.stringify(q.$and[1])).toContain("shippingAddress.street");
+    expect(buildAbandonedCartQuery({ view: "all", stop: "ordered" }).$and).toHaveLength(1);
   });
 });
