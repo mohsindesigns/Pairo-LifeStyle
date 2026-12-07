@@ -13,6 +13,7 @@ import { useState, useEffect, useRef } from "react";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import { useBagShippingRates, BagShipping } from "./CartShipping";
 
 export default function CartPage() {
   const siteData = useSiteData();
@@ -26,9 +27,20 @@ export default function CartPage() {
     discountTotal, 
     applyPromoCode, 
     removePromoCode,
-    isCartLoaded
+    isCartLoaded,
+    selectedShipping,
+    setSelectedShipping,
   } = useCart();
   const freeShipLeft = amountToFreeShipping(shippingEstimate, Math.max(0, (cartSubtotal || 0) - (discountTotal || 0)));
+  // Shipping methods for the country the customer picks; checkout confirms with the full address.
+  const preShipping = Math.max(0, (cartSubtotal || 0) - (discountTotal || 0));
+  const shippingOff = siteData?.commerce?.shippingEnabled === false;
+  const bagShipping = useBagShippingRates({ enabled: !shippingOff && preShipping > 0, subtotal: preShipping, items: cartItems, setSelectedShipping });
+  const freeByPromo = appliedPromo?.freeShipping === true;
+  const chosenRate = !shippingOff && preShipping > 0 && bagShipping.status === "ready"
+    ? bagShipping.rates.find((r) => String(r.methodId) === String(selectedShipping?.methodId))
+    : null;
+  const bagShippingCost = chosenRate && !freeByPromo ? Number(chosenRate.cost) || 0 : 0;
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [applying, setApplying] = useState(false);
   const [promoError, setPromoError] = useState("");
@@ -323,8 +335,17 @@ export default function CartPage() {
               
               <div className="flex justify-between items-center text-[11px] font-bold text-black/60 uppercase tracking-wider">
                 <span>Shipping</span>
-                <span>{siteData?.commerce?.shippingEnabled === false ? "Free" : shippingRowText(shippingEstimate, cartSubtotal - (discountTotal || 0))}</span>
+                <span>
+                  {shippingOff || preShipping === 0
+                    ? "Free"
+                    : chosenRate
+                      ? (bagShippingCost === 0 ? "Free" : <span className="font-mono">${formatMoney(bagShippingCost)}</span>)
+                      : shippingRowText(shippingEstimate, preShipping)}
+                </span>
               </div>
+              {!shippingOff && preShipping > 0 && (
+                <BagShipping bag={bagShipping} selectedShipping={selectedShipping} setSelectedShipping={setSelectedShipping} freeByPromo={freeByPromo} />
+              )}
               {siteData?.commerce?.shippingEnabled !== false && freeShipLeft !== null && (
                 <div>
                   <p className="text-[11px] font-semibold text-black/60 normal-case tracking-normal">
@@ -346,7 +367,7 @@ export default function CartPage() {
               <div className="pt-4 border-t border-neutral-200 flex justify-between items-end">
                 <span className="text-xs font-bold uppercase tracking-wider text-black">Estimated Total</span>
                 <span className="text-2xl font-black text-black font-mono">
-                  ${Math.max(0, cartSubtotal - discountTotal).toLocaleString()}
+                  ${(preShipping + bagShippingCost).toLocaleString()}
                 </span>
               </div>
             </div>

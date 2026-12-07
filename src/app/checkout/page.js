@@ -14,6 +14,7 @@ import StripePaymentForm from "@/components/checkout/StripePaymentForm";
 import { usePopup } from "@/context/PopupContext";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/analytics";
+import { rememberShippingChoice, rememberedShippingChoice } from "@/app/cart/CartShipping";
 import { getAnalyticsIds, recordCheckoutChoice } from "@/lib/siteAnalytics";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
@@ -815,7 +816,7 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          address: { country: formData.country, state: formData.state, city: formData.city, zip: formData.zip },
+          address: { country: formData.country, countryCode: formData.countryCode, state: formData.state, stateCode: formData.stateCode, city: formData.city, zip: formData.zip },
           // Post-discount subtotal, so rate eligibility (e.g. "free shipping over $100")
           // matches what the server evaluates in checkoutPricing.js, not the pre-discount cart value.
           subtotal: Math.max(0, cartSubtotal - (discountTotal || 0) - (affiliateDiscountAmount || 0)),
@@ -839,14 +840,16 @@ export default function CheckoutPage() {
         if (same) {
           if (same.cost !== selectedShipping.cost) setSelectedShipping(same);
         } else if (rates.length > 0) {
-          setSelectedShipping(rates[0]);
+          // The method picked in the bag (or earlier here) when this address offers it, else the first.
+          const want = selectedShipping?.methodId ?? rememberedShippingChoice();
+          setSelectedShipping(rates.find((r) => String(r.methodId) === String(want)) || rates[0]);
         } else if (selectedShipping) {
           setSelectedShipping(null);
         }
       }
     } catch (e) { console.error('Failed to fetch shipping rates', e); }
     finally { setLoadingRates(false); }
-  }, [shippingEnabled, isFreeOrder, formData.country, formData.state, formData.city, formData.zip, cartSubtotal, discountTotal, affiliateDiscountAmount, cartItems, selectedShipping, setSelectedShipping]);
+  }, [shippingEnabled, isFreeOrder, formData.country, formData.countryCode, formData.state, formData.stateCode, formData.city, formData.zip, cartSubtotal, discountTotal, affiliateDiscountAmount, cartItems, selectedShipping, setSelectedShipping]);
 
   // Debounce: fetch rates when address changes (skipped once the order is free or shipping module is off).
   useEffect(() => {
@@ -1075,7 +1078,9 @@ export default function CheckoutPage() {
       zip: formData.zip,
       phone: formData.phone,
       country: formData.country,
-      countryCode: formData.countryCode
+      countryCode: formData.countryCode,
+      // Not stored on the order; lets the server match a zone written with state codes ("CA").
+      stateCode: formData.stateCode || ""
     },
     shippingSnapshot: (!shippingEnabled)
       ? {
@@ -1985,7 +1990,12 @@ export default function CheckoutPage() {
                 </div>
               )}
               {!loadingRates && shippingRates.length === 0 && (
-                <p className="text-xs text-neutral-400 italic">Enter your shipping details above to calculate rates.</p>
+                shippingRatesFetched ? (
+                  // Rates came back empty: no zone or method covers this address.
+                  <p className="text-xs font-semibold text-[#9A3B3B]" role="alert">We don&apos;t ship to this address yet. Please check the country, or contact us and we&apos;ll see what we can do.</p>
+                ) : (
+                  <p className="text-xs text-neutral-400 italic">Enter your shipping details above to calculate rates.</p>
+                )
               )}
               {shippingRates.length > 0 && (
                 <div className="border border-neutral-200 rounded-[4px] divide-y divide-neutral-200 overflow-hidden bg-white">
@@ -2000,7 +2010,7 @@ export default function CheckoutPage() {
                           type="radio"
                           name="shippingMethod"
                           checked={selectedShipping?.methodId === rate.methodId}
-                          onChange={() => setSelectedShipping(rate)}
+                          onChange={() => { setSelectedShipping(rate); rememberShippingChoice(rate.methodId); }}
                           className="accent-black w-4 h-4"
                         />
                         <div>

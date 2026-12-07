@@ -17,6 +17,29 @@
  *   custom              5
  */
 
+import { COUNTRIES } from '../../lib/countries.js';
+
+// Zones store ISO country codes ("US"); checkout sends the country's name ("United States") and,
+// when it has it, the code. Both spellings of the address's country and state are compared.
+const COUNTRY_CODE_BY_NAME = Object.fromEntries(COUNTRIES.map(c => [c.name.toLowerCase(), c.code.toLowerCase()]));
+const COUNTRY_NAME_BY_CODE = Object.fromEntries(COUNTRIES.map(c => [c.code.toLowerCase(), c.name.toLowerCase()]));
+// Everyday spellings customers type (and older Pairo orders store) for a few countries.
+Object.assign(COUNTRY_CODE_BY_NAME, { usa: 'us', 'u.s.a.': 'us', 'u.s.': 'us', 'united states of america': 'us', uk: 'gb', 'great britain': 'gb', england: 'gb', uae: 'ae' });
+const norm = (v) => String(v ?? '').trim().toLowerCase();
+
+function countryAliases(address) {
+  const out = new Set();
+  for (const v of [address.country, address.countryCode].map(norm).filter(Boolean)) {
+    out.add(v);
+    if (COUNTRY_CODE_BY_NAME[v]) out.add(COUNTRY_CODE_BY_NAME[v]);
+    if (COUNTRY_NAME_BY_CODE[v]) out.add(COUNTRY_NAME_BY_CODE[v]);
+  }
+  return out;
+}
+function stateAliases(address) {
+  return new Set([address.state, address.stateCode].map(norm).filter(Boolean));
+}
+
 /** @type {Record<string, number>} */
 const RULE_WEIGHTS = {
   postal_code:       100,
@@ -40,11 +63,15 @@ const RULE_WEIGHTS = {
 function evaluateRule(rule, address) {
   const normalizedValues = rule.values.map(v => v.trim().toLowerCase());
 
+  // Country and state may be written as a name or a code: any spelling matches.
+  if (rule.type === 'country' || rule.type === 'state' || rule.type === 'province') {
+    if (normalizedValues.length === 0) return true;
+    const aliases = rule.type === 'country' ? countryAliases(address) : stateAliases(address);
+    return normalizedValues.some(v => aliases.has(v));
+  }
+
   const getField = () => {
     switch (rule.type) {
-      case 'country':            return (address.country || '').trim().toLowerCase();
-      case 'state':
-      case 'province':           return (address.state || '').trim().toLowerCase();
       case 'city':               return (address.city || '').trim().toLowerCase();
       case 'postal_code':        return (address.zip || '').trim().toLowerCase();
       case 'postal_code_range': {

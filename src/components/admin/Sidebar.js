@@ -17,6 +17,7 @@ import {
   Paintbrush,
   ShieldCheck,
   SlidersHorizontal,
+  Truck,
   LogOut,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
@@ -73,6 +74,11 @@ export const MENUS = [
     { href: "/admin/discounts", label: "Coupons" },
     { href: "/admin/promotions", label: "Promotions & BOGO" },
   ] },
+  // Shipping in its own menu: zones with their methods, rates and conditions, and pickup locations.
+  { id: "shipping", title: "Shipping", icon: Truck, perm: "settings.view", items: [
+    { href: "/admin/settings/shipping", label: "Shipping Zones" },
+    { href: "/admin/settings/shipping/pickup-locations", label: "Pickup Locations" },
+  ] },
   { id: "affiliates", title: "Affiliates", icon: Link2, perm: "affiliates.view", affiliates: true },
   { id: "pages", title: "Pages", icon: FileText, perm: "pages.view", sepBefore: true, items: [
     { href: "/admin/pages", label: "All Pages", also: ["/admin/page"] },
@@ -97,7 +103,6 @@ export const MENUS = [
   ] },
   { id: "settings", title: "Settings", icon: SlidersHorizontal, items: [
     { href: "/admin/settings/site", label: "General", perm: "settings.view" },
-    { href: "/admin/settings/shipping", label: "Shipping", perm: "settings.view", also: ["/admin/settings/shipping/pickup-locations"] },
     { href: "/admin/settings/tax", label: "Tax", perm: "settings.view" },
     { href: "/admin/settings/scripts", label: "Custom Scripts", perm: "scripts.view" },
     { href: "/admin/settings/logs", label: "Audit Log", perm: "settings.view" },

@@ -44,8 +44,11 @@ class ShippingService {
    * Build a deterministic cache key from the request context.
    * @private
    */
-  #buildCacheKey(address, subtotal) {
-    const raw = JSON.stringify({ address, subtotal });
+  #buildCacheKey(address, subtotal, items = []) {
+    // Quantity and weight change the price too (per-item cost, item-count conditions).
+    const quantity = items.reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+    const weight = items.reduce((sum, i) => sum + ((i.weight ?? 0) * (i.quantity ?? 1)), 0);
+    const raw = JSON.stringify({ address, subtotal, quantity, weight });
     return `shipping:rates:${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16)}`;
   }
 
@@ -101,7 +104,7 @@ class ShippingService {
       };
     }
 
-    const cacheKey = this.#buildCacheKey(address, cartSubtotal);
+    const cacheKey = this.#buildCacheKey(address, cartSubtotal, cartItems);
 
     // ── 1. Cache check ─────────────────────────────────────────────────────────
     const cached = await this.cache.get(cacheKey);
