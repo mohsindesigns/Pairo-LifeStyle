@@ -18,7 +18,6 @@ import {
   Button,
   Modal,
   Field,
-  ConfirmDialog,
   Notice,
   api,
   toast,
@@ -26,6 +25,7 @@ import {
   formatPercent,
 } from "@/components/admin/marketing/ui";
 import { can } from "@/lib/rbac";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FORM_TYPES, formTypeLabel } from "@/lib/signupForms/defaults";
 import { shownOnSummary } from "@/lib/signupForms/rules";
 import "./forms.css";
@@ -51,7 +51,6 @@ export default function FormsList() {
   const [newType, setNewType] = useState("popup");
   const [newError, setNewError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [trashing, setTrashing] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -106,13 +105,18 @@ export default function FormsList() {
     }
   };
 
-  const trash = async () => {
-    const f = trashing;
+  const trash = async (f) => {
+    const ok = await confirmDialog({
+      title: `Move “${f.name}” to the trash?`,
+      message: "It stops showing on the site at once. The people it already signed up stay in Contacts.",
+      confirmLabel: "Move to trash",
+      danger: true,
+    });
+    if (!ok) return;
     setBusyId(f._id);
     try {
       await api(`/api/admin/marketing/forms/${f._id}`, { method: "DELETE" });
       toast.success(`“${f.name}” moved to the trash.`);
-      setTrashing(null);
       await load();
     } catch (err) {
       toast.error(err.message);
@@ -147,7 +151,7 @@ export default function FormsList() {
     { key: "edit", label: "Edit", href: `/admin/marketing/forms/${f._id}` },
     perms.create ? { key: "dup", label: "Duplicate", disabled: busyId === f._id, onClick: () => duplicate(f) } : null,
     { key: "signups", label: "Sign-ups", href: `/admin/marketing/forms/${f._id}?tab=signups` },
-    perms.delete ? { key: "trash", label: "Trash", tone: "danger", onClick: () => setTrashing(f) } : null,
+    perms.delete ? { key: "trash", label: "Trash", tone: "danger", onClick: () => trash(f) } : null,
   ];
 
   return (
@@ -273,16 +277,6 @@ export default function FormsList() {
         </form>
       </Modal>
 
-      <ConfirmDialog
-        open={Boolean(trashing)}
-        tone="danger"
-        title={`Move “${trashing?.name}” to the trash?`}
-        body="It stops showing on the site at once. The people it already signed up stay in Contacts."
-        confirmLabel="Move to trash"
-        busy={Boolean(trashing) && busyId === trashing?._id}
-        onConfirm={trash}
-        onCancel={() => setTrashing(null)}
-      />
     </div>
   );
 }

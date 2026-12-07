@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { PageHeader, Button, Notice, StatusBadge, ConfirmDialog, api, toast, formatNumber, formatPercent } from "@/components/admin/marketing/ui";
+import { PageHeader, Button, Notice, StatusBadge, api, toast, formatNumber, formatPercent } from "@/components/admin/marketing/ui";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { can } from "@/lib/rbac";
 import { blankForm, FOOTER_STYLE, DEFAULT_STYLE } from "@/lib/signupForms/defaults";
 import { checkFormHtml } from "@/lib/signupForms/html";
@@ -69,7 +70,6 @@ export default function FormEditor({ id }) {
   const [state, setState] = useState("form");
   const [options, setOptions] = useState(null);
   const [sitePreview, setSitePreview] = useState(false);
-  const [goLive, setGoLive] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -142,7 +142,6 @@ export default function FormEditor({ id }) {
       toast.error(err.message);
     } finally {
       setSaving(false);
-      setGoLive(false);
     }
   };
 
@@ -186,7 +185,19 @@ export default function FormEditor({ id }) {
             (live ? (
               <Button onClick={() => save({ status: "draft" })} disabled={saving}>Switch to draft</Button>
             ) : (
-              <Button onClick={() => setGoLive(true)} disabled={saving}>Make live</Button>
+              <Button
+                onClick={async () => {
+                  const ok = await confirmDialog({
+                    title: "Make this form live?",
+                    message: dirty ? "Your unsaved changes are saved too, and the form starts showing on the site under its display rules." : "It starts showing on the site under its display rules.",
+                    confirmLabel: "Make live",
+                  });
+                  if (ok) save({ status: "live" });
+                }}
+                disabled={saving}
+              >
+                Make live
+              </Button>
             ))}
           {canEdit && (
             <Button variant="primary" loading={saving} onClick={() => save()} disabled={!dirty && !saving}>
@@ -231,15 +242,6 @@ export default function FormEditor({ id }) {
       )}
 
       {sitePreview && <SitePreviewPanel form={{ ...form, _id: id }} onClose={() => setSitePreview(false)} />}
-      <ConfirmDialog
-        open={goLive}
-        title="Make this form live?"
-        body={dirty ? "Your unsaved changes are saved too, and the form starts showing on the site under its display rules." : "It starts showing on the site under its display rules."}
-        confirmLabel="Make live"
-        busy={saving}
-        onConfirm={() => save({ status: "live" })}
-        onCancel={() => setGoLive(false)}
-      />
     </div>
   );
 }

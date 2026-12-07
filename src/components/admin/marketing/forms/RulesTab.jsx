@@ -11,7 +11,20 @@ import { normalizePopupPath } from "@/lib/popup-pages";
 import { COUNTRIES } from "@/lib/countries";
 import { DEVICES, TRIGGERS, FREQUENCIES, parseUtmRule } from "@/lib/signupForms/defaults";
 import { describeRules } from "@/lib/signupForms/rules";
-import DateInput from "./DateInput";
+import DatePicker from "@/components/ui/DatePicker";
+
+// Stored as ISO instants; the picker works in local "YYYY-MM-DD" days ("run until" = end of that day).
+const toDay = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const fromDay = (day, endOfDay) => {
+  if (!day) return null;
+  const [y, m, dd] = day.split("-").map(Number);
+  return (endOfDay ? new Date(y, m - 1, dd, 23, 59, 59) : new Date(y, m - 1, dd, 0, 0, 0)).toISOString();
+};
 
 const QUICK = [
   ["Home", "/"],
@@ -294,11 +307,11 @@ export default function RulesTab({ form, set }) {
               <div className="mkfo-grid2">
                 <div className="mk-field">
                   <label className="mk-label" htmlFor="pf-start">Run from</label>
-                  <DateInput id="pf-start" label="Run from" value={r.startAt} onChange={(v) => set("rules.startAt", v)} placeholder="Straight away" />
+                  <DatePicker id="pf-start" aria-label="Run from" className="mk-input" value={toDay(r.startAt)} max={toDay(r.endAt) || undefined} onChange={(e) => set("rules.startAt", fromDay(e.target.value, false))} placeholder="Straight away" />
                 </div>
                 <div className="mk-field">
                   <label className="mk-label" htmlFor="pf-end">Run until</label>
-                  <DateInput id="pf-end" label="Run until" value={r.endAt} endOfDay onChange={(v) => set("rules.endAt", v)} placeholder="No end date" />
+                  <DatePicker id="pf-end" aria-label="Run until" className="mk-input" value={toDay(r.endAt)} min={toDay(r.startAt) || undefined} onChange={(e) => set("rules.endAt", fromDay(e.target.value, true))} placeholder="No end date" />
                 </div>
               </div>
               <Field label="Priority" hint="Only one popup or slide-in shows per page (and one top bar): when several could, the highest number wins.">

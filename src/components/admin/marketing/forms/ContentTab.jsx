@@ -8,10 +8,11 @@ import { useRef, useState } from "react";
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
 import MediaPickerModal from "@/components/admin/MediaPickerModal";
 import CodeEditor from "@/components/admin/cart-reminders/CodeEditor";
-import { Card, Field, Button, ConfirmDialog, toast } from "@/components/admin/marketing/ui";
+import { Card, Field, Button, toast } from "@/components/admin/marketing/ui";
+import ColorPicker from "@/components/ui/ColorPicker";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FORM_TYPES, IMAGE_POSITIONS, OPTIONAL_FIELDS, HTML_TAGS, HTML_TEMPLATES } from "@/lib/signupForms/defaults";
 import { checkFormHtml } from "@/lib/signupForms/html";
-import ColorInput from "./ColorInput";
 
 const ART = {
   popup: [{ left: "25%", top: "18%", width: "50%", height: "64%" }],
@@ -69,7 +70,7 @@ function StyleFields({ style = {}, set }) {
       ].map(([k, label]) => (
         <div className="mk-field" key={k}>
           <label className="mk-label" htmlFor={`pf-style-${k}`}>{label}</label>
-          <ColorInput id={`pf-style-${k}`} label={label} value={style[k]} onChange={(v) => set(`visual.style.${k}`, v)} />
+          <ColorPicker id={`pf-style-${k}`} aria-label={label} value={style[k]} onChange={(e) => set(`visual.style.${k}`, e.target.value)} />
         </div>
       ))}
       <div className="mk-field">
@@ -169,7 +170,6 @@ function VisualEditor({ form, set }) {
 
 function HtmlEditor({ form, set }) {
   const code = useRef(null);
-  const [replacing, setReplacing] = useState(null);
   const checks = checkFormHtml(form.html);
   const closable = ["popup", "slidein", "topbar"].includes(form.type);
   const v = form.visual || {};
@@ -180,7 +180,6 @@ function HtmlEditor({ form, set }) {
   const applyTemplate = (t) => {
     set("html", t.html);
     set("htmlTemplate", t.key);
-    setReplacing(null);
     toast.success(`Started from “${t.name}”.`);
   };
 
@@ -189,7 +188,10 @@ function HtmlEditor({ form, set }) {
       <Card title="Start from">
         <div className="mkfo-types">
           {HTML_TEMPLATES.map((t) => (
-            <button key={t.key} type="button" className="mkfo-type" aria-pressed={form.htmlTemplate === t.key} onClick={() => (String(form.html || "").trim() ? setReplacing(t) : applyTemplate(t))}>
+            <button key={t.key} type="button" className="mkfo-type" aria-pressed={form.htmlTemplate === t.key} onClick={async () => {
+                if (String(form.html || "").trim() && !(await confirmDialog({ title: `Start from “${t.name}”?`, message: "This replaces the HTML code you have now.", confirmLabel: "Replace code" }))) return;
+                applyTemplate(t);
+              }}>
               <span className="mkfo-type-name">{t.name}</span>
             </button>
           ))}
@@ -254,14 +256,6 @@ function HtmlEditor({ form, set }) {
           {!checks.ok && <p className="mk-field-error" style={{ marginTop: 10 }}>The form cannot go live until the red checks pass.</p>}
         </Card>
       </div>
-      <ConfirmDialog
-        open={Boolean(replacing)}
-        title={`Start from “${replacing?.name}”?`}
-        body="This replaces the HTML code you have now."
-        confirmLabel="Replace code"
-        onConfirm={() => applyTemplate(replacing)}
-        onCancel={() => setReplacing(null)}
-      />
     </>
   );
 }
