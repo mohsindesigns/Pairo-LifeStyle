@@ -14,6 +14,7 @@ import { paginate } from "@/lib/admin-products-utils";
 import { deriveCustomerEmailsString, buildDuplicatePayload, isValidUsageLimitInput } from "@/components/admin/discounts/couponUtils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import CountdownSettings, { EMPTY_COUNTDOWN } from "@/components/admin/discounts/CountdownSettings";
+import DatePicker from "@/components/ui/DatePicker";
 
 const EMPTY_FORM = {
   code: "",
@@ -752,9 +753,8 @@ function CouponsContent() {
 
                     <div className="wp-frow">
                       <label htmlFor="coupon-start" className="wp-flabel">Start date</label>
-                      <input
+                      <DatePicker
                         id="coupon-start"
-                        type="date"
                         className="wp-input"
                         value={formData.startDate}
                         onChange={(e) => setFormData({...formData, startDate: e.target.value})}
@@ -764,9 +764,8 @@ function CouponsContent() {
 
                     <div className="wp-frow">
                       <label htmlFor="coupon-expiry" className="wp-flabel">Coupon expiry date</label>
-                      <input
+                      <DatePicker
                         id="coupon-expiry"
-                        type="date"
                         className="wp-input"
                         value={formData.endDate}
                         onChange={(e) => setFormData({...formData, endDate: e.target.value})}

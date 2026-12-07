@@ -5,6 +5,7 @@ import { toast } from "react-hot-toast";
 import { Page, PageHeader, Notice, Skeleton } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
 
 // RFC 4180 CSV cell: wrap in quotes when it contains a quote, comma or newline,
 // doubling embedded quotes. Also neutralise spreadsheet formula injection.
@@ -202,10 +203,10 @@ function AuditLogsView() {
         </ThemedSelect>
         <div className="flex items-center gap-2 w-full sm:w-auto">
         <label htmlFor="logs-from" className="sr-only">From date</label>
-        <input id="logs-from" type="date" className="wp-input flex-1 min-w-0 sm:flex-none" value={draft.from} max={draft.to || undefined} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} aria-label="From date" />
+        <DatePicker id="logs-from" className="wp-input flex-1 min-w-0 sm:flex-none" value={draft.from} max={draft.to || undefined} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} aria-label="From date" />
         <span className="wp-muted" aria-hidden="true">–</span>
         <label htmlFor="logs-to" className="sr-only">To date</label>
-        <input id="logs-to" type="date" className="wp-input flex-1 min-w-0 sm:flex-none" value={draft.to} min={draft.from || undefined} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} aria-label="To date" />
+        <DatePicker id="logs-to" className="wp-input flex-1 min-w-0 sm:flex-none" value={draft.to} min={draft.from || undefined} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} aria-label="To date" />
         </div>
         <button type="submit" className="wp-btn">Filter</button>
         {hasFilters && <button type="button" className="wp-btn" onClick={resetFilters}>Reset</button>}

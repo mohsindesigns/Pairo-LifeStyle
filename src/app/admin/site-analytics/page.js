@@ -25,6 +25,7 @@ import {
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { escapeCsvField } from "@/lib/csv-escape";
 import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
+import DatePicker from "@/components/ui/DatePicker";
 
 const TAB_GROUPS = [
   {
@@ -587,8 +588,7 @@ function SiteAnalyticsView() {
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5">
               <span>From</span>
-              <input
-                type="date"
+              <DatePicker
                 value={paramsState.get("from") || ""}
                 onChange={(e) => setParams({ from: e.target.value })}
                 className="wp-input"
@@ -596,8 +596,7 @@ function SiteAnalyticsView() {
             </label>
             <label className="flex items-center gap-1.5">
               <span>To</span>
-              <input
-                type="date"
+              <DatePicker
                 value={paramsState.get("to") || ""}
                 onChange={(e) => setParams({ to: e.target.value })}
                 className="wp-input"

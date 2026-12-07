@@ -11,6 +11,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
 import { CartsNavTabs } from "@/components/admin/cart-reminders/parts";
 import { JOURNEY_STEPS, STOP_FILTERS, cartStop } from "@/lib/journeyStage";
+import OffsiteLink from "@/components/ui/OffsiteLink";
 
 // Read-mostly screen: the records are written by the storefront checkout. The admin can
 // view them and move them to the Trash (no Add new / Duplicate — they are shopper data).
@@ -634,9 +635,9 @@ export default function AbandonedCartsPage() {
                                     {item.ipLocation.postal && item.ipLocation.postal !== "N/A" ? <><br />Postal / Zip: {item.ipLocation.postal}</> : null}
                                     {item.ipLocation.isp ? <><br />ISP: {item.ipLocation.isp}</> : null}
                                     {item.ipLocation.lat != null && item.ipLocation.lon != null ? (
-                                      <><br /><a className="wp-link" target="_blank" rel="noopener noreferrer" href={item.ipLocation.mapsUrl || `https://www.google.com/maps?q=${item.ipLocation.lat},${item.ipLocation.lon}`}>
+                                      <><br />{/* Google Maps refuses to be framed, so it opens in its own tab. */}<OffsiteLink className="wp-link" href={item.ipLocation.mapsUrl || `https://www.google.com/maps?q=${item.ipLocation.lat},${item.ipLocation.lon}`}>
                                         Pinpoint map ({Number(item.ipLocation.lat).toFixed(4)}, {Number(item.ipLocation.lon).toFixed(4)})
-                                      </a></>
+                                      </OffsiteLink></>
                                     ) : null}
                                   </div>
                                 )}

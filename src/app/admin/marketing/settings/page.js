@@ -31,6 +31,7 @@ import {
   useApi,
   useMarketingSettings,
 } from "@/components/admin/marketing/ui";
+import ColorPicker from "@/components/ui/ColorPicker";
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/i;
 const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -134,8 +135,7 @@ function ColorField({ label, value, onChange, error, disabled, hint }) {
   return (
     <Field label={label} error={error} hint={hint} htmlFor={id}>
       <div className="mk-color">
-        <input
-          type="color"
+        <ColorPicker
           className="mk-color-swatch"
           value={safe.toLowerCase()}
           onChange={(e) => onChange(e.target.value)}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SaleCountdownBar from "@/components/layout/SaleCountdownBar";
+import ColorPicker from "@/components/ui/ColorPicker";
 
 // "Countdown banner" tab of the coupon editor. The settings are saved on the coupon (Discount.countdown) and drawn on
 // the storefront by src/components/layout/SaleCountdownBar.js, above the menu, counting down to the expiry date.
@@ -67,9 +68,8 @@ export default function CountdownSettings({ formData, setFormData }) {
     <div className="wp-frow">
       <label htmlFor={`countdown-${key}`} className="wp-flabel">{label}</label>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <input
+        <ColorPicker
           id={`countdown-${key}`}
-          type="color"
           value={cd[key] || fallback}
           onChange={(e) => set({ [key]: e.target.value })}
           style={{ width: 44, height: 32, padding: 0, border: "1px solid var(--wp-border)", borderRadius: 3, background: "#fff" }}

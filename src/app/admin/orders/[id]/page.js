@@ -17,6 +17,8 @@ import SizeConfirmationPanel from "@/components/admin/SizeConfirmationPanel";
 import RefundItemsDialog from "@/components/admin/orders/RefundItemsDialog";
 import OrderRefundsPanel from "@/components/admin/orders/OrderRefundsPanel";
 import { ShipmentTrackingBox, CustomerSeesBox } from "@/components/admin/orders/ShipmentTracking";
+import { PreviewLink } from "@/components/ui/preview-panel";
+import OffsiteLink from "@/components/ui/OffsiteLink";
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -643,15 +645,14 @@ export default function OrderDetailPage() {
                 )}
                 {order.payment?.provider === 'stripe' && order.payment?.stripePaymentIntentId && (
                   <p style={{ margin: "10px 0 0" }}>
-                    <a
+                    {/* The Stripe dashboard refuses to be framed (and needs its own sign-in), so it opens in its own tab. */}
+                    <OffsiteLink
                       href={`https://dashboard.stripe.com/payments/${order.payment.stripePaymentIntentId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="wp-link"
                       style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
                       View in Stripe <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </a>
+                    </OffsiteLink>
                   </p>
                 )}
                 <p className="wp-muted wp-small font-mono" style={{ margin: "10px 0 0", wordBreak: "break-all" }}>
@@ -696,9 +697,9 @@ export default function OrderDetailPage() {
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8 }}>
                     {order.customJacketSnapshot.referenceImages.map((url, i) => (
-                      <a key={i} href={url} target="_blank" rel="noopener noreferrer" style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
+                      <PreviewLink key={i} href={url} title={`Reference image ${i + 1}`} style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
                         <img src={url} alt={`Reference ${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      </a>
+                      </PreviewLink>
                     ))}
                   </div>
                 </div>
@@ -801,9 +802,9 @@ export default function OrderDetailPage() {
                                       return (
                                         <div key={placement} style={{ display: "flex", flexWrap: "wrap", gap: "0 6px" }}>
                                           <span className="wp-muted capitalize">{placement.replace(/([A-Z])/g, ' $1')}:</span>
-                                          <a href={art.url} target="_blank" rel="noopener noreferrer" className="wp-link" style={{ wordBreak: "break-all" }}>
+                                          <PreviewLink href={art.url} title={art.name || "Uploaded artwork"} filename={art.name || undefined} className="wp-link" style={{ wordBreak: "break-all" }}>
                                             {art.name || "Download File"}
-                                          </a>
+                                          </PreviewLink>
                                           {placement === "other" && art.note && <span className="wp-muted">({art.note})</span>}
                                         </div>
                                       );
@@ -829,9 +830,9 @@ export default function OrderDetailPage() {
                                     <span className="wp-strong">{sel.name}</span>
                                     {sel.priceDelta > 0 && <span className="wp-muted">+{formatMoney(Number(sel.priceDelta), currencyCode)}</span>}
                                     {sel.artwork?.url ? (
-                                      <a href={sel.artwork.url} target="_blank" rel="noopener noreferrer" className="wp-link" style={{ wordBreak: "break-all" }}>
+                                      <PreviewLink href={sel.artwork.url} title={sel.artwork.name || "Logo"} filename={sel.artwork.name || undefined} className="wp-link" style={{ wordBreak: "break-all" }}>
                                         {sel.artwork.name || "View logo"}
-                                      </a>
+                                      </PreviewLink>
                                     ) : (
                                       <span className="wp-muted">No logo uploaded</span>
                                     )}
@@ -1290,17 +1291,16 @@ export default function OrderDetailPage() {
                 )}
                 {(order.customer.ipLocation.lat != null && order.customer.ipLocation.lon != null) && (
                   <p style={{ margin: "10px 0 0" }}>
-                    <a
+                    {/* Google Maps refuses to be framed, so it opens in its own tab. */}
+                    <OffsiteLink
                       href={order.customer.ipLocation.mapsUrl || `https://www.google.com/maps?q=${order.customer.ipLocation.lat},${order.customer.ipLocation.lon}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="wp-link"
                       style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
                       <MapPin className="w-4 h-4" aria-hidden="true" />
                       Pinpoint map ({Number(order.customer.ipLocation.lat).toFixed(4)}, {Number(order.customer.ipLocation.lon).toFixed(4)})
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </a>
+                    </OffsiteLink>
                   </p>
                 )}
               </>

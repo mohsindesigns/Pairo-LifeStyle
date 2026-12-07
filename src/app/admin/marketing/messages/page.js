@@ -23,6 +23,7 @@ import {
   readableSubject,
   useApi,
 } from "@/components/admin/marketing/ui";
+import DatePicker from "@/components/ui/DatePicker";
 
 const PAGE_SIZE = 25;
 
@@ -520,8 +521,7 @@ function EmailLog() {
                 ))}
               </Select>
               <span className="mk-daterange" role="group" aria-label="Date range">
-                <input
-                  type="date"
+                <DatePicker
                   className="mk-input"
                   value={filters.from}
                   max={filters.to || undefined}
@@ -532,8 +532,7 @@ function EmailLog() {
                 <span className="mk-muted" aria-hidden="true">
                   to
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   className="mk-input"
                   value={filters.to}
                   min={filters.from || undefined}

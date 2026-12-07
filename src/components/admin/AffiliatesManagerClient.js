@@ -5,10 +5,14 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { usePopup } from "@/context/PopupContext";
 import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
-import { Eye, X, ExternalLink, FileText, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Eye, X, ExternalLink, Download, FileText, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { paginate } from "@/lib/admin-products-utils";
 import { joinReasons } from "@/app/api/admin/affiliates/list/trash-utils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
+import DateTimePicker from "@/components/ui/DateTimePicker";
+import OffsiteLink from "@/components/ui/OffsiteLink";
+import { downloadUrl } from "@/components/ui/preview-panel";
 
 const AFFILIATE_TABS = ["overview", "requests", "list", "links", "orders", "conversions", "commissions", "payouts", "analytics", "settings"];
 
@@ -1491,9 +1495,10 @@ export default function AffiliatesManagerClient() {
                   <KV label="Company name">{viewingApplication.businessInfo?.companyName || viewingApplication.companyName || "—"}</KV>
                   <KV label="Website">
                     {(viewingApplication.businessInfo?.website || viewingApplication.website) ? (
-                      <a href={viewingApplication.businessInfo?.website || viewingApplication.website} target="_blank" rel="noreferrer" className="wp-link inline-flex items-center gap-1" style={{ fontWeight: 400 }}>
+                      // The applicant's own website is another site that cannot be framed: it opens in its own tab.
+                      <OffsiteLink href={viewingApplication.businessInfo?.website || viewingApplication.website} rel="noopener noreferrer" className="wp-link inline-flex items-center gap-1" style={{ fontWeight: 400 }}>
                         {viewingApplication.businessInfo?.website || viewingApplication.website} <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                      </a>
+                      </OffsiteLink>
                     ) : "—"}
                   </KV>
                   <KV label="Social media channels">{(Array.isArray(viewingApplication.businessInfo?.socialLinks) ? viewingApplication.businessInfo.socialLinks.filter(Boolean).join(", ") : viewingApplication.socialLinks) || "—"}</KV>
@@ -1741,9 +1746,8 @@ export default function AffiliatesManagerClient() {
                   </div>
                   <div className="wp-field" style={{ marginBottom: 0 }}>
                     <label htmlFor="aff-ed-created" className="wp-label">Account created at</label>
-                    <input
+                    <DateTimePicker
                       id="aff-ed-created"
-                      type="datetime-local"
                       value={editForm.createdAt}
                       onChange={(e) => setEditForm({ ...editForm, createdAt: e.target.value })}
                       className="wp-input wp-full font-mono"
@@ -1787,9 +1791,8 @@ export default function AffiliatesManagerClient() {
                   </div>
                   <div className="wp-field">
                     <label htmlFor="aff-ed-dob" className="wp-label">Date of birth</label>
-                    <input
+                    <DatePicker
                       id="aff-ed-dob"
-                      type="date"
                       value={editForm.dob}
                       onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })}
                       className="wp-input wp-full"
@@ -2167,9 +2170,9 @@ export default function AffiliatesManagerClient() {
               <button type="button" onClick={() => setViewingDocUrl(null)} className="wp-btn">
                 Close
               </button>
-              <a href={viewingDocUrl} target="_blank" rel="noreferrer" className="wp-btn wp-btn-primary">
-                <ExternalLink className="w-4 h-4" aria-hidden="true" /> Open in new tab
-              </a>
+              <button type="button" onClick={() => downloadUrl(viewingDocUrl)} className="wp-btn wp-btn-primary">
+                <Download className="w-4 h-4" aria-hidden="true" /> Download
+              </button>
             </div>
           </div>
         </div>
@@ -2303,9 +2306,9 @@ function DocRow({ filename, url, onPreview, note }) {
       </span>
       <span className="flex gap-3 shrink-0">
         <button type="button" onClick={onPreview} className="wp-link cursor-pointer">Preview</button>
-        <a href={url} target="_blank" rel="noreferrer" className="wp-link inline-flex items-center gap-1">
-          Download <ExternalLink className="w-3 h-3" aria-hidden="true" />
-        </a>
+        <button type="button" onClick={() => downloadUrl(url, filename)} className="wp-link inline-flex items-center gap-1 cursor-pointer">
+          Download <Download className="w-3 h-3" aria-hidden="true" />
+        </button>
       </span>
     </div>
   );

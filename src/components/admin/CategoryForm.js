@@ -15,6 +15,7 @@ import { usePopup } from "@/context/PopupContext";
 import { confirmSlugChange } from "@/components/admin/slugChange";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { COMING_SOON_DEFAULT_TEXT } from "@/lib/coming-soon";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 export default function CategoryForm({ categoryId = null, type = "product" }) {
   const router = useRouter();
@@ -633,15 +634,14 @@ export default function CategoryForm({ categoryId = null, type = "product" }) {
                 {/* Only product categories have a public page; blog categories have none. */}
                 {formData.slug && type === 'product' && (
                   <div className="wp-misc-row">
-                    <a
+                    <PreviewLink
                       href={getCategoryUrl(formData.slug)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      title={formData.name || "Category"}
                       className="wp-link"
                       style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
                       <ExternalLink className="w-3 h-3" aria-hidden="true" /> Preview live page
-                    </a>
+                    </PreviewLink>
                   </div>
                 )}
               </div>

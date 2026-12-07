@@ -8,6 +8,7 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Notice, Skeleton } from "@/components/admin/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 function SizeChartForm({ item, onSave, onClose, isNew }) {
   const [form, setForm] = useState({
@@ -462,7 +463,7 @@ export default function SizeChartItemsPage() {
                           <span><button type="button" onClick={() => openEditor(item)}>Edit</button></span>
                           <span><button type="button" disabled={busy} onClick={() => handleDuplicate(item)}>Duplicate</button></span>
                           <span><button type="button" disabled={busy} className="is-danger" onClick={() => handleTrash(item)}>Trash</button></span>
-                          {item.enabled && <span><a href="/size-chart" target="_blank" rel="noopener noreferrer">View</a></span>}
+                          {item.enabled && <span><PreviewLink href="/size-chart" title="Size chart">View</PreviewLink></span>}
                         </div>
                       )}
                     </td>

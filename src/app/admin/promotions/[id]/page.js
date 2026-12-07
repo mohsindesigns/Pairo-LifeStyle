@@ -16,6 +16,7 @@ import { toast } from "react-hot-toast";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { toLocalDateInput, fromLocalDateInput, parsePriority } from "@/components/admin/promotions/promotionEditorUtils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
 
 export default function PromotionEditor({ isNew = false } = {}) {
   const params = useParams();
@@ -422,9 +423,8 @@ export default function PromotionEditor({ isNew = false } = {}) {
             <div style={{ borderTop: "1px solid var(--wp-border-2)", padding: "10px 12px 2px" }}>
               <div className="wp-field">
                 <label htmlFor="promo-start" className="wp-label">Start date</label>
-                <input
+                <DatePicker
                   id="promo-start"
-                  type="date"
                   value={toLocalDateInput(formData.startDate)}
                   onChange={(e) => updateField('startDate', fromLocalDateInput(e.target.value))}
                   className="wp-input wp-full"
@@ -433,9 +433,8 @@ export default function PromotionEditor({ isNew = false } = {}) {
               </div>
               <div className="wp-field">
                 <label htmlFor="promo-end" className="wp-label">End date</label>
-                <input
+                <DatePicker
                   id="promo-end"
-                  type="date"
                   value={toLocalDateInput(formData.endDate)}
                   onChange={(e) => updateField('endDate', fromLocalDateInput(e.target.value, { endOfDay: true }))}
                   className="wp-input wp-full"

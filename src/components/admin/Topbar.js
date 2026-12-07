@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { usePopup } from "@/context/PopupContext";
 import { can } from "@/lib/rbac";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // "+ New" menu: every module that has an Add screen, shown only to roles that may create it.
 const NEW_ITEMS = [
@@ -649,11 +650,11 @@ export default function AdminTopbar({ onMenuToggle, menuOpen = false }) {
           </span>
           <span className="hidden sm:inline">Pairo Admin</span>
         </Link>
-        <Link href="/" target="_blank" className={`${barItem} hidden xs:flex`} title="Visit Store">
+        <PreviewLink href="/" className={`${barItem} hidden xs:flex`} title="Visit Store">
           <Globe className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#a7aaad]" aria-hidden="true" />
           <span className="hidden md:inline">Visit Store</span>
           <span className="sr-only md:hidden">Visit Store</span>
-        </Link>
+        </PreviewLink>
 
         {/* + New (hover / keyboard focus opens the submenu, like WordPress) */}
         {newItems.length > 0 && (

@@ -7,6 +7,7 @@
 import React from "react";
 import Link from "next/link";
 import { WP } from "@/components/admin/wp";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const NOTICE_BORDER = {
   info: "border-l-[#72aee6]",
@@ -106,7 +107,7 @@ export function RowActions({ actions }) {
             {i > 0 && <span className="text-[#a7aaad] mx-1" aria-hidden="true">|</span>}
             {a.href ? (
               a.external ? (
-                <a href={a.href} target="_blank" rel="noopener noreferrer" className={cls}>{a.label}</a>
+                <PreviewLink href={a.href} title={a.label} className={cls}>{a.label}</PreviewLink>
               ) : (
                 <Link href={a.href} className={cls}>{a.label}</Link>
               )

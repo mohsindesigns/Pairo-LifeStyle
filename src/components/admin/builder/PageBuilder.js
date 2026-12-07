@@ -58,6 +58,7 @@ import Link from "next/link";
 import MediaPickerModal from "@/components/admin/MediaPickerModal";
 import SectionRenderer from "@/components/common/SectionRenderer";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 /**
  * PRODUCTION-GRADE UUID GENERATOR
@@ -483,9 +484,9 @@ export default function PageBuilder({ initialPage }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <a href={page.slug === 'home' ? '/' : `/${page.slug}`} target="_blank" rel="noopener noreferrer" className="wp-btn">
+          <PreviewLink href={page.slug === 'home' ? '/' : `/${page.slug}`} title={page.title || "Live page"} className="wp-btn">
             <ExternalLink className="w-4 h-4" aria-hidden="true" /> Live Page
-          </a>
+          </PreviewLink>
           <button type="button" onClick={() => savePage(undefined, { manual: true })} disabled={isSaving} className="wp-btn wp-btn-primary">
             <Save className="w-4 h-4" aria-hidden="true" /> {isSaving ? "Saving..." : "Save"}
           </button>

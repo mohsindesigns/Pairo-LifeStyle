@@ -10,6 +10,7 @@ import { toast } from "react-hot-toast";
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // WordPress media modal: near full-screen, grey preview pane, 300px details sidebar.
 const MEDIA_MODAL_CSS = `
@@ -713,7 +714,7 @@ export default function AdminMedia() {
 
                 {/* Action links, WordPress style */}
                 <div className="media-modal-actions">
-                  <a href={detailItem.url} target="_blank" rel="noopener noreferrer">View media file</a>
+                  <PreviewLink href={detailItem.url} title={detailItem.filename || "Media file"} filename={detailItem.filename || undefined}>View media file</PreviewLink>
                   <span className="wp-sep" aria-hidden="true">|</span>
                   <a href={detailItem.url} download={detailItem.filename || true}>Download file</a>
                   <span className="wp-sep" aria-hidden="true">|</span>
