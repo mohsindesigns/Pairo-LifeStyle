@@ -13,6 +13,7 @@ import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/comp
 import { paginate } from "@/lib/admin-products-utils";
 import { deriveCustomerEmailsString, buildDuplicatePayload, isValidUsageLimitInput } from "@/components/admin/discounts/couponUtils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import CountdownSettings, { EMPTY_COUNTDOWN } from "@/components/admin/discounts/CountdownSettings";
 
 const EMPTY_FORM = {
   code: "",
@@ -37,7 +38,8 @@ const EMPTY_FORM = {
   specificCustomerEmails: "",
   oneRedemptionPerDevice: false,
   autoApply: false,
-  autoApplyLabel: ""
+  autoApplyLabel: "",
+  countdown: { ...EMPTY_COUNTDOWN }
 };
 
 function ShareCouponModal({ discount, onClose }) {
@@ -174,7 +176,8 @@ function CouponsContent() {
       specificCustomerEmails: deriveCustomerEmailsString(discount),
       oneRedemptionPerDevice: !!discount.oneRedemptionPerDevice,
       autoApply: !!discount.autoApply,
-      autoApplyLabel: discount.autoApplyLabel || ""
+      autoApplyLabel: discount.autoApplyLabel || "",
+      countdown: { ...EMPTY_COUNTDOWN, ...(discount.countdown || {}) }
     });
 
     setShowForm(true);
@@ -636,6 +639,7 @@ function CouponsContent() {
     { key: "general", label: "General" },
     { key: "restriction", label: "Usage restriction" },
     { key: "limits", label: "Usage limits" },
+    { key: "countdown", label: "Countdown banner" },
   ];
 
   // ── Full Add/Edit Coupon Form Screen ──
@@ -790,7 +794,7 @@ function CouponsContent() {
                         Every cart gets this discount on its own, and shoppers are told on the cart, cart drawer and checkout.
                         All the other settings here still apply (dates, minimum spend, products, limits). Ticking this also
                         sets &ldquo;Usage limit per customer&rdquo; to unlimited, so returning customers keep the sale.
-                        The homepage &ldquo;New Year sale&rdquo; section shows the live discount from this coupon.
+                        To show a countdown at the top of the site, use the &ldquo;Countdown banner&rdquo; tab.
                       </span>
                     </div>
 
@@ -988,6 +992,16 @@ function CouponsContent() {
                         <span>Limit to one redemption per device / IP</span>
                       </label>
                     </div>
+                  </div>
+                  {/* Countdown banner */}
+                  <div
+                    id="coupon-panel-countdown"
+                    role="tabpanel"
+                    aria-labelledby="coupon-tab-countdown"
+                    data-coupon-panel="countdown"
+                    className={`wp-vtabs-panel ${couponTab === "countdown" ? "" : "hidden"}`}
+                  >
+                    <CountdownSettings formData={formData} setFormData={setFormData} />
                   </div>
                 </div>
               </section>
@@ -1361,6 +1375,9 @@ function CouponsContent() {
                         </button>
                         {d.autoApply && (
                           <span className="wp-pill wp-pill-sm wp-st-published" title={`Applies automatically site-wide as "${d.autoApplyLabel || "Site-wide sale"}"`}>Auto · site-wide</span>
+                        )}
+                        {d.countdown?.enabled && (
+                          <span className="wp-pill wp-pill-sm wp-st-published" title="Shows a countdown banner at the top of the site while this coupon is live">Countdown</span>
                         )}
                         {d.stripeSyncStatus === "synced" && (
                           <span title="Synced to Stripe" role="img" aria-label="Synced to Stripe" style={{ color: "#2f6f1a", display: "inline-flex" }}><CreditCard className="w-3.5 h-3.5" aria-hidden="true" /></span>

@@ -988,3 +988,9 @@ body.pairo-security-blur {
 @media (max-width: 782px) {
   .pairo-select-option { padding: 12px 14px; font-size: 16px; }
 }
+
+/* Countdown banner "ticker" template (src/components/layout/SaleCountdownBar.js) */
+@keyframes sale-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.sale-ticker { animation: sale-ticker 40s linear infinite; }
+.sale-ticker:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sale-ticker { animation: none; } }

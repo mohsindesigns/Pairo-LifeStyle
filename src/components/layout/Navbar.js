@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { Search, ShoppingCart, User, Menu, X, ChevronDown, LogIn, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,6 +11,7 @@ import logo from '../../assets/png-file.png';
 import SearchModal from "./SearchModal";
 import { useCart } from "@/context/CartContext";
 import { useSiteData } from "@/context/SiteContext";
+import { countdownAppliesTo } from "@/components/layout/SaleCountdownBar";
 import { getProductUrl, getCategoryUrl } from "@/lib/routes";
 
 /**
@@ -168,6 +170,8 @@ export default function Navbar() {
   };
 
   const siteData = useSiteData();
+  const pathname = usePathname();
+  const saleCountdownShown = countdownAppliesTo(siteData?._saleCountdown, pathname);
   const { data: session, status } = useSession();
   const { cartCount } = useCart();
 
@@ -279,7 +283,8 @@ export default function Navbar() {
 
   return (
     <>
-      {/* Top Carousel Banner */}
+      {/* Top Carousel Banner (gives way to the sale countdown banner while one is shown on this page) */}
+      {!saleCountdownShown && (
       <div className="bg-black text-white text-center py-2 text-xs md:text-sm font-medium relative overflow-hidden h-10 select-none">
         <AnimatePresence mode="wait">
           <motion.div
@@ -314,8 +319,10 @@ export default function Navbar() {
           }
         `}</style>
       </div>
+      )}
 
       <header
+        style={{ top: "var(--sale-bar-h, 0px)" }}
         className={`sticky top-0 z-50 w-full transition-all duration-500 border-b border-black/5 h-20 md:h-24 flex items-center ${scrolled ? "bg-white/90 backdrop-blur-xl shadow-sm" : "bg-white"
           }`}
       >

@@ -21,7 +21,24 @@ const DiscountSchema = new mongoose.Schema({
   // conditions (dates, minimum spend, usage limits...) still apply. autoApplyLabel is the name shoppers see.
   autoApply: { type: Boolean, default: false, index: true },
   autoApplyLabel: { type: String, default: "" },
-  
+
+  // Countdown banner: a bar above the site menu counting down to this coupon's end date (Admin → Coupons → edit →
+  // "Countdown banner"). Shown only while the coupon is live and has an end date; see src/lib/saleCountdown.js.
+  countdown: {
+    enabled: { type: Boolean, default: false },
+    template: { type: String, enum: ['split', 'ticker', 'minimal'], default: 'split' },
+    headline: { type: String, default: "" },
+    ctaText: { type: String, default: "" },
+    ctaLink: { type: String, default: "" },
+    placement: { type: String, enum: ['all', 'home', 'no-checkout'], default: 'all' },
+    // Only show the bar in the last N hours before the end (0 = for the whole sale).
+    showWithinHours: { type: Number, default: 0 },
+    sticky: { type: Boolean, default: true },
+    dismissible: { type: Boolean, default: true },
+    barColor: { type: String, default: "" },
+    accentColor: { type: String, default: "" },
+  },
+
   // Advanced coupon conditions
   firstOrderOnly: { type: Boolean, default: false },
   userRegistrationRequired: { type: Boolean, default: false },

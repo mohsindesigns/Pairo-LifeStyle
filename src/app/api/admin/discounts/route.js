@@ -11,6 +11,13 @@ import { can } from "@/lib/rbac";
 import { syncDiscountToStripe, deactivateDiscountStripeCode } from "@/lib/discountStripeSync";
 import { sendCouponAssignedEmail } from "@/lib/email";
 import { copyCodeCandidate } from "@/components/admin/discounts/couponUtils";
+import { normalizeCountdownInput } from "@/lib/saleCountdown";
+import { revalidatePath } from "next/cache";
+
+// The countdown banner is read by the root layout (cached for 60s): refresh it right away when a coupon changes.
+function refreshStorefront() {
+  try { revalidatePath("/", "layout"); } catch (err) { console.error("[Discounts] revalidate failed:", err.message); }
+}
 
 // Verify session is staff AND (when a permission is given) holds that permission.
 // Coupons live under the "promotions" permission module — previously any staff role
@@ -282,6 +289,16 @@ export async function POST(req) {
       autoApplyLabel: String(body.autoApplyLabel || "").trim().slice(0, 60)
     };
 
+    // Countdown banner (src/lib/saleCountdown.js). A duplicate never starts with its banner on.
+    if (body.countdown !== undefined) {
+      const cd = normalizeCountdownInput(body.countdown);
+      if (cd.error) return NextResponse.json({ error: cd.error }, { status: 400 });
+      data.countdown = { ...cd.value, enabled: isDuplicate ? false : cd.value.enabled };
+    }
+    if (data.countdown?.enabled && !expiryDate) {
+      return NextResponse.json({ error: "The countdown banner needs a coupon expiry date to count down to." }, { status: 400 });
+    }
+
     if (data.type === "percentage" && data.value > 100) {
       return NextResponse.json({ error: "Percentage discount value cannot exceed 100%." }, { status: 400 });
     }
@@ -315,6 +332,7 @@ export async function POST(req) {
     discount.notifiedCustomerEmails = await notifyNewCouponRecipients(discount, specificCustomerEmails, []);
     await discount.save();
 
+    refreshStorefront();
     return NextResponse.json(discount, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -343,6 +361,7 @@ export async function PUT(req) {
       const stripeState = await syncDiscountToStripe(discount);
       Object.assign(discount, stripeState);
       await discount.save();
+      refreshStorefront();
       return NextResponse.json(discount);
     }
 
@@ -421,6 +440,14 @@ export async function PUT(req) {
 
     if (body.autoApply !== undefined) discount.autoApply = !!body.autoApply;
     if (body.autoApplyLabel !== undefined) discount.autoApplyLabel = String(body.autoApplyLabel || "").trim().slice(0, 60);
+    if (body.countdown !== undefined) {
+      const cd = normalizeCountdownInput(body.countdown);
+      if (cd.error) return NextResponse.json({ error: cd.error }, { status: 400 });
+      discount.countdown = cd.value;
+    }
+    if (discount.countdown?.enabled && !discount.endDate) {
+      return NextResponse.json({ error: "The countdown banner needs a coupon expiry date to count down to." }, { status: 400 });
+    }
     if (body.firstOrderOnly !== undefined) discount.firstOrderOnly = !!body.firstOrderOnly;
     if (body.userRegistrationRequired !== undefined) discount.userRegistrationRequired = !!body.userRegistrationRequired;
     if (body.newsletterSubscribedOnly !== undefined) discount.newsletterSubscribedOnly = !!body.newsletterSubscribedOnly;
@@ -513,6 +540,7 @@ export async function PUT(req) {
       discount.notifiedCustomerEmails || []
     );
     await discount.save();
+    refreshStorefront();
     return NextResponse.json(discount);
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -553,6 +581,7 @@ export async function DELETE(req) {
     discount.deletedAt = new Date();
     await deactivateDiscountStripeCode(discount);
     await discount.save();
+    refreshStorefront();
     return NextResponse.json({ success: true, message: "Coupon moved to Trash." });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
