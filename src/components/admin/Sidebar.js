@@ -118,6 +118,19 @@ const AFFILIATE_VIEWS = [
   ["settings", "Settings"],
 ];
 
+/** What the signed-in staff member may do, for screens that show links to other screens (Dashboard). */
+export function menuPerms(user) {
+  return {
+    analyticsView: can(user, "analytics.view"),
+    ordersView: can(user, "orders.view"),
+    ordersCreate: can(user, "orders.create"),
+    productsView: can(user, "products.view"),
+    productsCreate: can(user, "products.create"),
+    promotionsManage: can(user, "promotions.manage"),
+    pagesCreate: can(user, "pages.create"),
+  };
+}
+
 const matchLength = (pathname, prefix, exact) =>
   pathname === prefix || (!exact && pathname.startsWith(prefix + "/")) ? prefix.length : -1;
 
@@ -182,15 +195,16 @@ export default function AdminSidebar({ open = false, onClose }) {
     setFlyout(null);
   }
 
-  // Pending-orders bubble on Orders (refreshed on navigation)
+  // Orders bubble: orders awaiting processing (Pending, Confirmed, Processing), the same number the
+  // Dashboard's "Needs your attention" shows. Refreshed on navigation.
   const canOrders = can(user, "orders.view");
   const [pendingOrders, setPendingOrders] = useState(0);
   useEffect(() => {
     if (!canOrders) return;
     let cancelled = false;
-    fetch("/api/admin/orders?status=Pending&limit=1")
+    fetch("/api/admin/dashboard?part=badge", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!cancelled && d) setPendingOrders(Number(d.pagination?.total) || 0); })
+      .then((d) => { if (!cancelled && d) setPendingOrders(Number(d.awaitingProcessing) || 0); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [canOrders, pathname]);
