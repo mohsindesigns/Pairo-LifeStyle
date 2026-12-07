@@ -1,0 +1,227 @@
+/* Order tracking (/order-tracking/<id>), courier style: the status card with its five steps and the
+   parcel box, the tracking history, the items and the destination. Pairo palette: warm ink, cream
+   surfaces, bronze for the step in progress. Under 640px the steps stand in a vertical list. */
+
+.ot {
+  --ot-ink: #2b1b10;
+  --ot-body: #5a4c40;
+  --ot-muted: #7a6d60;
+  --ot-line: #e3dacb;
+  --ot-soft: #f6f2ea;
+  --ot-red: #b98a4e;
+  --ot-green: #2f7d4f;
+  --ot-idle: #d6ccbc;
+  flex: 1;
+  padding: 48px 0 clamp(72px, 11vh, 120px);
+  background: #fff;
+  color: var(--ot-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ot a { color: var(--ot-ink); }
+.ot a:hover { color: #8a5f2a; }
+.ot h1, .ot h2, .ot p { margin: 0; }
+.ot__stack { display: flex; flex-direction: column; gap: 24px; }
+
+/* ── Header ── */
+.ot-head { display: flex; align-items: flex-end; gap: 24px; }
+.ot-head__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ot-crumb { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ot-muted); }
+.ot .ot-crumb a { color: var(--ot-muted); }
+.ot-crumb__sep { margin: 0 6px; }
+.ot .ot-crumb__another { display: none; font-weight: 700; color: var(--ot-ink); }
+.ot-title { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
+.ot-summary { font-size: 15px; color: var(--ot-muted); }
+.ot .ot-another { display: flex; align-items: center; gap: 10px; flex: none; font-weight: 700; font-size: 15px; text-decoration: none; }
+.ot-another i { width: 36px; height: 36px; border-radius: 50%; background: var(--ot-ink); color: #fff; display: grid; place-items: center; font-style: normal; transition: transform 0.4s ease; }
+.ot-another i svg { width: 18px; height: 18px; }
+.ot-another:hover i { transform: translateX(-3px); }
+
+/* ── Status card ── */
+.ot-card { border: 1px solid var(--ot-line); border-radius: 24px; padding: 30px 32px; display: flex; flex-direction: column; gap: 30px; }
+.ot-status { display: flex; align-items: flex-start; gap: 24px; }
+.ot-status__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ot-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ot-line); }
+.ot-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ot-red); }
+.ot-pill--done::before { background: var(--ot-green); }
+.ot-status__title { margin-top: 6px !important; font-size: 40px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+.ot-status__line { font-size: 17px; color: var(--ot-body); }
+.ot .ot-status__line a { font-weight: 700; color: #8a5f2a; }
+.ot-eta { flex: none; background: var(--ot-soft); border-radius: 18px; padding: 16px 22px; text-align: right; }
+.ot-eta span { display: block; font-size: 13px; color: var(--ot-muted); }
+.ot-eta b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.35; }
+
+/* Steps: an ordered list, horizontal. */
+.ot-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ot-step { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 0 6px; }
+.ot-step__bar { position: absolute; top: 23px; left: calc(50% + 26px); right: calc(-50% + 26px); border-top: 2px dashed var(--ot-idle); }
+.ot-step__bar--done { border-top: 3px solid var(--ot-green); }
+.ot-step__icon { height: 48px; display: flex; align-items: center; justify-content: center; }
+.ot-dot { width: 36px; height: 36px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; }
+.ot-dot--done { background: var(--ot-green); }
+.ot-dot--done svg { width: 18px; height: 18px; }
+.ot-dot--now { width: 44px; height: 44px; border: 3px solid var(--ot-red); }
+.ot-dot--now span { width: 14px; height: 14px; border-radius: 50%; background: var(--ot-red); animation: ot-pulse 2s infinite; }
+.ot-dot--next { border: 2px solid var(--ot-idle); color: #9c9388; font-size: 13px; font-weight: 700; }
+@keyframes ot-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(185, 138, 78, 0.4); }
+  70% { box-shadow: 0 0 0 12px rgba(185, 138, 78, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(185, 138, 78, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .ot-dot--now span { animation: none; } }
+.ot-step__text { display: contents; }
+.ot-step__label { font-size: 15px; font-weight: 700; color: var(--ot-ink); margin-top: 6px; }
+.ot-step--now .ot-step__label { color: #8a5f2a; }
+.ot-step--next .ot-step__label { color: #9c9388; }
+.ot-step__date { font-size: 13px; color: var(--ot-ink); }
+.ot-step__note { font-size: 13px; color: var(--ot-muted); }
+
+/* Cancelled / refunded notice, in place of the steps. */
+.ot-notice { display: flex; gap: 14px; align-items: flex-start; background: #fbeeee; border: 1px solid #e6b8b8; border-radius: 14px; padding: 14px 18px; font-size: 14px; line-height: 1.5; color: #5c1d14; }
+.ot-notice__icon { width: 28px; height: 28px; border-radius: 50%; background: #9a3b3b; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ot-notice__icon svg { width: 14px; height: 14px; }
+.ot-notice strong { color: var(--ot-ink); }
+
+/* The parcel: carrier, tracking number, the carrier's tracking page. */
+.ot-parcel { background: var(--ot-soft); border-radius: 18px; padding: 18px 22px; display: flex; align-items: center; gap: 18px; }
+.ot-parcel__head { display: contents; }
+.ot-badge { font-size: 12px; font-weight: 800; background: #fff; border: 1px solid var(--ot-line); border-radius: 10px; padding: 10px; line-height: 1.2; flex: none; }
+.ot-parcel__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ot-parcel__title { font-weight: 700; font-size: 15px; }
+.ot-parcel__body .ot-parcel__title { display: block; }
+.ot-parcel__head .ot-parcel__title { display: none; }
+.ot-number { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--ot-muted); }
+.ot-number code { font-family: Menlo, Consolas, monospace; color: var(--ot-ink); font-weight: 600; font-size: 14px; }
+.ot-number__value { display: contents; }
+.ot-copy { border: 1px solid #d9cdb9; background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ot-ink); cursor: pointer; }
+.ot-copy:hover { border-color: var(--ot-ink); }
+.ot .ot-carrier-link { border: 1.5px solid var(--ot-ink); border-radius: 999px; padding: 12px 20px; font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; text-align: center; }
+.ot .ot-carrier-link:hover { background: var(--ot-ink); color: #fff; }
+
+/* ── Tracking history, items, destination ── */
+.ot-grid { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 24px; align-items: start; }
+.ot-history { border: 1px solid var(--ot-line); border-radius: 24px; padding: 28px 28px 8px; }
+.ot-h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+.ot-history .ot-h2 { margin-bottom: 6px; }
+.ot-history__note { margin-bottom: 22px !important; font-size: 14px; color: var(--ot-muted); }
+.ot-events { list-style: none; margin: 0; padding: 0; }
+.ot-event { display: flex; gap: 14px; padding-bottom: 22px; }
+.ot-event__when { width: 120px; flex-shrink: 0; text-align: right; }
+.ot-event__when b { display: block; font-size: 14px; font-weight: 600; }
+.ot-event__when span { display: block; font-size: 13px; color: var(--ot-muted); }
+.ot-event__mark { position: relative; width: 12px; flex-shrink: 0; padding-top: 5px; }
+.ot-event__mark::before { content: ""; position: relative; z-index: 1; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--ot-green); }
+.ot-event--now .ot-event__mark::before { background: var(--ot-red); }
+.ot-event:not(:last-child) .ot-event__mark::after { content: ""; position: absolute; left: 5px; top: 18px; bottom: -6px; border-left: 2px solid var(--ot-line); }
+.ot-event__text { flex: 1; min-width: 0; }
+.ot-event__text b { display: block; font-size: 15px; font-weight: 700; }
+.ot-event__text p { font-size: 14px; color: var(--ot-body); line-height: 1.45; overflow-wrap: anywhere; }
+
+.ot-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.ot-items { background: var(--ot-soft); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+.ot-items .ot-h2 { margin-bottom: 4px; }
+.ot-items ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ot-item { display: flex; gap: 14px; align-items: center; background: #fff; border-radius: 16px; padding: 10px; }
+.ot-item__photo { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: #ece5d9; flex-shrink: 0; }
+.ot-item__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ot-item__text { flex: 1; min-width: 0; }
+.ot-item__name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.ot-item__meta { font-size: 13px; color: var(--ot-muted); }
+.ot-item__price { font-weight: 700; font-size: 15px; white-space: nowrap; }
+.ot-totals { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.ot-totals > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ot-muted); }
+.ot-totals b { color: var(--ot-ink); font-weight: 600; white-space: nowrap; }
+.ot-totals .ot-free { color: var(--ot-green); }
+.ot-total { border-top: 1px solid #d9cdb9; padding-top: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+.ot-total span { font-weight: 700; }
+.ot-total b { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.ot-totals-line { display: none; font-size: 13px; color: var(--ot-muted); }
+
+.ot-dest { background: var(--ot-ink); color: #fff; border-radius: 24px; padding: 28px; display: flex; flex-direction: column; gap: 10px; }
+.ot-dest__label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c9b9a6; font-weight: 600; }
+.ot-dest__label svg { width: 16px; height: 16px; color: var(--ot-red); }
+.ot-dest__addr { font-size: 16px; line-height: 1.6; font-weight: 600; }
+.ot-dest__addr--short { display: none; }
+
+.ot-help { text-align: center; font-size: 15px; color: var(--ot-body); }
+.ot .ot-help a { font-weight: 700; color: #8a5f2a; text-decoration: underline; }
+
+.ot-state { margin: auto; padding: 64px 24px; font-size: 16px; font-weight: 600; text-align: center; color: var(--ot-muted); }
+.ot-state--error { color: #9a3b3b; }
+
+@media (max-width: 960px) {
+  .ot-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Phone ── */
+@media (max-width: 640px) {
+  .ot { padding-top: 14px; }
+  .ot__stack { gap: 12px; }
+  .ot-head { display: block; }
+  .ot-head__text { gap: 12px; }
+  .ot .ot-another { display: none; }
+  .ot .ot-crumb__another { display: inline; }
+  .ot-title { font-size: 32px; }
+  .ot-summary { margin-top: -8px; font-size: 14px; }
+
+  .ot-card { border-radius: 20px; padding: 16px; gap: 16px; }
+  .ot-status__text { gap: 0; }
+  .ot-pill { border: 0; padding: 0; gap: 6px; font-size: 12px; color: var(--ot-muted); }
+  .ot-status__title { margin: 2px 0 4px !important; font-size: 32px; }
+  .ot-status__line { font-size: 15px; line-height: 1.5; }
+  .ot-eta { display: none; }
+
+  /* Vertical steps */
+  .ot-steps { display: flex; flex-direction: column; }
+  .ot-step { flex-direction: row; align-items: flex-start; text-align: left; gap: 14px; padding: 0 0 6px; }
+  .ot-step:last-child { padding-bottom: 0; }
+  .ot-step__bar { top: 44px; bottom: -2px; left: 21px; right: auto; border-top: 0; border-left: 2px dashed var(--ot-idle); }
+  .ot-step__bar--done { border-top: 0; border-left: 3px solid var(--ot-green); }
+  .ot-step__icon { width: 44px; height: 44px; flex-shrink: 0; }
+  .ot-step__text { display: flex; flex-direction: column; padding-top: 3px; min-width: 0; }
+  .ot-step__label { margin-top: 0; }
+
+  .ot-parcel { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px; }
+  .ot-parcel__head { display: flex; align-items: center; gap: 10px; }
+  .ot-parcel__head .ot-parcel__title { display: block; }
+  .ot-parcel__body .ot-parcel__title { display: none; }
+  .ot-badge { font-size: 11px; border-radius: 8px; padding: 6px 8px; }
+  .ot-number { display: block; font-size: 12px; }
+  .ot-number__value { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .ot-number code { font-size: 12.5px; white-space: nowrap; }
+
+
+  .ot-history { border-radius: 20px; padding: 16px 16px 0; }
+  .ot-history .ot-h2 { margin-bottom: 14px; font-size: 18px; }
+  .ot-history__note { display: none; }
+  .ot-event { padding-bottom: 16px; }
+  .ot-event__when { width: 58px; }
+  .ot-event__text p { font-size: 13px; }
+  .ot-event__extra { display: none; }
+
+  .ot-items { border-radius: 20px; padding: 16px 16px 14px; gap: 0; }
+  .ot-items .ot-h2 { margin-bottom: 2px; font-size: 18px; }
+  .ot-items ul { gap: 0; }
+  .ot-item { gap: 12px; background: none; border-radius: 0; padding: 10px 0; border-bottom: 1px solid #e3dacb; }
+  .ot-item__photo { width: 44px; height: 44px; border-radius: 10px; }
+  .ot-item__name, .ot-item__price { font-size: 14px; }
+  .ot-item__meta { font-size: 12px; }
+  .ot-totals { display: none; }
+  .ot-total { border-top: 0; padding-top: 12px; }
+  .ot-total b { font-size: 22px; letter-spacing: 0; }
+  .ot-totals-line { display: block; }
+
+  .ot-dest { border-radius: 20px; padding: 18px; gap: 6px; }
+  .ot-dest__label { font-size: 12px; }
+  .ot-dest__label svg { display: none; }
+  .ot-dest__addr { font-size: 15px; line-height: 1.5; }
+  .ot-dest__addr--full { display: none; }
+  .ot-dest__addr--short { display: block; }
+
+  .ot-help { font-size: 13px; line-height: 1.5; }
+}
+
+.ot__wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.ot-title { font-family: var(--brand-font); text-transform: uppercase; }
+@media (max-width: 640px) { .ot__wrap { padding: 0 16px; } .ot { padding-top: 20px; } }

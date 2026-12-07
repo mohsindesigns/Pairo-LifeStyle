@@ -258,9 +258,13 @@ const OrderSchema = new mongoose.Schema({
   // Shipment details, set by the CRM (or staff). Also written to the timeline / adminNotes for the dashboard.
   tracking: {
     number: String,
-    carrier: String,
+    carrier: String, // the carrier's name as the customer reads it ("DHL", "UPS", or a name typed for Other)
     url: String,
     updatedAt: Date,
+    // Set from the "Shipment tracking" box on Edit order (src/app/api/admin/orders/[id]/shipment).
+    shippedAt: Date,          // date only, stored at noon UTC
+    estimatedDelivery: Date,  // date only, stored at noon UTC
+    emailedAt: Date,          // when the customer was last emailed the tracking details
   },
 
   // The post-delivery "how did we do?" email (src/lib/feedbackEmailService.js). `sendingSince` is a short claim so two
@@ -279,7 +283,9 @@ const OrderSchema = new mongoose.Schema({
     status: String,
     message: String,
     timestamp: { type: Date, default: Date.now },
-    source: { type: String, enum: ['System', 'Admin', 'Customer'], default: 'System' }
+    source: { type: String, enum: ['System', 'Admin', 'Customer'], default: 'System' },
+    // Internal notes (tracking changed, email failed): never shown to the customer.
+    staffOnly: { type: Boolean, default: undefined }
   }]
 }, { timestamps: true });
 
@@ -329,7 +335,7 @@ OrderSchema.post('save', async function deactivateCancelledPaymentLink(doc) {
 });
 
 // Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
-if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled'))) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled'))) {
   mongoose.deleteModel('Order');
 }
 

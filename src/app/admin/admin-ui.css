@@ -475,3 +475,12 @@
   outline: 2px solid transparent;
 }
 .admin-dashboard-container .pairo-select-trigger.wp-select { display: inline-flex; }
+
+/* ---------- Edit order: Shipment tracking box ---------- */
+.admin-dashboard-container .wp-ship-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0f1; }
+.admin-dashboard-container .wp-ship-label { font-weight: 600; color: #1d2327; padding-top: 5px; }
+.admin-dashboard-container .wp-ship-hint { margin: 4px 0 0; font-size: 12px; }
+@media (max-width: 782px) {
+  .admin-dashboard-container .wp-ship-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .admin-dashboard-container .wp-ship-label { padding-top: 0; }
+}

@@ -28,6 +28,8 @@ export async function GET(req, { params }) {
 
     const enrichedOrder = {
       ...order,
+      // Internal notes (tracking changed, email failed) never reach the customer.
+      timeline: (order.timeline || []).filter(entry => !entry.staffOnly),
       items: (order.items || []).map(item => ({
         ...item,
         image: item.image || item.productId?.images?.[0] || item.productId?.image || "/images/placeholder.jpg"
