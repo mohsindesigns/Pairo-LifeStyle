@@ -38,7 +38,7 @@ export async function GET(req) {
     await dbConnect();
     const hash = hashRecoveryToken(token);
     const cart = await AbandonedCart.findOne({ "recoveryTokens.hash": hash, isDeleted: { $ne: true } })
-      .select("+recoveryTokens items status createdAt contact.email recoveryEmail.voucherCode")
+      .select("+recoveryTokens items status createdAt contact.email recoveryEmail.voucherCode reminders")
       .lean();
     if (!cart || cart.status !== "active") return notFound();
 
@@ -114,7 +114,9 @@ export async function GET(req) {
 
     // The voucher the email promised, only while it can still be used (it is also re-validated when applied).
     let voucherCode = null;
-    const code = cart.recoveryEmail?.voucherCode;
+    // The newest code a reminder email sent (src/lib/cartReminders/engine.js), else the earlier recovery email's.
+    const reminderCode = [...(cart.reminders || [])].filter((r) => r.code && r.status !== "skipped").pop()?.code;
+    const code = reminderCode || cart.recoveryEmail?.voucherCode;
     if (code && items.length > 0) {
       const now = new Date();
       const discount = await Discount.findOne({ code, isActive: true, isDeleted: { $ne: true } })

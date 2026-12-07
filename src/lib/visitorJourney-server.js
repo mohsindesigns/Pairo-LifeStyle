@@ -11,7 +11,7 @@ import "@/models/Order"; // registers the model populate() needs
 export const VISITOR_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
 
 // What the drawer shows of a cart: who, what, where they stopped (no IP or user agent).
-const CART_FIELDS = "status orderId items cartSubtotal cartTotal contact shippingAddress visitorId analyticsSessionId journey journeyLinkedBy checkoutErrors lastError errorCount createdAt updatedAt";
+const CART_FIELDS = "status orderId items cartSubtotal cartTotal contact shippingAddress visitorId analyticsSessionId journey journeyLinkedBy checkoutErrors lastError errorCount reminderRecovery createdAt updatedAt";
 
 export async function loadCart(query) {
   return AbandonedCart.findOne({ ...query, isDeleted: { $ne: true } })

@@ -23,6 +23,13 @@ const AbandonedCartEmailLogSchema = new mongoose.Schema({
   voucherKind: { type: String, enum: ['personal', 'campaign', ''], default: '' },
   discountLabel: { type: String, default: '' },
 
+  // Reminder sequence (src/lib/cartReminders/engine.js): which reminder email this row is about.
+  reminderId: { type: mongoose.Schema.Types.ObjectId, ref: 'CartReminder', default: null },
+  reminderName: { type: String, default: '' },
+  emailMessageId: { type: mongoose.Schema.Types.ObjectId, ref: 'EmailMessage', default: null },
+  // Sent in test mode (Settings › Sending): recorded as sent, but no email left the server.
+  sandbox: { type: Boolean, default: false },
+
   cartTotal: { type: Number, default: 0 },
   itemCount: { type: Number, default: 0 },
   itemNames: [{ type: String }],

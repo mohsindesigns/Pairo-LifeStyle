@@ -26,7 +26,8 @@ export const RESERVED_ROUTES = [
   "sitemap.xml",
   "robots.txt",
   "product",
-  "promo"
+  "promo",
+  "email-preferences"
 ];
 
 export function getProductPrimaryCategorySlug(product) {

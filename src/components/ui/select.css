@@ -1,0 +1,298 @@
+/* The app's own dropdowns (src/components/ui/Select.js, ComboInput.js).
+   The trigger is a <button class="ui-select"> that takes over the call site's classes and the
+   context's select rules (globals.css lists .ui-select next to select); these are the bits a
+   native select gets for free. In @layer base so a call site's utility classes still win. */
+@layer base {
+  .ui-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .ui-select:disabled {
+    cursor: default;
+  }
+}
+.ui-select.block {
+  display: flex;
+}
+.ui-select__value {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ui-select__text,
+.ui-select__sizer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-select__sizer {
+  visibility: hidden;
+  height: 0;
+}
+/* globals.css forces 13px on every span in the dashboard; the label follows its control instead. */
+.admin-dashboard-container .ui-select .ui-select__text:not(.fr *),
+.admin-dashboard-container .ui-select .ui-select__sizer:not(.fr *) {
+  font-size: inherit;
+}
+.ui-select__chev {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: -3px;
+  opacity: 0.85;
+}
+.admin-dashboard-container .ui-select:not(.fr *) .ui-select__chev {
+  color: #50575e;
+  opacity: 1;
+}
+/* Storefront controls that already paint their own arrow (background image or an icon beside it). */
+.a-store .ui-select__chev,
+.vt-sort .ui-select__chev,
+.vt-contact-select .ui-select__chev,
+.ck-select .ui-select__chev {
+  display: none;
+}
+.a-store .vt-reviews-tools .ui-select__chev {
+  display: block;
+}
+.admin-dashboard-container .ui-select[aria-expanded="true"]:not(.fr *):not(.bg-transparent, .border-none, .border-0) {
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+
+/* Hidden native control that carries name / required for forms. */
+.ui-select__native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  margin: -1px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  clip-path: inset(50%);
+}
+
+/* ---- Popup ---------------------------------------------------------------------------- */
+.ui-pop {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #fff;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.ui-pop__list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.ui-pop__opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+.ui-pop__opt[aria-disabled="true"] {
+  cursor: default;
+}
+.ui-pop__check {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  flex: none;
+}
+.ui-pop__group {
+  cursor: default;
+}
+.ui-pop__empty {
+  cursor: default;
+}
+.ui-pop__search {
+  flex: none;
+}
+.ui-pop__search input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  margin: 0;
+}
+
+/* wp-admin look */
+.ui-pop[data-variant="wp"] {
+  border: 1px solid #c3c4c7;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+  color: #2c3338;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ui-pop[data-variant="wp"] .ui-pop__list {
+  padding: 4px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #a7aaad transparent;
+}
+/* A visible scrollbar even where the OS hides it until scrolling (macOS), so a long list shows
+   there is more below. */
+.ui-pop[data-variant="wp"] .ui-pop__list::-webkit-scrollbar {
+  width: 8px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__list::-webkit-scrollbar-thumb {
+  background: #a7aaad;
+  border-radius: 4px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__opt {
+  min-height: 30px;
+  padding: 5px 12px 5px 28px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__opt--plain {
+  padding-left: 10px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__check {
+  left: 8px;
+  color: #2271b1;
+}
+.ui-pop[data-variant="wp"] .ui-pop__opt[data-active] {
+  background: #2271b1;
+  color: #fff;
+}
+.ui-pop[data-variant="wp"] .ui-pop__opt[data-active] .ui-pop__check {
+  color: #fff;
+}
+.ui-pop[data-variant="wp"] .ui-pop__opt[aria-disabled="true"] {
+  color: #a7aaad;
+  background: transparent;
+}
+.ui-pop[data-variant="wp"] .ui-pop__group {
+  padding: 8px 10px 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #50575e;
+}
+.ui-pop[data-variant="wp"] .ui-pop__group + .ui-pop__opt,
+.ui-pop[data-variant="wp"] .ui-pop__group ~ .ui-pop__opt {
+  padding-left: 36px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__group ~ .ui-pop__opt .ui-pop__check {
+  left: 16px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__empty {
+  padding: 6px 10px;
+  color: #646970;
+}
+.ui-pop[data-variant="wp"] .ui-pop__search {
+  padding: 6px;
+  border-bottom: 1px solid #dcdcde;
+}
+.ui-pop[data-variant="wp"] .ui-pop__search input {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #8c8f94;
+  border-radius: 4px;
+  color: #2c3338;
+  background: #fff;
+  font-size: 14px;
+}
+.ui-pop[data-variant="wp"] .ui-pop__search input:focus {
+  outline: 2px solid transparent;
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
+}
+@media (max-width: 782px) {
+  .ui-pop[data-variant="wp"] {
+    font-size: 16px;
+  }
+  .ui-pop[data-variant="wp"] .ui-pop__opt {
+    min-height: 40px;
+  }
+  .ui-pop[data-variant="wp"] .ui-pop__search input {
+    min-height: 40px;
+    font-size: 16px;
+  }
+}
+
+/* Storefront look: the site's ink, line and accent, rounded like its fields. */
+.ui-pop[data-variant="store"] {
+  padding: 6px;
+  border: 1px solid var(--ui-line, #e3e4e8);
+  border-radius: var(--ui-radius, 14px);
+  box-shadow: 0 18px 40px -12px rgba(11, 16, 23, 0.22), 0 2px 6px rgba(11, 16, 23, 0.06);
+  color: var(--ui-ink, #0b1017);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.ui-pop[data-variant="store"] .ui-pop__opt {
+  min-height: 44px;
+  padding: 10px 14px 10px 38px;
+  border-radius: calc(var(--ui-radius, 14px) - 6px);
+  font-weight: 500;
+}
+.ui-pop[data-variant="store"] .ui-pop__opt--plain {
+  padding-left: 14px;
+}
+.ui-pop[data-variant="store"] .ui-pop__check {
+  left: 14px;
+  color: var(--ui-accent, #ee3823);
+}
+.ui-pop[data-variant="store"] .ui-pop__opt[aria-selected="true"] {
+  font-weight: 650;
+}
+.ui-pop[data-variant="store"] .ui-pop__opt[data-active] {
+  background: color-mix(in srgb, var(--ui-accent, #ee3823) 9%, #fff);
+}
+.ui-pop[data-variant="store"] .ui-pop__opt[aria-disabled="true"] {
+  color: #9aa1ab;
+  background: transparent;
+}
+.ui-pop[data-variant="store"] .ui-pop__group {
+  padding: 12px 14px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+.ui-pop[data-variant="store"] .ui-pop__empty {
+  padding: 12px 14px;
+  color: #6b7280;
+}
+.ui-pop[data-variant="store"] .ui-pop__search {
+  padding: 0 0 6px;
+}
+.ui-pop[data-variant="store"] .ui-pop__search input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-line, #e3e4e8);
+  border-radius: calc(var(--ui-radius, 14px) - 4px);
+  background: #fff;
+  color: inherit;
+  font-size: 16px;
+}
+.ui-pop[data-variant="store"] .ui-pop__search input:focus {
+  outline: none;
+  border-color: var(--ui-ink, #0b1017);
+}

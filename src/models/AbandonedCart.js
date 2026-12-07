@@ -128,6 +128,39 @@ const AbandonedCartSchema = new mongoose.Schema({
     sendingSince: { type: Date, default: null },
   },
 
+  // Reminder email sequence (src/lib/cartReminders/engine.js, Orders › Abandoned Carts › Reminder emails),
+  // which replaced recoveryEmail / reminderEmail above (kept for carts emailed before it). One entry
+  // per reminder email, pushed by an atomic claim before anything is sent, so a reminder can never go
+  // to the same cart twice. status: sending (claimed) | queued (waiting for a retry) | sent | failed | skipped
+  reminders: [{
+    _id: false,
+    reminderId: { type: mongoose.Schema.Types.ObjectId, ref: 'CartReminder' },
+    delayMinutes: Number,
+    status: { type: String, enum: ['sending', 'queued', 'sent', 'failed', 'skipped'] },
+    claimedAt: Date,
+    sentAt: Date,
+    messageId: { type: mongoose.Schema.Types.ObjectId, ref: 'EmailMessage' },
+    code: String,
+    codeExpiresAt: Date,
+    note: String,
+  }],
+  // Lower-cased email, set when the cart's first reminder is claimed (frequency limit lookups).
+  reminderTo: { type: String, default: undefined },
+  // When the cart's first reminder was claimed: the start of its "sequence".
+  sequenceStartedAt: { type: Date, default: undefined },
+  // Why this cart is never emailed (excluded, unsubscribed, not_opted_in, frequency, empty_cart).
+  reminderSkip: { type: String, default: undefined },
+  // Set when the engine finds an order placed later by the same email (status becomes recovered).
+  recoveredVia: { type: String, default: undefined },
+  // The order attributed to a reminder email (ordered within 7 days of clicking one).
+  reminderRecovery: {
+    orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+    total: Number,
+    at: Date,
+    reminderId: { type: mongoose.Schema.Types.ObjectId, ref: 'CartReminder' },
+    messageId: { type: mongoose.Schema.Types.ObjectId, ref: 'EmailMessage' },
+  },
+
   // SHA-256 hashes of the recovery-link tokens sent by email (see src/lib/abandonedCartRecovery.js). The plain token
   // exists only inside the email. Hidden from normal reads so it can never leak through an admin API response.
   recoveryTokens: {
@@ -144,10 +177,11 @@ const AbandonedCartSchema = new mongoose.Schema({
 
 AbandonedCartSchema.index({ status: 1, updatedAt: -1 });
 AbandonedCartSchema.index({ 'recoveryTokens.hash': 1 }, { sparse: true });
+AbandonedCartSchema.index({ reminderTo: 1, sequenceStartedAt: -1 }, { partialFilterExpression: { reminderTo: { $type: 'string' } } });
 
 // A dev server that hot-reloads this file keeps the model compiled from the old schema,
 // which would silently drop the newer Trash fields; recompile it when they are missing.
-if (mongoose.models.AbandonedCart && (!mongoose.models.AbandonedCart.schema.path('isDeleted') || !mongoose.models.AbandonedCart.schema.path('recoveryTokens') || !mongoose.models.AbandonedCart.schema.path('errorCount'))) {
+if (mongoose.models.AbandonedCart && (!mongoose.models.AbandonedCart.schema.path('isDeleted') || !mongoose.models.AbandonedCart.schema.path('recoveryTokens') || !mongoose.models.AbandonedCart.schema.path('errorCount') || !mongoose.models.AbandonedCart.schema.path('reminders'))) {
   mongoose.deleteModel('AbandonedCart');
 }
 
