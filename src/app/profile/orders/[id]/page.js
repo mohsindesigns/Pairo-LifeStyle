@@ -168,6 +168,14 @@ export default function UserOrderDetailPage() {
               <span className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest rounded-[2px] ${getStatusColor(order.status)}`}>
                  {order.status}
               </span>
+             {!['Cancelled', 'Refunded'].includes(order.status) && (
+               <Link
+                 href={`/order-tracking/${order._id}`}
+                 className="text-[9px] font-black uppercase tracking-widest text-black hover:opacity-75 transition-opacity border border-black/10 px-4 py-2 rounded-[4px] bg-white shadow-sm"
+               >
+                 {order.tracking?.number ? "Track Shipment" : "Track Order"}
+               </Link>
+             )}
              {['Pending', 'Confirmed'].includes(order.status) && (
                <button 
                 onClick={handleCancel}

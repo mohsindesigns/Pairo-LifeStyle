@@ -16,6 +16,7 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import SizeConfirmationPanel from "@/components/admin/SizeConfirmationPanel";
 import RefundItemsDialog from "@/components/admin/orders/RefundItemsDialog";
 import OrderRefundsPanel from "@/components/admin/orders/OrderRefundsPanel";
+import { ShipmentTrackingBox, CustomerSeesBox } from "@/components/admin/orders/ShipmentTracking";
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -921,6 +922,17 @@ export default function OrderDetailPage() {
             )}
           </section>
 
+          {!order.isDeleted && (
+            <ShipmentTrackingBox
+              // Re-created when the saved tracking changes (e.g. the CRM sent new details), so the form shows them.
+              key={`${order.tracking?.number || ""}|${order.tracking?.updatedAt || ""}|${order.status}`}
+              order={order}
+              canEdit={can(session?.user, "orders.update")}
+              onSaved={(next) => next && setOrder(next)}
+              onNotice={({ type, text }) => (type === "success" ? toast.success(text) : toast(text, { icon: "⚠️", duration: 8000 }))}
+            />
+          )}
+
           <OrderRefundsPanel
             order={order}
             canApprove={canRefund}
@@ -973,6 +985,8 @@ export default function OrderDetailPage() {
               </div>
             )}
           </Postbox>
+
+          {!order.isDeleted && <CustomerSeesBox order={order} />}
 
           {/* Payment & Invoice Actions (Custom Orders only) */}
           {isPayableByLink(order) && (

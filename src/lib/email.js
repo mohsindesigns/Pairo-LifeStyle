@@ -4,6 +4,7 @@ import dbConnect from './db';
 import Staff from '@/models/Staff';
 import Role from '@/models/Role';
 import { escapeHtml } from './sanitize';
+import { formatTrackingNumber } from './orderTracking';
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -1645,4 +1646,52 @@ export async function sendFeedbackRequestEmail(order, { to } = {}) {
     critical: true,
   });
   return { ...(info || {}), subject };
+}
+
+/**
+ * "Your order is on its way": the carrier, tracking number (linked to the carrier's page when there
+ * is one), shipped and estimated delivery dates, and a button to the order's tracking page. Sent
+ * from the "Shipment tracking" box on Edit order. Throws when the email could not be sent, so the
+ * caller can say so.
+ */
+export async function sendShipmentEmail(order) {
+  if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  const t = order.tracking || {};
+  const carrier = String(t.carrier || '').trim();
+  const number = String(t.number || '');
+  const trackingUrl = t.url || '';
+  const firstName = order.shippingAddress?.fullName?.split(' ')[0] || 'there';
+  // Date-only values are stored at noon UTC, so they read the same day everywhere.
+  const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
+  const numberHtml = `<span style="font-family:Menlo,Consolas,monospace;">${escapeHtml(formatTrackingNumber(number))}</span>`;
+  const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
+  const trackPageUrl = `${storeUrl}/order-tracking/${order._id}`;
+
+  const rows = [
+    fieldRow('Order', `#${escapeHtml(order.orderNumber)}`),
+    carrier ? fieldRow('Carrier', escapeHtml(carrier)) : '',
+    fieldRow('Tracking number', trackingUrl ? `<a href="${escapeHtml(trackingUrl)}" target="_blank" style="color:${BRAND.ink};text-decoration:underline;">${numberHtml}</a>` : numberHtml),
+    t.shippedAt ? fieldRow('Shipped on', escapeHtml(day(t.shippedAt))) : '',
+    t.estimatedDelivery ? fieldRow('Estimated delivery', escapeHtml(day(t.estimatedDelivery))) : '',
+  ].join('');
+
+  const carrierButton = trackingUrl
+    ? `<div style="text-align:center;margin:6px 0 12px;">${emailButton(escapeHtml(trackingUrl), carrier ? `Track on ${carrier}` : 'Track your package', { secondary: true })}</div>`
+    : '';
+  const html = emailShell({
+    eyebrow: 'Order Shipped',
+    heading: 'Your Order Is On Its Way',
+    subheading: `Hi ${escapeHtml(firstName)}, your order <strong>#${escapeHtml(order.orderNumber)}</strong> has shipped${carrier ? ` with ${escapeHtml(carrier)}` : ''}. Here are the tracking details.`,
+    bodyHtml: `${emailPanel(fieldTable(rows), { title: 'Tracking details', accentColor: BRAND.ink })}${carrierButton}${buttonBlock(trackPageUrl, 'View order status')}`,
+    preheader: `Order #${order.orderNumber} has shipped${carrier ? ` with ${carrier}` : ''}.`,
+  });
+
+  return dispatchEmail({
+    to: order.customer?.email,
+    subject: `Your order #${order.orderNumber} has shipped`,
+    html,
+    from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'),
+    label: `Shipment tracking (#${order.orderNumber})`,
+    critical: true,
+  });
 }

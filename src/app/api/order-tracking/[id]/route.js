@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Order from "@/models/Order";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { trackingProgress, carrierChoice, formatTrackingNumber } from "@/lib/orderTracking";
 
 export async function GET(req, { params }) {
   try {
@@ -33,6 +34,7 @@ export async function GET(req, { params }) {
     // "Delivered" milestones the customer is meant to see) are kept: the same rule the tracking page applies.
     const financials = order.financials || {};
     const payment = order.payment || {};
+    const tracking = order.tracking || {};
     const safeOrder = {
       orderNumber: order.orderNumber,
       status: order.status,
@@ -49,8 +51,27 @@ export async function GET(req, { params }) {
       },
       shippingAddress: order.shippingAddress,
       payment: { method: payment.method, status: payment.status, paidAt: payment.paidAt, receiptUrl: payment.receiptUrl },
-      timeline: (order.timeline || []).filter((entry) => entry.source !== "Admin" || entry.status === order.status),
-      createdAt: order.createdAt
+      // Never the staff-only notes (tracking changed, email failed); staff entries only for the current status.
+      timeline: (order.timeline || [])
+        .filter((entry) => !entry.staffOnly && (entry.source !== "Admin" || entry.status === order.status))
+        .map((entry) => ({ status: entry.status, message: entry.message, timestamp: entry.timestamp })),
+      createdAt: order.createdAt,
+      // The parcel, once there is a tracking number (from the Edit order screen or the CRM).
+      shipment: tracking.number ? {
+        carrier: tracking.carrier || "",
+        carrierKey: carrierChoice(tracking.carrier),
+        trackingNumber: tracking.number,
+        trackingNumberDisplay: formatTrackingNumber(tracking.number),
+        trackingUrl: /^https:\/\//i.test(tracking.url || "") ? tracking.url : "",
+        shippedAt: tracking.shippedAt || null,
+        estimatedDelivery: tracking.estimatedDelivery || null,
+      } : null,
+      shippingMethod: order.shippingSnapshot?.methodName || "",
+      // Completed refunds: the amount and when, for a refunded order's notice.
+      refunded: (order.refunds || []).filter((r) => r.status === "Completed")
+        .reduce((acc, r) => ({ amount: acc.amount + (Number(r.amounts?.total) || 0), at: r.completedAt || acc.at }), { amount: 0, at: null }),
+      // When each of the five steps was reached (dates only, worked out from the full timeline).
+      progress: trackingProgress(order),
     };
 
     return NextResponse.json({ success: true, order: safeOrder });
