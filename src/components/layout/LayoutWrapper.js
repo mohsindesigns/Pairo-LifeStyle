@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
+import SaleCountdownBar from "@/components/layout/SaleCountdownBar";
 import Footer from "@/components/layout/Footer";
 import CartDrawer from "@/components/layout/CartDrawer";
 import ReferralDiscountPopup from "@/components/common/ReferralDiscountPopup";
@@ -22,6 +23,7 @@ export default function LayoutWrapper({ children }) {
 
   return (
     <div className="relative w-full overflow-x-clip min-h-screen flex flex-col">
+      <SaleCountdownBar />
       <Navbar />
       <ReferralDiscountPopup />
       <SitePopup />

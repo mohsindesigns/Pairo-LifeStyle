@@ -8,6 +8,7 @@ import Category from "@/models/Category";
 import Blog from "@/models/Blog";
 import Page from "@/models/Page";
 import Product from "@/models/Product";
+import { getActiveSaleCountdown } from "@/lib/saleCountdown";
 import { SiteProvider } from "@/context/SiteContext";
 import LayoutWrapper from "@/components/layout/LayoutWrapper";
 import ScriptLoader from "@/components/common/ScriptLoader";
@@ -94,6 +95,7 @@ export default async function RootLayout({ children }) {
     _dbCategories: [],
     _dbPages: [],
     _dbBlogs: [],
+    _saleCountdown: null,
   };
 
   try {
@@ -187,6 +189,13 @@ export default async function RootLayout({ children }) {
     sanitizedConfig._dbBlogs = JSON.parse(JSON.stringify(dbBlogs.map((b) => ({ _id: b._id, title: b.title, slug: b.slug }))));
     sanitizedConfig._homeBlogs = JSON.parse(JSON.stringify(dbBlogs.slice(0, 12)));
     sanitizedConfig._dbProducts = JSON.parse(JSON.stringify(dbProducts));
+
+    // Countdown banner of the live sale coupon (Admin → Coupons → "Countdown banner"); null when none is on.
+    try {
+      sanitizedConfig._saleCountdown = await getActiveSaleCountdown();
+    } catch (err) {
+      console.error("Layout sale countdown lookup failed:", err.message);
+    }
 
   } catch (error) {
     // dbConnect() itself failed — all data remains at defaults, app still renders
