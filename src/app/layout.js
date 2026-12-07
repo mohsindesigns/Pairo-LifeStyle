@@ -348,7 +348,7 @@ export default async function RootLayout({ children }) {
         <AuthProvider>
           <PopupProvider>
             <ClientToaster position="top-right" />
-            <CookieConsent />
+            <CookieConsent text={sanitizedConfig.notices?.cookieConsent} />
             <Suspense fallback={null}>
               <AffiliateTracker />
             </Suspense>

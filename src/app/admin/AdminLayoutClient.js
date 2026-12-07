@@ -1,12 +1,31 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { adminTitle } from "@/lib/admin-title";
 import { useEffect, useState, Suspense } from "react";
 import AdminSidebar from "@/components/admin/Sidebar";
 import AdminTopbar from "@/components/admin/Topbar";
 import AuthProvider from "@/components/providers/AuthProvider";
 import { toast } from "react-hot-toast";
+
+// Names the browser tab after the admin page ("Orders — Pairo Admin"). The pages share the layout's
+// metadata, so the title is set here; Next may write its own <title> back on navigation, so a
+// watcher on <head> puts ours back.
+function AdminTitle() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  useEffect(() => {
+    const title = adminTitle(pathname, search ? `?${search}` : "");
+    const apply = () => { if (document.title !== title) document.title = title; };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [pathname, search]);
+  return null;
+}
 
 function PermissionErrorToast() {
   const searchParams = useSearchParams();
@@ -76,6 +95,7 @@ export default function AdminLayoutClient({ children }) {
       <AdminGuard>
         <Suspense fallback={null}>
           <PermissionErrorToast />
+          <AdminTitle />
         </Suspense>
         {children}
       </AdminGuard>

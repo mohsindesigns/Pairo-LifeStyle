@@ -3,8 +3,11 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Cookie, X, Shield } from "lucide-react";
+import { cookieConsentText } from "@/lib/cookieConsentText";
 
-export default function CookieConsent() {
+// The wording comes from Settings > Notices & Consent (`text`, from the root layout).
+export default function CookieConsent({ text: saved }) {
+  const text = cookieConsentText(saved);
   const [isVisible, setIsVisible] = useState(false);
   // Shopper-facing only: never cover the admin or the admin login.
   const pathname = usePathname() || "";
@@ -38,9 +41,9 @@ export default function CookieConsent() {
 
   const slimBar = (
       <div role="dialog" aria-label="Cookie settings" className={`${isCheckout ? "" : "md:hidden "}fixed bottom-0 inset-x-0 z-[9999] bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-3 py-2 flex items-center gap-2 text-black font-sans`}>
-        <p className="flex-1 min-w-0 text-[12px] leading-snug text-neutral-600 font-medium">We use cookies to improve your experience.</p>
-        <button onClick={handleDecline} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider text-neutral-500 border border-neutral-300">Decline</button>
-        <button onClick={handleAccept} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider bg-black text-white">Accept</button>
+        <p className="flex-1 min-w-0 text-[12px] leading-snug text-neutral-600 font-medium">{text.shortBody}</p>
+        <button onClick={handleDecline} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider text-neutral-500 border border-neutral-300">{text.declineLabel}</button>
+        <button onClick={handleAccept} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider bg-black text-white">{text.acceptLabel}</button>
       </div>
   );
 
@@ -59,9 +62,9 @@ export default function CookieConsent() {
             </div>
             <div>
               <h4 className="text-[13px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
-                Cookie Settings <Shield className="w-4 h-4 text-black" />
+                {text.title} <Shield className="w-4 h-4 text-black" />
               </h4>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-bold">Privacy Consent</p>
+              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-bold">{text.subtitle}</p>
             </div>
           </div>
           <button 
@@ -74,9 +77,7 @@ export default function CookieConsent() {
         </div>
 
         {/* Description */}
-        <p className="text-[12px] text-neutral-600 leading-relaxed font-medium">
-          We use cookies to improve your browsing experience, serve personalized ads or content, and analyze our traffic. By clicking <span className="font-bold text-black">"Accept All"</span>, you consent to our use of cookies.
-        </p>
+        <p className="text-[12px] text-neutral-600 leading-relaxed font-medium whitespace-pre-line">{text.body}</p>
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3 pt-2">
@@ -84,13 +85,13 @@ export default function CookieConsent() {
             onClick={handleDecline}
             className="px-4 py-2.5 rounded-[4px] text-[11px] font-bold uppercase tracking-wider text-neutral-500 hover:text-black border border-neutral-300 hover:bg-neutral-50 transition-all duration-200"
           >
-            Decline
+            {text.declineLabel}
           </button>
           <button
             onClick={handleAccept}
             className="px-5 py-2.5 rounded-[4px] text-[11px] font-bold uppercase tracking-wider bg-black text-white hover:bg-neutral-900 active:scale-[0.98] transition-all duration-200 shadow-sm"
           >
-            Accept All
+            {text.acceptLabel}
           </button>
         </div>
       </div>

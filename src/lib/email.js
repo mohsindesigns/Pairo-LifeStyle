@@ -5,6 +5,8 @@ import Staff from '@/models/Staff';
 import Role from '@/models/Role';
 import { escapeHtml } from './sanitize';
 import { formatTrackingNumber } from './orderTracking';
+import { resolveEmailText } from './emailText';
+import SiteConfig from '@/models/SiteConfig';
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -163,7 +165,7 @@ function emailShell({ eyebrow, heading, subheading, bodyHtml, preheader = '' }) 
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${escapeHtml(heading || storeName)}</title>
+<title>${heading ? String(heading).replace(/<[^>]*>/g, '') : escapeHtml(storeName)}</title>
 </head>
 <body style="margin:0;padding:0;background:${BRAND.pageBg};font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
 ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>` : ''}
@@ -188,6 +190,27 @@ ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;c
 </table>
 </body>
 </html>`;
+}
+
+// ─── Editable wording (Settings > Emails, src/lib/emailText.js) ────────────────
+let savedTextCache = { at: 0, value: null };
+/** The saved email wording, read at most once a minute; the defaults when it can't be read. */
+async function savedEmailText() {
+  if (savedTextCache.value && Date.now() - savedTextCache.at < 60_000) return savedTextCache.value;
+  try {
+    await dbConnect();
+    const doc = await SiteConfig.findOne({ key: 'main' }).select('emailText').lean();
+    savedTextCache = { at: Date.now(), value: doc?.emailText || {} };
+  } catch {
+    return savedTextCache.value || {};
+  }
+  return savedTextCache.value;
+}
+/** Settings > Emails just saved: the next email uses the new wording straight away. */
+export function forgetSavedEmailText() { savedTextCache = { at: 0, value: null }; }
+async function wording(key, vars) {
+  const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
+  return resolveEmailText(await savedEmailText(), key, { store: storeName, ...vars });
 }
 
 /** A single brand-colored pill button, centered by default. */
@@ -279,12 +302,13 @@ async function dispatchEmail({ to, subject, html, from, label, critical = false,
  */
 export async function sendEmailVerification(toEmail, name, verificationUrl) {
   const firstName = name?.split(' ')[0] || 'there';
+  const w = await wording('verification', { name: firstName });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
 
   const html = emailShell({
     eyebrow: 'Lifestyle Collection',
-    heading: 'Verify Your Email',
-    subheading: `Hi ${escapeHtml(firstName)}, welcome to ${escapeHtml(storeName)}. Please verify your email address to activate your account and start shopping.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `
       ${buttonBlock(verificationUrl, 'Verify Email Address')}
       <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:24px;">
@@ -297,7 +321,7 @@ export async function sendEmailVerification(toEmail, name, verificationUrl) {
 
   await dispatchEmail({
     to: toEmail,
-    subject: `Verify your email — ${storeName}`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: 'Verification email',
@@ -340,11 +364,12 @@ export async function sendAffiliateEmailVerification(toEmail, name, verification
  */
 export async function sendCustomerPasswordReset(toEmail, name, resetUrl) {
   const firstName = name?.split(' ')[0] || 'there';
+  const w = await wording('passwordReset', { name: firstName });
 
   const html = emailShell({
     eyebrow: 'Lifestyle Collection',
-    heading: 'Reset Your Password',
-    subheading: `Hi ${escapeHtml(firstName)}, we received a request to reset the password for your PAIRO account. This link expires in <strong>1 hour</strong>.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `
       ${buttonBlock(resetUrl, 'Reset Password')}
       <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:24px;">
@@ -357,7 +382,7 @@ export async function sendCustomerPasswordReset(toEmail, name, resetUrl) {
 
   await dispatchEmail({
     to: toEmail,
-    subject: 'Reset your password — PAIRO Lifestyle',
+    subject: w.subject,
     html,
     from: getFromAddress('PAIRO Lifestyle'),
     label: 'Customer password reset',
@@ -400,6 +425,7 @@ export async function sendAffiliatePasswordReset(toEmail, name, resetUrl) {
  * Send Order Confirmation Email to Customer
  */
 export async function sendOrderConfirmation(order) {
+  const w = await wording('orderConfirmation', { name: order.shippingAddress?.fullName?.split(' ')[0] || 'there', orderNumber: order.orderNumber });
   const itemsRows = (order.items || []).map((item) => `
     <tr>
       <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};">
@@ -446,15 +472,15 @@ export async function sendOrderConfirmation(order) {
 
   const html = emailShell({
     eyebrow: 'Order Confirmed',
-    heading: 'Thank You For Your Order',
-    subheading: `Hi ${escapeHtml(order.shippingAddress?.fullName?.split(' ')[0] || 'there')}, your order <strong>#${escapeHtml(order.orderNumber)}</strong> has been confirmed and is being prepared for dispatch.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `${itemsTable}<div style="margin-top:28px;">${accountSectionHtml}${shippingHtml}</div>`,
     preheader: `Your order #${order.orderNumber} has been confirmed.`,
   });
 
   await dispatchEmail({
     to: order.customer?.email,
-    subject: `Order Confirmed: #${order.orderNumber}`,
+    subject: w.subject,
     html,
     from: getFromAddress('PAIRO Store'),
     label: `Order confirmation (#${order.orderNumber})`,
@@ -625,6 +651,12 @@ export async function sendAffiliatePayoutUpdate(toEmail, affiliateName, amount, 
  */
 export async function sendCustomOrderConfirmation(order) {
   const item = order.items?.[0] || {};
+  const w = await wording('customOrderConfirmation', {
+    name: order.shippingAddress?.fullName?.split(' ')[0] || 'there',
+    orderNumber: order.orderNumber,
+    product: item.name || '',
+    date: new Date(order.createdAt).toLocaleDateString(),
+  });
   const c = item.customization || {};
 
   const rows = [];
@@ -655,8 +687,8 @@ export async function sendCustomOrderConfirmation(order) {
 
   const html = emailShell({
     eyebrow: 'Bespoke Design Service',
-    heading: `Thank You, ${escapeHtml(order.shippingAddress?.fullName?.split(' ')[0] || 'there')}!`,
-    subheading: `We've received your custom design request for <strong>${escapeHtml(item.name || '')}</strong>. Your request ID is <strong>#${escapeHtml(order.orderNumber)}</strong>, submitted on ${new Date(order.createdAt).toLocaleDateString()}.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `
       ${emailPanel(fieldTable(rows.join('')) + artworkHtml + notesHtml, { title: 'Your Custom Selections' })}
       <p style="margin:0;color:${BRAND.muted};font-size:14px;line-height:1.7;">Our master artisans and design team are already reviewing your customization. We will contact you via email or phone shortly to discuss pricing, options, and timeline.</p>
@@ -666,7 +698,7 @@ export async function sendCustomOrderConfirmation(order) {
 
   await dispatchEmail({
     to: order.customer?.email,
-    subject: `PAIRO Bespoke Design Request Received: #${order.orderNumber}`,
+    subject: w.subject,
     html,
     from: getFromAddress('PAIRO Custom Design'),
     label: `Custom order confirmation (#${order.orderNumber})`,
@@ -727,9 +759,11 @@ export async function sendAdminCustomOrderNotification(order) {
  * Send Question Submission Confirmation Email to Customer
  */
 export async function sendQuestionConfirmationEmail({ customerEmail, customerName, productName }) {
+  const w = await wording('questionReceived', { name: String(customerName || '').split(' ')[0] || 'there', product: productName || '' });
   const html = emailShell({
     eyebrow: 'Customer Experience',
-    heading: 'We’ve Received Your Question',
+    heading: w.heading,
+    ...(w.intro ? { subheading: w.intro } : {}),
     bodyHtml: `
       <p style="margin:0 0 16px;color:${BRAND.muted};font-size:14px;">Dear ${escapeHtml(customerName || 'Customer')},</p>
       <p style="margin:0 0 10px;color:${BRAND.ink};font-size:15px;line-height:1.7;">Thank you for your question regarding <strong>${escapeHtml(productName)}</strong>.</p>
@@ -737,7 +771,7 @@ export async function sendQuestionConfirmationEmail({ customerEmail, customerNam
     `,
   });
 
-  await dispatchEmail({ to: customerEmail, subject: `We have received your question regarding ${productName}`, html, from: getFromAddress('PAIRO Store'), label: 'Question confirmation' });
+  await dispatchEmail({ to: customerEmail, subject: w.subject, html, from: getFromAddress('PAIRO Store'), label: 'Question confirmation' });
 }
 
 /**
@@ -781,13 +815,15 @@ export async function sendAdminQuestionNotification({ customerName, customerEmai
  * Send Question Reply Email to Customer
  */
 export async function sendQuestionReplyEmail({ customerEmail, customerName, originalQuestion, replyText, productName, productSlug }) {
+  const w = await wording('questionAnswered', { name: String(customerName || '').split(' ')[0] || 'there', product: productName || '' });
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com';
   const productLink = `${siteUrl}/product/${productSlug}`;
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
 
   const html = emailShell({
     eyebrow: 'Customer Experience',
-    heading: 'Your Question Has Been Answered',
+    heading: w.heading,
+    ...(w.intro ? { subheading: w.intro } : {}),
     bodyHtml: `
       <p style="margin:0 0 16px;color:${BRAND.muted};font-size:14px;">Dear ${escapeHtml(customerName || 'Customer')},</p>
       <p style="margin:0 0 20px;color:${BRAND.ink};font-size:15px;line-height:1.7;">We've answered your question regarding <strong>${escapeHtml(productName)}</strong>.</p>
@@ -797,7 +833,7 @@ export async function sendQuestionReplyEmail({ customerEmail, customerName, orig
     `,
   });
 
-  await dispatchEmail({ to: customerEmail, subject: `Answered: Your question regarding ${productName}`, html, from: getFromAddress('PAIRO Support'), label: 'Question reply' });
+  await dispatchEmail({ to: customerEmail, subject: w.subject, html, from: getFromAddress('PAIRO Support'), label: 'Question reply' });
 }
 
 // ─── CUSTOM JACKET INQUIRY EMAILS ──────────────────────────────────────────────
@@ -806,6 +842,7 @@ export async function sendQuestionReplyEmail({ customerEmail, customerName, orig
  * Send a confirmation email to the customer who submitted a Custom Jacket inquiry.
  */
 export async function sendCustomJacketConfirmation(toEmail, firstName, inquiry) {
+  const w = await wording('customJacketConfirmation', { name: firstName || 'there' });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const storeUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://pairolifestyle.com';
 
@@ -819,8 +856,8 @@ export async function sendCustomJacketConfirmation(toEmail, firstName, inquiry) 
 
   const html = emailShell({
     eyebrow: 'Bespoke Jacket Service',
-    heading: `Thank You, ${escapeHtml(firstName)}!`,
-    subheading: `We've received your custom jacket inquiry and are thrilled to help you create something truly special. Our expert team will review your specifications and contact you within <strong>24 hours</strong>.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `
       ${emailPanel(fieldTable(rows), { title: 'Your Inquiry Summary' })}
       <p style="margin:0 0 24px;color:${BRAND.muted};font-size:14px;line-height:1.7;">While you wait, feel free to explore our existing collection for inspiration.</p>
@@ -831,7 +868,7 @@ export async function sendCustomJacketConfirmation(toEmail, firstName, inquiry) 
 
   await dispatchEmail({
     to: toEmail,
-    subject: `Your Custom Jacket Inquiry — We'll Be In Touch!`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: 'Custom jacket confirmation',
@@ -895,13 +932,14 @@ export async function sendPaymentLinkEmail(order, paymentLinkUrl) {
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const firstName = escapeHtml((order.shippingAddress?.fullName || '').split(' ')[0] || 'there');
   const item = order.items?.[0] || {};
+  const w = await wording('paymentLink', { name: (order.shippingAddress?.fullName || '').split(' ')[0] || 'there', orderNumber: order.orderNumber, product: item.name || 'Custom Jacket' });
   const total = order.financials?.total || 0;
   const currency = order.financials?.currency || 'USD';
 
   const html = emailShell({
     eyebrow: 'Bespoke Jacket Service',
-    heading: `Hi ${firstName}, Your Jacket Is Ready To Order!`,
-    subheading: `Your bespoke <strong>${escapeHtml(item.name || 'Custom Jacket')}</strong> has been finalized. Please complete your payment below to confirm and begin production of order <strong>#${escapeHtml(order.orderNumber)}</strong>.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.surface};border:1px solid ${BRAND.border};border-radius:10px;margin:0 0 28px;">
         <tr><td style="padding:24px;text-align:center;">
@@ -917,7 +955,7 @@ export async function sendPaymentLinkEmail(order, paymentLinkUrl) {
 
   await dispatchEmail({
     to: order.customer?.email,
-    subject: `Complete Your Payment — Order #${order.orderNumber}`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: `Payment link (#${order.orderNumber})`,
@@ -929,6 +967,7 @@ export async function sendPaymentLinkEmail(order, paymentLinkUrl) {
  * Email an HTML invoice to the customer for an order (used for admin-triggered "Send Invoice").
  */
 export async function sendOrderInvoiceEmail(order) {
+  const w = await wording('invoice', { name: order.shippingAddress?.fullName?.split(' ')[0] || 'there', orderNumber: order.orderNumber });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const currency = order.financials?.currency || 'USD';
   const fullName = escapeHtml(order.shippingAddress?.fullName || 'Customer');
@@ -956,7 +995,8 @@ export async function sendOrderInvoiceEmail(order) {
 
   const html = emailShell({
     eyebrow: `Invoice #${order.orderNumber}`,
-    heading: 'Your Invoice',
+    heading: w.heading,
+    ...(w.intro ? { subheading: w.intro } : {}),
     bodyHtml: `
       <div style="margin-bottom:24px;">
         <p style="margin:0 0 4px;color:${BRAND.muted};font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Billed To</p>
@@ -980,7 +1020,7 @@ export async function sendOrderInvoiceEmail(order) {
 
   await dispatchEmail({
     to: order.customer?.email,
-    subject: `Invoice — Order #${order.orderNumber}`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: `Invoice (#${order.orderNumber})`,
@@ -995,6 +1035,7 @@ export async function sendOrderInvoiceEmail(order) {
  * (src/lib/refunds/receiptPdf.js). Throws on a send failure so the admin sees it.
  */
 export async function sendRefundReceiptEmail(order, refund, pdfBuffer) {
+  const w = await wording('refundReceipt', { name: order.shippingAddress?.fullName?.split(' ')[0] || 'there', orderNumber: order.orderNumber });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const currency = order.financials?.currency || 'USD';
   const money = (n) => {
@@ -1018,7 +1059,8 @@ export async function sendRefundReceiptEmail(order, refund, pdfBuffer) {
 
   const html = emailShell({
     eyebrow: `Order #${escapeHtml(order.orderNumber)}`,
-    heading: 'Your refund is on its way',
+    heading: w.heading,
+    ...(w.intro ? { subheading: w.intro } : {}),
     bodyHtml: `
       <p style="margin:0 0 16px;color:${BRAND.ink};font-size:14px;line-height:1.6;">Hi ${fullName},</p>
       <p style="margin:0 0 20px;color:${BRAND.ink};font-size:14px;line-height:1.6;">We've refunded <strong>${money(refund.amounts?.total)}</strong> to ${card}. Depending on your bank, it usually shows on your statement within 5–10 business days.</p>
@@ -1040,7 +1082,7 @@ export async function sendRefundReceiptEmail(order, refund, pdfBuffer) {
 
   return dispatchEmail({
     to: order.customer?.email,
-    subject: `Refund receipt — Order #${order.orderNumber}`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: `Refund receipt (${refund.receiptNumber})`,
@@ -1460,17 +1502,18 @@ export async function sendCouponAssignedEmail(email, discount) {
     ${emailButton(`${storeUrl}/shop`, 'Start Shopping', { align: 'left' })}
   `, { title: 'A Gift For You', accentColor: BRAND.ink });
 
+  const w = await wording('couponAssigned', { value: valueText });
   const html = emailShell({
     eyebrow: 'Just For You',
-    heading: 'You’ve Got A Discount Code',
-    subheading: `Hi there, we've set aside a special discount code just for you at ${escapeHtml(storeName)}.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: voucherHtml,
     preheader: `You've been given ${valueText} at ${storeName}.`,
   });
 
   return dispatchEmail({
     to: email,
-    subject: `A discount code just for you — ${valueText}`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: `Customer-specific coupon assigned (${email})`,
@@ -1573,6 +1616,7 @@ export async function sendCorporateGiftingAdminNotification(inquiry) {
  * THROWS on a send failure so the caller can record it (approval must never depend on it).
  */
 export async function sendReviewRewardEmail(email, firstName, code, percent = 10) {
+  const w = await wording('reviewReward', { name: String(firstName || '').trim() || 'there', percent });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
   const name = escapeHtml(String(firstName || '').trim() || 'there');
@@ -1587,8 +1631,8 @@ export async function sendReviewRewardEmail(email, firstName, code, percent = 10
 
   const html = emailShell({
     eyebrow: 'Thank You',
-    heading: 'Thanks For Your Video Review',
-    subheading: `Hi ${name}, your video review is now live on ${escapeHtml(storeName)}. It means a lot to us and helps other shoppers.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `${codeHtml}
       <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:20px;">
         This code was created just for you. It can be used once, and only with the email address this message was sent to.
@@ -1598,7 +1642,7 @@ export async function sendReviewRewardEmail(email, firstName, code, percent = 10
 
   return dispatchEmail({
     to: email,
-    subject: `Thank you! Here is ${percent}% off your next order`,
+    subject: w.subject,
     html,
     from: getFromAddress(storeName),
     label: `Video review thank-you (${email})`,
@@ -1661,6 +1705,7 @@ export async function sendShipmentEmail(order) {
   const number = String(t.number || '');
   const trackingUrl = t.url || '';
   const firstName = order.shippingAddress?.fullName?.split(' ')[0] || 'there';
+  const w = await wording('shipment', { name: firstName, orderNumber: order.orderNumber, carrier, withCarrier: carrier ? ` with ${carrier}` : '' });
   // Date-only values are stored at noon UTC, so they read the same day everywhere.
   const day = (d) => (d ? new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
   const numberHtml = `<span style="font-family:Menlo,Consolas,monospace;">${escapeHtml(formatTrackingNumber(number))}</span>`;
@@ -1680,15 +1725,15 @@ export async function sendShipmentEmail(order) {
     : '';
   const html = emailShell({
     eyebrow: 'Order Shipped',
-    heading: 'Your Order Is On Its Way',
-    subheading: `Hi ${escapeHtml(firstName)}, your order <strong>#${escapeHtml(order.orderNumber)}</strong> has shipped${carrier ? ` with ${escapeHtml(carrier)}` : ''}. Here are the tracking details.`,
+    heading: w.heading,
+    subheading: w.intro,
     bodyHtml: `${emailPanel(fieldTable(rows), { title: 'Tracking details', accentColor: BRAND.ink })}${carrierButton}${buttonBlock(trackPageUrl, 'View order status')}`,
     preheader: `Order #${order.orderNumber} has shipped${carrier ? ` with ${carrier}` : ''}.`,
   });
 
   return dispatchEmail({
     to: order.customer?.email,
-    subject: `Your order #${order.orderNumber} has shipped`,
+    subject: w.subject,
     html,
     from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'),
     label: `Shipment tracking (#${order.orderNumber})`,
