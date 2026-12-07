@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
-import Affiliate from "@/models/Affiliate";
+import Affiliate, { isMaskedBankNumber } from "@/models/Affiliate";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
@@ -106,10 +106,9 @@ export async function PUT(req) {
           return NextResponse.json({ error: `Bank Verification upload error: ${err.message}` }, { status: 400 });
         }
       }
-    } else if (body.profilePhoto !== undefined) {
-      // Fallback for direct photo filename/URL strings
-      setFields.profilePhoto = body.profilePhoto;
     }
+    // A photo is only ever set by uploading one: a filename sent as text could name another
+    // affiliate's private KYC file, which the document route would then hand over.
     
     if (body.companyName !== undefined || body.website !== undefined || body.socialLinks !== undefined) {
       const existing = await Affiliate.findById(session.user.id).select("businessInfo").lean();
@@ -137,6 +136,8 @@ export async function PUT(req) {
     if (body.accountHolder !== undefined || body.bankName !== undefined || body.accountNumber !== undefined || 
         body.iban !== undefined || body.swiftCode !== undefined || body.routingNumber !== undefined || body.paypalEmail !== undefined) {
       const existing = await Affiliate.findById(session.user.id).select("bankingInfo").lean();
+      // The dashboard shows account number and IBAN masked; a masked value back means "unchanged".
+      for (const key of ["accountNumber", "iban"]) if (isMaskedBankNumber(body[key])) delete body[key];
       setFields.bankingInfo = {
         accountHolder: body.accountHolder !== undefined ? body.accountHolder : (existing?.bankingInfo?.accountHolder || ""),
         bankName: body.bankName !== undefined ? body.bankName : (existing?.bankingInfo?.bankName || ""),
@@ -152,22 +153,25 @@ export async function PUT(req) {
       return NextResponse.json({ error: "No fields provided to update." }, { status: 400 });
     }
 
-    const updatedAffiliate = await Affiliate.findByIdAndUpdate(
-      session.user.id,
-      { $set: setFields },
-      { new: true }
-    );
-
-    if (!updatedAffiliate) {
+    // Saved through the document (not findByIdAndUpdate) so the model's save hook checks the bank
+    // formats and encrypts the account number, IBAN and the rest before they reach the database.
+    const affiliate = await Affiliate.findById(session.user.id);
+    if (!affiliate) {
       return NextResponse.json({ error: "Affiliate not found." }, { status: 404 });
     }
+    for (const [key, value] of Object.entries(setFields)) affiliate.set(key, value);
+    try {
+      await affiliate.save();
+    } catch (err) {
+      if (/SWIFT|Routing/i.test(err.message || "")) return NextResponse.json({ error: err.message }, { status: 400 });
+      throw err;
+    }
 
-    console.log(`[AffiliateAPI] Profile updated for affiliate: ${updatedAffiliate.referralCode}`);
-
-    return NextResponse.json({ success: true, profile: updatedAffiliate });
+    console.log(`[AffiliateAPI] Profile updated for affiliate: ${affiliate.referralCode}`);
+    return NextResponse.json({ success: true });
 
   } catch (error) {
     console.error("[AffiliateProfile PUT Error]", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Your details could not be saved. Please try again." }, { status: 500 });
   }
 }

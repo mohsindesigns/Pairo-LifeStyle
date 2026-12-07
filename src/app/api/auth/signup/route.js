@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Customer from "@/models/Customer";
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { sendEmailVerification } from "@/lib/email";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { newEmailToken } from "@/lib/authTokens";
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -69,11 +69,16 @@ export async function POST(req) {
     // Check existing
     const existingCustomer = await Customer.findOne({ email });
     if (existingCustomer) {
-      // If they exist but never verified, resend the verification email
+      // Never verified: whoever signed up before never proved the address was theirs, so this
+      // signup's name and password replace theirs (otherwise someone could create an account with
+      // your email and a password they know, and get in once you verify it). A new link is sent.
       if (!existingCustomer.emailVerified) {
-        const token = crypto.randomBytes(32).toString("hex");
+        const { token, hash } = newEmailToken();
         const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
-        existingCustomer.verificationToken = token;
+        existingCustomer.name = name;
+        existingCustomer.password = await bcrypt.hash(password, 12);
+        existingCustomer.passwordChangedAt = new Date();
+        existingCustomer.verificationToken = hash;
         existingCustomer.verificationTokenExpiry = expiry;
         await existingCustomer.save();
 
@@ -104,8 +109,8 @@ export async function POST(req) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Generate verification token
-    const verificationToken = crypto.randomBytes(32).toString("hex");
+    // Generate verification token (the email gets the token, the database its hash)
+    const { token: verificationToken, hash: verificationTokenHash } = newEmailToken();
     const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
     // Create unverified customer
@@ -114,7 +119,7 @@ export async function POST(req) {
       email,
       password: hashedPassword,
       emailVerified: false,
-      verificationToken,
+      verificationToken: verificationTokenHash,
       verificationTokenExpiry,
     });
     console.log(`[Signup] ✨ Customer created (unverified): ${customer._id}`);

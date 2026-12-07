@@ -1296,7 +1296,7 @@ export default function CheckoutPage() {
         discardCheckoutDraft();
         setIsSuccess(true);
         clearCart();
-        router.push(`/checkout/success?${data.orderId ? `id=${data.orderId}&` : ""}orderNumber=${data.orderNumber}`);
+        router.push(`/checkout/success?${data.orderId ? `id=${data.orderId}&k=${data.trackingKey || ""}&` : ""}orderNumber=${data.orderNumber}`);
       } else {
         turnstileRef.current?.reset();
         setTurnstileToken("");

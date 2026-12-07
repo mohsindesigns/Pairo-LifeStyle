@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Share2, ArrowUpRight, ChevronLeft, ChevronRight,
 import { motion, useScroll, useSpring, AnimatePresence } from "framer-motion";
 import { getProductUrl } from "@/lib/routes";
 import { extractTocSections } from "@/lib/blogToc";
+import { sanitizeRichHtml } from "@/lib/richHtml";
 
 function makeInternalLinksDofollow(html) {
   if (!html) return "";
@@ -468,7 +469,7 @@ export default function BlogDetailClient({ post, posts, featuredProduct, postDat
                   <div className="w-full space-y-8 md:space-y-12">
                      {/* General Content */}
                      {post.content && (() => {
-                        let sanitizedContent = (post.content || "")
+                        let sanitizedContent = sanitizeRichHtml(post.content || "")
                            .replace(/<h1([^>]*)>/gi, "<h2$1>")
                            .replace(/<\/h1>/gi, "</h2>");
                         sanitizedContent = makeInternalLinksDofollow(sanitizedContent);

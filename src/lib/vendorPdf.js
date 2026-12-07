@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import fs from "fs";
 import path from "path";
+import { isPublicHttpUrl } from "./ssrfGuard";
 
 // ─── Layout ───────────────────────────────────────────────────────────────────────────────────
 // Every coordinate below was measured off the vendor-sheet design mockup (1345 x 896 px) and is
@@ -82,7 +83,12 @@ export async function fetchImageBuffer(url) {
   const absolute = absoluteUrl(url);
   if (!absolute) return null;
   try {
-    const res = await fetch(absolute, { signal: AbortSignal.timeout(8000) });
+    // The address can come from the order (sent by the customer's browser): only public hosts,
+    // and no redirects (a public host could redirect to an internal one).
+    const ownBase = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
+    const ownFile = ownBase && absolute.startsWith(`${ownBase}/uploads/`);
+    if (!ownFile && !(await isPublicHttpUrl(absolute))) return null;
+    const res = await fetch(absolute, { signal: AbortSignal.timeout(8000), redirect: "error" });
     if (!res.ok) return null;
     const contentType = res.headers.get("content-type") || "";
     const buf = Buffer.from(await res.arrayBuffer());

@@ -23,26 +23,27 @@ if (typeof setInterval !== 'undefined') {
 }
 
 /**
- * Extracts client IP address from a Next.js Request or Headers object
- * @param {Request|Headers} req 
+ * The visitor's IP address, as the server's own proxy (nginx) saw it.
+ * X-Real-IP is set by nginx and overwrites whatever the browser sent. Without it, the right-most
+ * X-Forwarded-For entry is the one our proxy added. The left-most entry (and CF-Connecting-IP when
+ * the site can be reached directly) is whatever the client chose to send, so a rate limit keyed on
+ * it can be dodged by sending a new value on every request.
+ * @param {Request|Headers|{headers: object}} req
  * @returns {string}
  */
 export function getClientIp(req) {
   if (!req) return '127.0.0.1';
 
-  const headers = req.headers ? (typeof req.headers.get === 'function' ? req.headers : new Headers(req.headers)) : null;
+  let headers = null;
+  if (typeof req.get === 'function' && !req.headers) headers = req; // a Headers object
+  else if (req.headers) headers = typeof req.headers.get === 'function' ? req.headers : new Headers(req.headers);
   if (headers) {
+    const realIp = (headers.get('x-real-ip') || '').trim();
+    if (realIp) return realIp;
     const forwarded = headers.get('x-forwarded-for');
     if (forwarded) {
-      return forwarded.split(',')[0].trim();
-    }
-    const realIp = headers.get('x-real-ip');
-    if (realIp) {
-      return realIp.trim();
-    }
-    const cfConnectingIp = headers.get('cf-connecting-ip');
-    if (cfConnectingIp) {
-      return cfConnectingIp.trim();
+      const parts = forwarded.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.length) return parts[parts.length - 1];
     }
   }
 
@@ -111,6 +112,45 @@ export async function rateLimit(key, limit = 10, window = 60) {
   });
 
   return { success: true, remaining: limit - 1, limit, resetIn: window };
+}
+
+// ─── Failed sign-in counter (per account) ──────────────────────────────────
+// Counts wrong passwords for one account across all IPs; at LOGIN_LOCK_AFTER failures within
+// LOGIN_LOCK_SECONDS the account refuses sign-ins until the window ends. Redis when available,
+// else this process's memory (the store runs as a single pm2 process).
+export const LOGIN_LOCK_AFTER = 10;
+export const LOGIN_LOCK_SECONDS = 15 * 60;
+const failureMemory = new Map();
+
+async function readFailures(key) {
+  try {
+    const v = await cache.get(`LOGINFAIL:${key}`);
+    if (v !== null && v !== undefined) return parseInt(v, 10) || 0;
+  } catch { /* fall back to memory */ }
+  const rec = failureMemory.get(key);
+  if (!rec || rec.expiresAt < Date.now()) { failureMemory.delete(key); return 0; }
+  return rec.count;
+}
+
+/** True when this account has had too many wrong passwords lately. */
+export async function isLoginLocked(key) {
+  return (await readFailures(key)) >= LOGIN_LOCK_AFTER;
+}
+
+export async function noteLoginFailure(key) {
+  const count = (await readFailures(key)) + 1;
+  let stored = false;
+  try { stored = await cache.set(`LOGINFAIL:${key}`, count, LOGIN_LOCK_SECONDS); } catch { stored = false; }
+  if (!stored) {
+    const rec = failureMemory.get(key);
+    failureMemory.set(key, { count, expiresAt: rec && rec.expiresAt > Date.now() ? rec.expiresAt : Date.now() + LOGIN_LOCK_SECONDS * 1000 });
+  }
+  return count;
+}
+
+export async function clearLoginFailures(key) {
+  failureMemory.delete(key);
+  try { await cache.del(`LOGINFAIL:${key}`); } catch { /* nothing stored */ }
 }
 
 /**

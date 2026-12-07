@@ -7,7 +7,17 @@ import Affiliate from "@/models/Affiliate";
 import Role from "@/models/Role";
 import bcrypt from "bcryptjs";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { rateLimit } from "@/lib/rateLimit";
+import { rateLimit, getClientIp, isLoginLocked, noteLoginFailure, clearLoginFailures } from "@/lib/rateLimit";
+
+// Compared against when no account matches, so a wrong email takes as long as a wrong password
+// (otherwise the response time tells an attacker which emails have accounts).
+const DUMMY_HASH = "$2a$12$C6UzMDM.H6dfI/f/IKcEeO5u2d5.Pq3b0pWQ6rAfMx4G1j6mEhq7u";
+const INVALID = "Invalid email or password";
+const LOCKED = "Too many failed sign-ins. Please wait 15 minutes or reset your password.";
+
+/** The sign-in time stored in the session; a password changed after it signs the session out. */
+const changedSince = (changedAt, authAt) =>
+  Boolean(changedAt && authAt && new Date(changedAt).getTime() > authAt + 1000);
 
 // Staff session lifetime: "Remember me" on the admin login keeps staff signed in for 30 days,
 // otherwise 12 hours. (Customer/affiliate sessions keep NextAuth's default lifetime.)
@@ -32,11 +42,21 @@ export const authOptions = {
         const password = credentials?.password || "";
         const turnstileToken = credentials?.turnstileToken;
 
-        // 1. Rate Limiting (8 login attempts per minute per email/IP)
+        const ip = getClientIp(req);
+
+        // 1. Rate limits: 8 tries a minute per email, and 30 per 10 minutes per IP (so one address
+        // can't try a common password against many accounts).
         const rateLimitResult = await rateLimit(`LOGIN:${cleanEmail || 'UNKNOWN'}`, 8, 60);
-        if (!rateLimitResult.success) {
+        const ipLimit = await rateLimit(`LOGIN_IP:${ip}`, 30, 600);
+        if (!rateLimitResult.success || !ipLimit.success) {
           throw new Error("Too many login attempts. Please wait a minute before trying again.");
         }
+        // 1b. An account with 10 wrong passwords in 15 minutes is locked for the rest of that window.
+        if (cleanEmail && await isLoginLocked(cleanEmail)) throw new Error(LOCKED);
+        const fail = async () => {
+          if (cleanEmail) await noteLoginFailure(cleanEmail);
+          throw new Error(INVALID);
+        };
 
         // 2. Cloudflare Turnstile Verification
         const turnstileCheck = await verifyTurnstileToken(turnstileToken);
@@ -48,16 +68,16 @@ export const authOptions = {
         if (!credentials.loginType || credentials.loginType === 'staff') {
             const staff = await Staff.findOne({ email: cleanEmail }).populate('roleId').lean();
             if (staff) {
+                // The password is checked first: the account's state is only told to someone who
+                // knows it, so "suspended" can't be used to find out which emails are staff.
+                const isMatch = await bcrypt.compare(password, staff.password || DUMMY_HASH);
                 // A staff member in the Trash can't sign in (trashing also suspends them).
-                if (staff.isDeleted) throw new Error("Invalid email or password");
+                if (!isMatch || staff.isDeleted) return fail();
                 if (staff.status !== 'Active') {
                     throw new Error(staff.status === 'Suspended' ? "Account suspended" : "Account locked");
                 }
-
-                const isMatch = await bcrypt.compare(password, staff.password);
                 if (isMatch) {
-                    const fwd = req?.headers?.["x-forwarded-for"] || (typeof req?.headers?.get === "function" ? req.headers.get("x-forwarded-for") : "");
-                    const ip = String(fwd || "").split(",")[0].trim() || "unknown";
+                    await clearLoginFailures(cleanEmail);
                     await Staff.updateOne(
                         { _id: staff._id },
                         { 
@@ -78,7 +98,6 @@ export const authOptions = {
                         rememberMe: credentials?.rememberMe === "true"
                     };
                 }
-                throw new Error("Invalid email or password");
             }
         }
 
@@ -86,12 +105,13 @@ export const authOptions = {
         if (!credentials.loginType || credentials.loginType === 'affiliate') {
             const affiliate = await Affiliate.findOne({ email: cleanEmail }).lean();
             if (affiliate) {
+                const isMatch = await bcrypt.compare(password, affiliate.password || DUMMY_HASH);
+                if (!isMatch) return fail();
                 if (affiliate.isDeleted || affiliate.status !== 'Active') {
                     throw new Error("Affiliate account is suspended or inactive");
                 }
-
-                const isMatch = await bcrypt.compare(password, affiliate.password);
-                if (isMatch) {
+                {
+                    await clearLoginFailures(cleanEmail);
                     return {
                         id: affiliate._id.toString(),
                         name: affiliate.name,
@@ -100,20 +120,18 @@ export const authOptions = {
                         isAffiliate: true
                     };
                 }
-                throw new Error("Invalid email or password");
             }
         }
 
         // 5. Try Customer
         if (!credentials.loginType || credentials.loginType === 'customer') {
             const customer = await Customer.findOne({ email: cleanEmail }).lean();
-            // A customer an admin moved to the Trash can't sign in.
-            if (customer?.isDeleted) {
-                throw new Error("Invalid email or password");
-            }
             if (customer) {
-                const isMatch = await bcrypt.compare(password, customer.password);
-                if (isMatch) {
+                const isMatch = await bcrypt.compare(password, customer.password || DUMMY_HASH);
+                // A customer an admin moved to the Trash can't sign in.
+                if (!isMatch || customer.isDeleted) return fail();
+                {
+                    await clearLoginFailures(cleanEmail);
                     // Block unverified customers
                     if (!customer.emailVerified) {
                         throw new Error("EMAIL_NOT_VERIFIED");
@@ -126,11 +144,11 @@ export const authOptions = {
                         isAffiliate: false
                     };
                 }
-                throw new Error("Invalid email or password");
             }
         }
 
-        throw new Error("Invalid email or password");
+        await bcrypt.compare(password, DUMMY_HASH);
+        return fail();
       }
     })
   ],
@@ -140,6 +158,7 @@ export const authOptions = {
         token.id = user.id;
         token.isStaff = user.isStaff;
         token.isAffiliate = user.isAffiliate || false;
+        token.authAt = Date.now();
         if (user.isStaff) {
             token.role = user.role;
             token.staffExpiresAt = Date.now() + (user.rememberMe ? STAFF_REMEMBER_MS : STAFF_SESSION_MS);
@@ -166,8 +185,8 @@ export const authOptions = {
               // property access, which silently returns undefined on a real Map (it needs
               // .get()) — every fine-grained permission check was returning false for every
               // non-super-admin role, every request, with no error anywhere to reveal it.
-              const staff = await Staff.findById(token.id).select('status roleId isDeleted').populate('roleId').lean();
-              if (!staff || staff.isDeleted || staff.status !== 'Active') {
+              const staff = await Staff.findById(token.id).select('status roleId isDeleted security.passwordChangedAt').populate('roleId').lean();
+              if (!staff || staff.isDeleted || staff.status !== 'Active' || changedSince(staff.security?.passwordChangedAt, token.authAt)) {
                   return {};
               }
               token.role = staff.roleId || token.role;
@@ -180,10 +199,8 @@ export const authOptions = {
       if (token?.isAffiliate && token.id) {
           try {
               await dbConnect();
-              const affiliate = await Affiliate.findById(token.id).select('status isDeleted');
-              console.log("[NextAuth] Re-verifying affiliate:", token.id, "Found:", !!affiliate, "Status:", affiliate?.status);
-              if (!affiliate || affiliate.isDeleted || affiliate.status !== 'Active') {
-                  console.log("[NextAuth] Clearing token because affiliate is missing or inactive!");
+              const affiliate = await Affiliate.findById(token.id).select('status isDeleted passwordChangedAt').lean();
+              if (!affiliate || affiliate.isDeleted || affiliate.status !== 'Active' || changedSince(affiliate.passwordChangedAt, token.authAt)) {
                   return {};
               }
           } catch (e) {
@@ -195,8 +212,8 @@ export const authOptions = {
       if (token?.id && !token.isStaff && !token.isAffiliate) {
           try {
               await dbConnect();
-              const customer = await Customer.findById(token.id).select('isDeleted').lean();
-              if (!customer || customer.isDeleted) return {};
+              const customer = await Customer.findById(token.id).select('isDeleted passwordChangedAt').lean();
+              if (!customer || customer.isDeleted || changedSince(customer.passwordChangedAt, token.authAt)) return {};
           } catch (e) {
               console.error("JWT Customer Check Error:", e.message);
           }

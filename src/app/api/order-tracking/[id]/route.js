@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Order from "@/models/Order";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { isValidOrderTrackingKey } from "@/lib/orderAccess";
 import { trackingProgress, carrierChoice, formatTrackingNumber } from "@/lib/orderTracking";
 
 export async function GET(req, { params }) {
@@ -27,6 +30,16 @@ export async function GET(req, { params }) {
 
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // The id alone is not enough (ids are partly predictable): the link's key, the signed-in owner,
+    // or staff. Every refusal looks like "not found", so it doesn't confirm the order exists.
+    const key = new URL(req.url).searchParams.get("k");
+    if (!isValidOrderTrackingKey(order._id, key)) {
+      const session = await getServerSession(authOptions);
+      const ownerId = order.customer?.userId ? String(order.customer.userId) : null;
+      const allowed = session?.user?.isStaff || (session?.user?.id && ownerId && ownerId === String(session.user.id));
+      if (!allowed) return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
     // Only what the success and tracking pages show. Payment-provider ids, older staff-written notes and the

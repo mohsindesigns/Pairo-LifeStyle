@@ -69,7 +69,7 @@ export default function FeatureMarquee({
       <style dangerouslySetInnerHTML={{
         __html: `
         .animate-scroll-left {
-          animation: scroll-left ${speed}s linear infinite;
+          animation: scroll-left ${Math.min(600, Math.max(1, Number(speed) || 30))}s linear infinite;
         }
         .hover\\:pause:hover {
           animation-play-state: paused;

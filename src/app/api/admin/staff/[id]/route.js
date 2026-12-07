@@ -3,7 +3,7 @@ import { authOptions } from "../../../auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import Staff from "@/models/Staff";
 import Role from "@/models/Role";
-import { can } from "@/lib/rbac";
+import { can, permissionsBeyond } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
@@ -115,6 +115,15 @@ export async function PUT(req, { params }) {
 
         const roleChanging = roleId && String(staff.roleId?._id || staff.roleId) !== String(roleId);
 
+        // Someone whose role has permissions the editor lacks is out of the editor's reach: setting
+        // their password or email, or suspending them, would let the editor take over (or lock out)
+        // an account more powerful than their own.
+        const isSelf = session.user.id === id;
+        const touchesAccess = Boolean(password) || (email && email !== staff.email) || (status && status !== staff.status) || roleChanging;
+        if (!isSelf && touchesAccess && permissionsBeyond(session.user, staff.roleId).length) {
+            return NextResponse.json({ error: "You can't change the sign-in, status or role of a user who has permissions you don't have" }, { status: 403 });
+        }
+
         // Security: Changing a staff member's role is a separate, more sensitive permission
         // than general staff.edit — without this, anyone who can edit staff (e.g. update a
         // name) could hand themselves or anyone else a super-admin role.
@@ -123,8 +132,11 @@ export async function PUT(req, { params }) {
         }
 
         if (roleChanging) {
-            const newRole = await Role.findById(roleId).select("isDeleted").lean();
+            const newRole = await Role.findById(roleId).select("isDeleted slug permissions").lean();
             if (!newRole || newRole.isDeleted) return NextResponse.json({ error: "Role not found" }, { status: 400 });
+            if (permissionsBeyond(session.user, newRole).length) {
+                return NextResponse.json({ error: "You can only give a role whose permissions you have yourself" }, { status: 403 });
+            }
 
             // Never demote the last active Super Admin.
             if (staff.roleId?.slug === SUPER_ADMIN_SLUG && staff.status === "Active" && (await countOtherActiveSuperAdmins(staff._id)) < 1) {

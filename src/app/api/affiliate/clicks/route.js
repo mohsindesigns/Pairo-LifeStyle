@@ -5,6 +5,7 @@ import AffiliateSettings from "@/models/AffiliateSettings";
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/affiliate/rateLimiter";
 import clickQueue from "@/lib/affiliate/ClickQueue";
+import { getClientIp } from "@/lib/rateLimit";
 
 export async function POST(req) {
   await dbConnect();
@@ -43,7 +44,7 @@ export async function POST(req) {
     }
 
     // 3. Extract Client IP & UA for analytics and spam protection
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || req.headers.get("x-real-ip") || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "";
 
     // 4. Rate Limiting / Duplicate click prevention (5 minute window)

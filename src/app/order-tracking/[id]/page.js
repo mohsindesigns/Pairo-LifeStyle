@@ -72,7 +72,8 @@ export default function OrderTrackingDetail() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/order-tracking/${encodeURIComponent(id)}`, { cache: "no-store" });
+        const key = new URLSearchParams(window.location.search).get("k") || "";
+        const res = await fetch(`/api/order-tracking/${encodeURIComponent(id)}?k=${encodeURIComponent(key)}`, { cache: "no-store" });
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (res.ok && data.success) setOrder(data.order);

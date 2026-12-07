@@ -43,7 +43,7 @@ export default function TrackOrderPage() {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        router.push(`/order-tracking/${data.orderId}`);
+        router.push(`/order-tracking/${data.orderId}?k=${encodeURIComponent(data.trackingKey || "")}`);
       } else {
         setError(data.error || "Order not found. Please check your details.");
         turnstileRef.current?.reset();

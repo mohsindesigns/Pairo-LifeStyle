@@ -4,6 +4,7 @@ import PendingCheckout from "@/models/PendingCheckout";
 import stripe from "@/lib/stripe";
 import { fulfillSucceededPaymentIntent } from "@/lib/stripeFulfillment";
 import { NextResponse } from "next/server";
+import { orderTrackingKey } from "@/lib/orderAccess";
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
@@ -25,7 +26,7 @@ export async function GET(req) {
       return NextResponse.json({
         success: true,
         status: 'succeeded',
-        orderId: order._id,
+        orderId: order._id, trackingKey: orderTrackingKey(order._id),
         orderNumber: order.orderNumber,
       });
     }
@@ -59,7 +60,7 @@ export async function GET(req) {
             return NextResponse.json({
               success: true,
               status: 'succeeded',
-              orderId: fulfilledOrder._id,
+              orderId: fulfilledOrder._id, trackingKey: orderTrackingKey(fulfilledOrder._id),
               orderNumber: fulfilledOrder.orderNumber,
             });
           }

@@ -10,6 +10,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { recordCheckoutError, paymentLabel } from "@/lib/checkoutErrors";
+import { orderTrackingKey } from "@/lib/orderAccess";
 
 // Errors from our own code or the database (not a problem with the shopper's order): "Site error"
 // on Orders › Abandoned Carts. Anything else (stock, prices, promo, address…) is "Order refused".
@@ -48,7 +49,7 @@ export async function POST(req) {
     try {
       await dbConnect();
       const earlier = await Order.findOne({ idempotencyKey: rawBody.idempotencyKey }).select("orderNumber").lean();
-      if (earlier) return NextResponse.json({ success: true, orderNumber: earlier.orderNumber, orderId: earlier._id });
+      if (earlier) return NextResponse.json({ success: true, orderNumber: earlier.orderNumber, orderId: earlier._id, trackingKey: orderTrackingKey(earlier._id) });
     } catch {
       // fall through to the normal path
     }
@@ -82,7 +83,7 @@ export async function POST(req) {
         const existingOrder = await Order.findOne({ idempotencyKey });
         if (existingOrder) {
           log.warn({ idempotencyKey, orderNumber: existingOrder.orderNumber }, "Idempotency hit");
-          return NextResponse.json({ success: true, orderNumber: existingOrder.orderNumber, orderId: existingOrder._id });
+          return NextResponse.json({ success: true, orderNumber: existingOrder.orderNumber, orderId: existingOrder._id, trackingKey: orderTrackingKey(existingOrder._id) });
         }
       }
 
@@ -108,7 +109,7 @@ export async function POST(req) {
 
       if (checkoutResult) {
         log.info({ orderNumber: checkoutResult.orderNumber }, "Checkout success");
-        return NextResponse.json({ success: true, orderNumber: checkoutResult.orderNumber, orderId: checkoutResult._id });
+        return NextResponse.json({ success: true, orderNumber: checkoutResult.orderNumber, orderId: checkoutResult._id, trackingKey: orderTrackingKey(checkoutResult._id) });
       }
 
     } catch (error) {
@@ -129,7 +130,7 @@ export async function POST(req) {
         const existingOrder = await Order.findOne({ idempotencyKey }).catch(() => null);
         if (existingOrder) {
           log.warn({ idempotencyKey, orderNumber: existingOrder.orderNumber }, "Duplicate submit resolved to existing order");
-          return NextResponse.json({ success: true, orderNumber: existingOrder.orderNumber, orderId: existingOrder._id });
+          return NextResponse.json({ success: true, orderNumber: existingOrder.orderNumber, orderId: existingOrder._id, trackingKey: orderTrackingKey(existingOrder._id) });
         }
       }
 

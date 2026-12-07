@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
+import { getClientIp } from "./rateLimit";
 
 export const crmCorsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ const failures = new Map();
 const digest = (v) => createHash("sha256").update(String(v)).digest();
 
 function clientId(req) {
-  return (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+  return getClientIp(req);
 }
 
 function isLocked(id) {

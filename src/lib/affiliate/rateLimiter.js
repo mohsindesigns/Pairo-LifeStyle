@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/rateLimit";
 
 // In-memory request store for rate limiting (fallback for serverless instances)
 const ipCache = new Map();
@@ -11,7 +12,7 @@ const ipCache = new Map();
  * @returns {NextResponse|null} Returns 429 response if rate limit exceeded, else null
  */
 export function rateLimit(req, limit = 5, windowMs = 15 * 60 * 1000) {
-  const ip = req.headers.get("x-forwarded-for") || "unknown";
+  const ip = getClientIp(req);
   const now = Date.now();
 
   const requests = ipCache.get(ip) || [];

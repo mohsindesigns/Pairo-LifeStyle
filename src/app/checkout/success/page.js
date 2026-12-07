@@ -70,7 +70,7 @@ export default function SuccessPage() {
             if (data.orderNumber) setOrderNumber(data.orderNumber);
 
             try {
-              const orderRes = await fetch(`/api/order-tracking/${data.orderId}`);
+              const orderRes = await fetch(`/api/order-tracking/${data.orderId}?k=${encodeURIComponent(data.trackingKey || "")}`);
               const orderData = await orderRes.json();
               if (cancelled) return;
               if (orderData.success && orderData.order) {
@@ -127,7 +127,7 @@ export default function SuccessPage() {
 
       if (lookupKey) {
         try {
-          const res = await fetch(`/api/order-tracking/${lookupKey}`);
+          const res = await fetch(`/api/order-tracking/${lookupKey}?k=${encodeURIComponent(params.get("k") || "")}`);
           const data = await res.json();
           if (cancelled) return;
           if (data.success && data.order) {

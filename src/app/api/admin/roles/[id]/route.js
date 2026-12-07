@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "../../../auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import Role from "@/models/Role";
-import { can } from "@/lib/rbac";
+import { can, knownPermissions, permissionsBeyond } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
@@ -47,6 +47,16 @@ export async function PUT(req, { params }) {
             return NextResponse.json({ error: "This role is in the Trash. Restore it before making changes." }, { status: 409 });
         }
 
+        // A role that holds permissions the editor lacks (a Super Admin's, say) is out of their reach,
+        // and an edit can't give a role more than the editor has.
+        if (permissionsBeyond(session.user, role).length) {
+            return NextResponse.json({ error: "You can't change a role that has permissions you don't have" }, { status: 403 });
+        }
+        const nextPermissions = permissions && typeof permissions === "object" ? knownPermissions(plainPermissions(permissions)) : null;
+        if (nextPermissions && permissionsBeyond(session.user, { permissions: nextPermissions }).length) {
+            return NextResponse.json({ error: "You can only give out permissions you have yourself" }, { status: 403 });
+        }
+
         // Prevent modification of critical system slug but allow name/desc/permissions
         const before = JSON.parse(JSON.stringify(role));
 
@@ -59,7 +69,7 @@ export async function PUT(req, { params }) {
             role.name = name;
         }
         if (typeof description === "string") role.description = description.trim();
-        if (permissions && typeof permissions === "object") role.permissions = plainPermissions(permissions);
+        if (nextPermissions) role.permissions = nextPermissions;
 
         await role.save();
 

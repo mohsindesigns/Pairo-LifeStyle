@@ -262,7 +262,7 @@ export function MiniStepper({ status }) {
 /** "Customer sees": the steps now, and after Save tracking when that sets the order to Shipped. */
 export function CustomerSeesBox({ order }) {
   const willShip = order.status === "Packed";
-  const path = `/order-tracking/${order._id}`;
+  const path = order.trackingPath || `/order-tracking/${order._id}`;
   const [copied, setCopied] = useState(false);
   return (
     <Postbox title="Customer sees">

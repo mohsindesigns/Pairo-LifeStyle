@@ -154,8 +154,16 @@ describe("security hardening", () => {
       }
     });
 
-    it("shows the buyer their order by its own id, without payment-provider ids or staff-only notes", async () => {
-      const res = await call(GET, "/x", undefined, ctxOf(tracked.insertedId));
+    it("needs the link's key (or the owner / staff): an order id alone shows nothing", async () => {
+      session = null;
+      expect((await call(GET, "/x", undefined, ctxOf(tracked.insertedId))).status).toBe(404);
+      expect((await call(GET, "/x?k=0123456789abcdef0123456789abcdef", undefined, ctxOf(tracked.insertedId))).status).toBe(404);
+    });
+
+    it("shows the buyer their order with the link's key, without payment-provider ids or staff-only notes", async () => {
+      session = null;
+      const { orderTrackingKey } = await import("@/lib/orderAccess");
+      const res = await call(GET, `/x?k=${orderTrackingKey(tracked.insertedId)}`, undefined, ctxOf(tracked.insertedId));
       expect(res.status).toBe(200);
       const { order } = await res.json();
       expect(order.orderNumber).toBe(`T-${TAG}-track`);
@@ -168,8 +176,9 @@ describe("security hardening", () => {
     });
 
     it("does not show an order that was moved to the Trash", async () => {
+      const { orderTrackingKey } = await import("@/lib/orderAccess");
       await Order.collection.updateOne({ _id: tracked.insertedId }, { $set: { isDeleted: true } });
-      expect((await call(GET, "/x", undefined, ctxOf(tracked.insertedId))).status).toBe(404);
+      expect((await call(GET, `/x?k=${orderTrackingKey(tracked.insertedId)}`, undefined, ctxOf(tracked.insertedId))).status).toBe(404);
       await Order.collection.updateOne({ _id: tracked.insertedId }, { $set: { isDeleted: false } });
     });
   });

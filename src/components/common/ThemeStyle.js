@@ -3,6 +3,15 @@ import Theme from "@/models/Theme";
 
 export const dynamic = 'force-dynamic';
 
+// Theme values go straight into a <style> tag, so each must look like what it claims to be: a
+// value such as "red}</style><script>…" would otherwise end the style tag and run a script on
+// every page. Anything that doesn't fit falls back to a safe default.
+const COLOR = /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]{1,60}\)|[a-zA-Z]{3,30})$/;
+const color = (v, fallback) => (typeof v === 'string' && COLOR.test(v.trim()) ? v.trim() : fallback);
+const font = (v, fallback) => (typeof v === 'string' && /^[\w \-]{1,60}$/.test(v.trim()) ? v.trim() : fallback);
+const weight = (v, fallback) => (/^[1-9]00$/.test(String(v)) ? String(v) : fallback);
+const length = (v, fallback) => (typeof v === 'string' && /^\d{1,3}(\.\d+)?(px|rem|em|%)$/.test(v.trim()) ? v.trim() : fallback);
+
 export default async function ThemeStyle() {
   await dbConnect();
   const themeDoc = await Theme.findOne({ isActive: true }).lean();
@@ -11,11 +20,24 @@ export default async function ThemeStyle() {
 
   // Final safety check for plain object serialization
   const activeTheme = JSON.parse(JSON.stringify(themeDoc));
-  const { colors, typography, ui } = activeTheme.config;
+  const raw = activeTheme.config || {};
+  const c = raw.colors || {};
+  const colors = {
+    background: color(c.background, '#ffffff'), foreground: color(c.foreground, '#000000'),
+    primary: color(c.primary, '#000000'), accent: color(c.accent, '#000000'), muted: color(c.muted, '#737373'),
+    secondary: color(c.secondary, '#f5f5f5'), border: color(c.border, '#e5e5e5'), card: color(c.card, '#ffffff'),
+  };
+  const t = raw.typography || {};
+  const typography = {
+    headingFont: font(t.headingFont, 'Inter'), bodyFont: font(t.bodyFont, 'Inter'),
+    headingWeight: weight(t.headingWeight, '700'), bodyWeight: weight(t.bodyWeight, '400'),
+    headingScale: Math.min(2, Math.max(1, Number(t.headingScale) || 1.25)), baseSize: t.baseSize,
+  };
+  const ui = { borderRadius: length(raw.ui?.borderRadius, '8px') };
   
   // Calculate modular scale for headings
   const scale = typography.headingScale || 1.25;
-  const base = parseInt(typography.baseSize) || 16;
+  const base = Math.min(32, Math.max(10, parseInt(typography.baseSize) || 16));
   
   const h1 = Math.round(base * Math.pow(scale, 4));
   const h2 = Math.round(base * Math.pow(scale, 3));

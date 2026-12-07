@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "../../auth/[...nextauth]/route";
 import dbConnect from "@/lib/db";
 import Role from "@/models/Role";
-import { can } from "@/lib/rbac";
+import { can, knownPermissions, permissionsBeyond } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
 import { NextResponse } from "next/server";
 import { slugifyRoleName, plainPermissions } from "./helpers";
@@ -49,7 +49,11 @@ export async function POST(req) {
         const body = await req.json().catch(() => ({}));
         const name = typeof body.name === "string" ? body.name.trim() : "";
         const description = typeof body.description === "string" ? body.description.trim() : "";
-        const permissions = plainPermissions(body.permissions);
+        const permissions = knownPermissions(plainPermissions(body.permissions));
+        // A role can't give more than its creator has (otherwise: make a role, give it to yourself).
+        if (permissionsBeyond(session.user, { permissions }).length) {
+            return NextResponse.json({ error: "You can only give out permissions you have yourself" }, { status: 403 });
+        }
 
         if (!name) return NextResponse.json({ error: "Role name is required" }, { status: 400 });
         const slug = slugifyRoleName(name);

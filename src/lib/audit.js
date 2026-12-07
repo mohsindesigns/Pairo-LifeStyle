@@ -1,4 +1,5 @@
 import AuditLog from "@/models/AuditLog";
+import { getClientIp } from "@/lib/rateLimit";
 
 // Keys whose values must never be written to (or shown from) the audit log: password hashes, reset / verification
 // tokens, API keys and secrets. The log is readable by every role that can open Settings > Audit Log, so a hash stored
@@ -37,7 +38,7 @@ export function redactSecrets(value, depth = 0) {
  */
 export async function logAction(req, session, action, resource, details = {}, resourceId = null) {
     try {
-        const ip = req.headers.get('x-forwarded-for') || req.ip || 'unknown';
+        const ip = getClientIp(req);
         const userAgent = req.headers.get('user-agent') || 'unknown';
 
         await AuditLog.create({

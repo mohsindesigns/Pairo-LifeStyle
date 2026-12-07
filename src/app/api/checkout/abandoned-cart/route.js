@@ -25,7 +25,9 @@ export async function POST(req) {
     const body = await req.json().catch(() => ({}));
     const { sessionKey, items, cartSubtotal, cartTotal, contact, shippingAddress } = body;
 
-    if (!sessionKey) {
+    // A plain id string only: an object such as {"$ne": null} would match (and overwrite) some
+    // other shopper's cart.
+    if (typeof sessionKey !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(sessionKey)) {
       return NextResponse.json({ error: "sessionKey is required" }, { status: 400 });
     }
 

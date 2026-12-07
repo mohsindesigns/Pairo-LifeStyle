@@ -16,6 +16,7 @@ const KNOWN_LOGIN_ERRORS = new Set([
   "Account suspended",
   "Account locked",
   "Too many login attempts. Please wait a minute before trying again.",
+  "Too many failed sign-ins. Please wait 15 minutes or reset your password.",
   "Captcha verification is required. Please complete the security check.",
   "Security verification failed. Please check the captcha and try again.",
   "Unable to verify security challenge. Please try again later.",

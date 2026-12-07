@@ -56,6 +56,7 @@ export async function POST(req) {
 
     // Set new password (salt 12 for strong security) and clear reset token fields
     affiliate.password = await bcrypt.hash(password, 12);
+    affiliate.passwordChangedAt = new Date();
     affiliate.resetPasswordToken = undefined;
     affiliate.resetPasswordExpires = undefined;
     await affiliate.save({ validateBeforeSave: false });

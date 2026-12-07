@@ -9,6 +9,7 @@ import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import { toPublicReview } from "@/lib/publicReviewData";
 import { cleanReviewMedia } from "@/lib/reviewMedia";
 import mongoose from "mongoose";
+import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 
 /**
  * Spam Scoring Engine
@@ -160,12 +161,32 @@ export async function GET(req, { params }) {
       }
     });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[Reviews]", error);
+    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
+}
+
+// The order that makes a review a "verified purchase": a non-cancelled order with this product,
+// placed by the signed-in customer, or matching the order number + email a guest typed in.
+async function findPurchase(productId, { userId, orderNumber, email }) {
+  const base = { "items.productId": productId, isDeleted: { $ne: true }, status: { $nin: ["Cancelled", "Refunded"] } };
+  if (userId) {
+    const own = await Order.findOne({ ...base, "customer.userId": userId }).sort({ createdAt: -1 }).select("_id").lean();
+    if (own) return own;
+  }
+  if (typeof orderNumber === "string" && orderNumber.trim() && email) {
+    const num = orderNumber.trim().replace(/^#/, "").slice(0, 40);
+    return Order.findOne({ ...base, orderNumber: num, "customer.email": email }).select("_id").lean();
+  }
+  return null;
 }
 
 export async function POST(req, { params }) {
   try {
+    const limited = await checkRateLimit(req, { limit: 5, window: 600, keyPrefix: "REVIEW_POST" });
+    if (!limited.success) {
+      return NextResponse.json({ error: "Too many reviews sent. Please wait a few minutes and try again." }, { status: 429 });
+    }
     const rawBody = await req.json().catch(() => ({}));
     const body = sanitizeObject(rawBody);
     const resolvedParams = await params;
@@ -210,7 +231,7 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: "We couldn't verify your account email. Please log out and log back in, then try again." }, { status: 400 });
     }
 
-    const ip = req.headers.get("x-forwarded-for") || req.ip || "127.0.0.1";
+    const ip = getClientIp(req);
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     // 2. Spam scoring check
@@ -236,10 +257,13 @@ export async function POST(req, { params }) {
     // 4. Review Creation - new reviews always require admin approval (never auto-approved)
     const reviewStatus = isSpam ? "Spam" : "Pending";
 
+    // "Verified purchase" only when a real order backs it (it used to be set on every review).
+    const purchase = await findPurchase(product._id, { userId: session?.user?.id, orderNumber, email: checkEmail });
+
     const review = await Review.create({
       productId: product._id,
       customerId: session ? session.user.id : null,
-      orderId: new mongoose.Types.ObjectId(),
+      orderId: purchase?._id || new mongoose.Types.ObjectId(),
       rating,
       title: sanitizedTitle,
       comment: sanitizedComment,
@@ -248,7 +272,7 @@ export async function POST(req, { params }) {
       status: reviewStatus,
       recommend: recommend !== false,
       media: cleanReviewMedia(media), // only files uploaded through /api/reviews/upload
-      verifiedPurchase: true,
+      verifiedPurchase: Boolean(purchase),
       ipAddress: ip,
       userAgent,
       spamScore
@@ -261,7 +285,11 @@ export async function POST(req, { params }) {
       review: { _id: review._id, status: review.status }
     });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error?.code === 11000) {
+      return NextResponse.json({ error: "You've already reviewed this product for that order." }, { status: 409 });
+    }
+    console.error("[Review POST]", error);
+    return NextResponse.json({ error: "Your review could not be saved. Please try again." }, { status: 500 });
   }
 }
 
@@ -325,6 +353,8 @@ export async function PUT(req, { params }) {
     review.comment = sanitizedComment;
     review.recommend = recommend !== false;
     review.spamScore = spamScore;
+    // Changed wording is checked again before it shows on the shop.
+    if (review.status === "Approved") review.status = "Pending";
 
     await review.save();
 
@@ -342,6 +372,7 @@ export async function PUT(req, { params }) {
       review: { _id: review._id, status: review.status }
     });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[Reviews]", error);
+    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
 }
