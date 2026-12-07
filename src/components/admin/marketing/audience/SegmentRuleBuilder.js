@@ -9,6 +9,7 @@ import { SOURCES, SOURCE_TYPES, CONTACT_STATUSES, CONTACT_STATUS_LABELS } from "
 import { SEGMENT_FIELDS, FIELD_GROUPS, VALUELESS_OPS, opLabel } from "./segment-fields";
 import { TagInput, money } from "./shared";
 import Select from "@/components/ui/Select";
+import DatePicker from "@/components/ui/DatePicker";
 
 export const EMPTY_RULES = { match: "all", conditions: [] };
 
@@ -135,7 +136,7 @@ function ValueInput({ cond, onChange, lists, tags, idx }) {
         </div>
       );
     }
-    return <input className="mk-input" type="date" aria-label={label} value={cond.value ?? ""} onChange={(e) => onChange(e.target.value)} />;
+    return <DatePicker className="mk-input" aria-label={label} value={cond.value ?? ""} onChange={(e) => onChange(e.target.value)} />;
   }
   return (
     <input

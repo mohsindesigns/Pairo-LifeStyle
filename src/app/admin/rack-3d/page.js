@@ -9,6 +9,10 @@ import { toast } from "react-hot-toast";
 import { ArrowUp, ArrowDown, X, Loader2, Upload, Sparkles, RotateCw, Trash2, RefreshCw, Search, Check, Box } from "lucide-react";
 import { Page, PageHeader, Postbox, Notice } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
+import ThemedSelect from "@/components/ui/ThemedSelect";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { PreviewLink } from "@/components/ui/preview-panel";
+import OffsiteLink from "@/components/ui/OffsiteLink";
 import { can } from "@/lib/rbac";
 
 // The steps a model goes through, with where each sits on the progress bar
@@ -159,7 +163,7 @@ function Rack3DAdmin() {
   const pageIds = d.products.map((p) => p.id);
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => sel.includes(id));
   const bulkMake = async () => {
-    if (!window.confirm(`Make 3D models for ${sel.length} product${sel.length === 1 ? "" : "s"} from their photos? This uses Tripo API credits (about 30–40 per model).`)) return;
+    if (!(await confirmDialog({ title: "Make 3D models?", message: `Make 3D models for ${sel.length} product${sel.length === 1 ? "" : "s"} from their photos? This uses Tripo API credits (about 30–40 per model).`, confirmLabel: "Make models" }))) return;
     setBulkBusy(true);
     try {
       const r = await api("/api/admin/rack-3d/bulk", { method: "POST", body: { productIds: sel, addToRack: bulkHang } });
@@ -173,7 +177,7 @@ function Rack3DAdmin() {
 
   return (
     <Page>
-      <PageHeader title="3D Rack" aside={<a className="wp-btn" href="/" target="_blank" rel="noreferrer">View homepage ↗</a>} />
+      <PageHeader title="3D Rack" aside={<PreviewLink className="wp-btn" href="/" title="Homepage">View homepage</PreviewLink>} />
       <p className="wp-muted" style={{ marginTop: -6, marginBottom: 14 }}>
         Make 3D models of your products from their photos and choose what hangs on the homepage 3D rack. To show the rack, add the <strong>3D Rack</strong> section to the homepage in <Link className="wp-link" href="/admin/pages">Pages</Link> → Builder.
       </p>
@@ -190,7 +194,7 @@ function Rack3DAdmin() {
           <Postbox title="On the rack" aside={canEdit && (
             <span style={{ display: "inline-flex", gap: 6 }}>
               <button type="button" className="wp-btn" title="Re-optimise all finished models so each hangs by its shoulders (free — no new AI generation)" onClick={async () => {
-                if (!window.confirm("Refit the hanger on every finished 3D model? Each is re-optimised from its original (free, about a minute each); the current models stay live meanwhile.")) return;
+                if (!(await confirmDialog({ title: "Refit hangers?", message: "Refit the hanger on every finished 3D model? Each is re-optimised from its original (free, about a minute each); the current models stay live meanwhile.", confirmLabel: "Refit hangers" }))) return;
                 try { const r = await api("/api/admin/rack-3d/refit", { method: "POST" }); toast.success(`Refitting ${r.started} model${r.started === 1 ? "" : "s"}…`); if (r.skipped) toast.error(`${r.skipped} skipped: ${r.reason}`); await load(); } catch (e) { toast.error(e.message); }
               }}>Refit hangers</button>
               <button type="button" className="wp-btn wp-btn-primary" disabled={!dirty || saving} onClick={() => saveRack()}>{saving ? "Saving…" : "Save rack"}</button>
@@ -226,10 +230,10 @@ function Rack3DAdmin() {
             {canEdit && d.hangable.length > 0 && (
               <div className="wp-field" style={{ marginTop: 12 }}>
                 <label className="wp-label">Hang another piece</label>
-                <select className="wp-select" value="" onChange={(e) => { const p = d.hangable.find((x) => x.id === e.target.value); if (p && !items.some((x) => x.id === p.id)) setRack([...items, { id: p.id, name: p.name, status: "Published", scale: 1, image: p.image }]); }}>
+                <ThemedSelect className="wp-select" value="" onChange={(e) => { const p = d.hangable.find((x) => x.id === e.target.value); if (p && !items.some((x) => x.id === p.id)) setRack([...items, { id: p.id, name: p.name, status: "Published", scale: 1, image: p.image }]); }}>
                   <option value="">Choose a product with a 3D model…</option>
                   {d.hangable.filter((p) => !items.some((x) => x.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
+                </ThemedSelect>
               </div>
             )}
           </Postbox>
@@ -334,7 +338,7 @@ function ProductCard({ p, canEdit, keys, selected, onToggle, onMake, onUpload, o
                   {idle && <button type="button" className="wp-btn" disabled={!keys.tripo && !keys.token} onClick={() => onUpload(c)} title="Upload a .glb (e.g. made on the Tripo website)"><Upload className="inline w-3.5 h-3.5" /> .glb</button>}
                   {m?.status === "failed" && !String(m.error).includes("no longer") && <button type="button" className="wp-btn" onClick={() => act(() => api(`/api/admin/rack-3d/models/${m.id}/retry`, { method: "POST" }), "Trying again…")}>Retry</button>}
                   {m?.hasFiles && m.status === "ready" && <button type="button" className="wp-btn" title="Turn it round if it hangs back to front (free)" onClick={() => act(() => api(`/api/admin/rack-3d/models/${m.id}/rotate`, { method: "POST", body: { degrees: 180 } }), "Turning it round…")}><RotateCw className="inline w-3.5 h-3.5" /></button>}
-                  {m && idle && <button type="button" className="wp-btn" title="Move the 3D model to Trash" onClick={() => { if (window.confirm(`Move the 3D model of ${p.name}${c.label ? " — " + c.label : ""} to Trash? It leaves the rack; you can restore it from Trash.`)) act(() => api(`/api/admin/rack-3d/models/${m.id}`, { method: "DELETE" }), "Moved to Trash"); }} aria-label="Move 3D model to Trash"><Trash2 className="inline w-3.5 h-3.5" /></button>}
+                  {m && idle && <button type="button" className="wp-btn" title="Move the 3D model to Trash" onClick={async () => { if (await confirmDialog({ title: "Move to Trash?", message: `Move the 3D model of ${p.name}${c.label ? " — " + c.label : ""} to Trash? It leaves the rack; you can restore it from Trash.`, confirmLabel: "Move to Trash", danger: true })) act(() => api(`/api/admin/rack-3d/models/${m.id}`, { method: "DELETE" }), "Moved to Trash"); }} aria-label="Move 3D model to Trash"><Trash2 className="inline w-3.5 h-3.5" /></button>}
                 </div>
               )}
             </div>
@@ -412,7 +416,7 @@ function MakeModal({ product, color, defaults = {}, onClose, onDone }) {
       <PhotoPick label="Front photo (the whole garment, facing the camera)" value={front} onChange={setFront} choices={choices} />
       <PhotoPick label="Back photo" value={back} onChange={setBack} choices={choices} optional />
       <div className="wp-field"><label className="wp-label">Texture quality</label>
-        <select className="wp-select" value={quality} onChange={(e) => setQuality(e.target.value)}><option value="detailed">Detailed (recommended)</option><option value="standard">Standard (fewer credits)</option></select></div>
+        <ThemedSelect className="wp-select" value={quality} onChange={(e) => setQuality(e.target.value)}><option value="detailed">Detailed (recommended)</option><option value="standard">Standard (fewer credits)</option></ThemedSelect></div>
       <label className="wp-small" style={{ display: "inline-flex", alignItems: "center", gap: 6, margin: "8px 0" }}><input type="checkbox" checked={addToRack} onChange={(e) => setAddToRack(e.target.checked)} /> Hang it on the rack when it’s ready</label>
       <p className="wp-small wp-muted">Uses Tripo API credits (about 30–40 per model). Photos of just the garment on a plain background work best. If it comes out back to front, use “Turn round” — that’s free.</p>
     </Modal>
@@ -474,7 +478,7 @@ function SettingsBox({ canEdit, canKeys, onSaved }) {
       <label className="wp-label">{label}</label>
       <div className="wp-small" style={{ marginBottom: 4 }}>
         {info.set ? <>Saved <code>{info.preview}</code>{info.source === "server environment" && <span className="wp-muted"> (from the server environment)</span>}</> : <span className="wp-muted">Not set</span>}
-        {canKeys && info.set && info.source === "admin" && <button type="button" className="wp-link" style={{ marginLeft: 8, background: "none", border: 0, cursor: "pointer", color: "#d63638" }} onClick={() => { if (window.confirm(`Remove the saved ${label}?`)) save({ [field]: null }); }}>Remove</button>}
+        {canKeys && info.set && info.source === "admin" && <button type="button" className="wp-link" style={{ marginLeft: 8, background: "none", border: 0, cursor: "pointer", color: "#d63638" }} onClick={async () => { if (await confirmDialog({ title: `Remove the saved ${label}?`, confirmLabel: "Remove", danger: true })) save({ [field]: null }); }}>Remove</button>}
       </div>
       {canKeys ? <input className="wp-input" type="password" autoComplete="new-password" style={{ width: "100%" }} placeholder={info.set ? "Paste a new one to replace it" : "Paste it here"} value={value} onChange={(e) => setValue(e.target.value)} /> : <p className="wp-small wp-muted">Only staff who can manage settings can change this.</p>}
       <p className="wp-small wp-muted" style={{ marginTop: 4 }}>{help}</p>
@@ -483,7 +487,7 @@ function SettingsBox({ canEdit, canKeys, onSaved }) {
 
   return (
     <Postbox title="Settings & keys">
-      {keyRow("Tripo API key", v.tripoKey, newKey, setNewKey, "tripoKey", <>Makes 3D models from your product photos (about 30–40 Tripo API credits each). Get it at <a className="wp-link" href="https://developers.tripo3d.ai/en/keys" target="_blank" rel="noreferrer">developers.tripo3d.ai</a> — website plan credits don’t work here.</>)}
+      {keyRow("Tripo API key", v.tripoKey, newKey, setNewKey, "tripoKey", <>Makes 3D models from your product photos (about 30–40 Tripo API credits each). Get it at {/* Third-party site (Tripo) that cannot be framed: opens in its own tab. */}<OffsiteLink className="wp-link" href="https://developers.tripo3d.ai/en/keys" rel="noreferrer">developers.tripo3d.ai</OffsiteLink> — website plan credits don’t work here.</>)}
       {keyRow("3D service token", v.serviceToken, newToken, setNewToken, "serviceToken", "Access token for the OFFCUT 3D service. Needed for everything, including Upload .glb.")}
       <div className="wp-field" style={{ marginBottom: 12 }}>
         <label className="wp-label">3D service address</label>
@@ -491,9 +495,9 @@ function SettingsBox({ canEdit, canKeys, onSaved }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <div className="wp-field"><label className="wp-label">Models made at once</label>
-          <select className="wp-select" disabled={!canEdit} value={f.maxRunning} onChange={(e) => setF({ ...f, maxRunning: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+          <ThemedSelect className="wp-select" disabled={!canEdit} value={f.maxRunning} onChange={(e) => setF({ ...f, maxRunning: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}</ThemedSelect></div>
         <div className="wp-field"><label className="wp-label">Default quality</label>
-          <select className="wp-select" disabled={!canEdit} value={f.defaultQuality} onChange={(e) => setF({ ...f, defaultQuality: e.target.value })}><option value="detailed">Detailed</option><option value="standard">Standard (fewer credits)</option></select></div>
+          <ThemedSelect className="wp-select" disabled={!canEdit} value={f.defaultQuality} onChange={(e) => setF({ ...f, defaultQuality: e.target.value })}><option value="detailed">Detailed</option><option value="standard">Standard (fewer credits)</option></ThemedSelect></div>
       </div>
       <label className="wp-small" style={{ display: "flex", alignItems: "center", gap: 6, margin: "10px 0" }}>
         <input type="checkbox" disabled={!canEdit} checked={f.autoHang} onChange={(e) => setF({ ...f, autoHang: e.target.checked })} /> Hang new models on the rack when they’re ready

@@ -11,6 +11,7 @@ import {
   SkeletonRows, SelectAllBox, Drawer, DangerLink, KV, formatDateTime,
 } from "../contact/_shared/inbox-ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const API = "/api/admin/corporate-gifting-inquiries";
 
@@ -161,11 +162,11 @@ function GiftingDrawer({ inquiry, onClose, onSaved, onTrash, onRestore, onDelete
               <div className="wp-label">Logo files ({inquiry.logos.length})</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8 }}>
                 {inquiry.logos.map((l, i) => (
-                  <a
+                  <PreviewLink
                     key={i}
                     href={l.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    title={l.name || `Logo ${i + 1}`}
+                    filename={l.name || undefined}
                     style={{ aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde", background: "#f6f7f7", display: "flex", alignItems: "center", justifyContent: "center" }}
                   >
                     {isImage(l.url) ? (
@@ -175,7 +176,7 @@ function GiftingDrawer({ inquiry, onClose, onSaved, onTrash, onRestore, onDelete
                         <FileText className="w-5 h-5" aria-hidden="true" style={{ marginBottom: 4 }} />{l.name}
                       </span>
                     )}
-                  </a>
+                  </PreviewLink>
                 ))}
               </div>
             </div>
@@ -185,9 +186,9 @@ function GiftingDrawer({ inquiry, onClose, onSaved, onTrash, onRestore, onDelete
               <div className="wp-label">Reference images ({inquiry.referenceImages.length})</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8 }}>
                 {inquiry.referenceImages.map((u, i) => (
-                  <a key={i} href={u} target="_blank" rel="noopener noreferrer" style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
+                  <PreviewLink key={i} href={u} title={`Reference image ${i + 1}`} style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
                     <img src={u} alt={`Reference ${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  </a>
+                  </PreviewLink>
                 ))}
               </div>
             </div>

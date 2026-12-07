@@ -1072,6 +1072,7 @@ p.mk-check-done.mk-check-done.mk-check-done { display: flex; align-items: center
 .mk-color-swatch::-webkit-color-swatch-wrapper { padding: 0; }
 .mk-color-swatch::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .mk-color-swatch:focus-visible { outline: none; box-shadow: var(--mk-ring); }
+button.mk-color-swatch { background-clip: content-box; }
 .mk-logo-preview {
   display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 10px;
   border: 1px dashed var(--mk-border-strong); border-radius: 0; background: var(--mk-subtle);

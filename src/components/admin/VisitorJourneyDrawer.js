@@ -11,6 +11,7 @@ import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, LogOut, User, X } fr
 import { Notice } from "@/components/admin/ui";
 import { formatCurrency } from "@/lib/currency";
 import { JOURNEY_STEPS, journeyProgress, progressSentence, leftSiteLine, errorWords, cartScopedEvents } from "@/lib/journeyStage";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // Explicit colours: inside the admin the Tailwind white/gray tokens follow the storefront theme.
 const WP = {
@@ -121,7 +122,7 @@ function PageStep({ pv, n, highlight, ctx }) {
           <span className={`${WP.muted} max-sm:hidden`}>Step {n} </span>
           <span className="sm:hidden font-semibold">{n} · </span>
           <b>{label}</b>{" "}
-          <a href={pv.path} target="_blank" rel="noopener noreferrer" className="text-[#2271b1] hover:text-[#135e96] break-all">{pv.path}</a>
+          <PreviewLink href={pv.path} title={label || "Visited page"} className="text-[#2271b1] hover:text-[#135e96] break-all">{pv.path}</PreviewLink>
         </span>
         <span className={`${WP.muted} shrink-0 text-[12px] sm:text-[13px]`}>{fmtTime(pv.enteredAt)}</span>
       </div>

@@ -8,6 +8,7 @@ import { Upload, X, Check, AlertCircle, ArrowRight, Loader2, FileText, Gift } fr
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import { withSectionDefaults } from "@/lib/section-defaults";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DatePicker from "@/components/ui/DatePicker";
 
 // Builder repeaters store [{ label }]; accept plain strings too.
 const toList = (value) =>
@@ -343,7 +344,7 @@ export default function CorporateGiftingForm(props) {
                   </ThemedSelect>
                 </Field>
                 <Field label="Required delivery date">
-                  <input type="date" name="deliveryDate" value={form.deliveryDate} onChange={change} className={inputClass} />
+                  <DatePicker name="deliveryDate" value={form.deliveryDate} onChange={change} className={inputClass} />
                 </Field>
               </div>
 

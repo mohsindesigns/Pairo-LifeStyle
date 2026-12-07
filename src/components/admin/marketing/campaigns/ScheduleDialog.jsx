@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, FlaskConical, Globe2 } from "lucide-react";
 import { Button, Field, Modal, formatNumber, formatRelative } from "@/components/admin/marketing/ui";
 import { formatWhen, timeZoneInfo, toLocalInput } from "./utils";
+import DateTimePicker from "@/components/ui/DateTimePicker";
 
 function at(daysAhead, hour, minute = 0) {
   const d = new Date();
@@ -81,8 +82,7 @@ export default function ScheduleDialog({ open, onClose, onConfirm, busy, recipie
     >
       <div className="mk-stack" style={{ gap: 14 }}>
         <Field label="Send on" required error={touched || value ? error : undefined} hint={valid ? `${formatWhen(date)} · ${formatRelative(date)}` : undefined}>
-          <input
-            type="datetime-local"
+          <DateTimePicker
             className="mk-input"
             value={value}
             min={min}

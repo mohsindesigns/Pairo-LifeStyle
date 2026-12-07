@@ -12,6 +12,7 @@ import {
   SkeletonRows, SelectAllBox, Drawer, DangerLink, KV, formatDateTime,
 } from "../contact/_shared/inbox-ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const API = "/api/admin/custom-jacket-inquiries";
 
@@ -222,9 +223,9 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
         <Postbox title={`Reference images (${inquiry.referenceImages.length})`} id="jacket-images">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8 }}>
             {inquiry.referenceImages.map((url, i) => (
-              <a key={i} href={url} target="_blank" rel="noopener noreferrer" style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
+              <PreviewLink key={i} href={url} title={`Reference image ${i + 1}`} style={{ display: "block", aspectRatio: "1 / 1", overflow: "hidden", border: "1px solid #dcdcde" }}>
                 <img src={url} alt={`Reference ${i + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              </a>
+              </PreviewLink>
             ))}
           </div>
         </Postbox>

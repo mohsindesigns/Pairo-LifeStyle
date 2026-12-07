@@ -15,6 +15,7 @@ import EmailPreview, { DeviceToggle } from "./EmailPreview";
 import TimelineChart from "./TimelineChart";
 import { formatWhen, pct } from "./utils";
 import "./campaigns.css";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const RECIPIENT_TABS = [
   { id: "all", label: "All" },
@@ -303,7 +304,8 @@ export default function CampaignReport({ id }) {
                         <tr key={l.url}>
                           <td>
                             <div className="mkc-link-url">
-                              <a className="mkc-link-a" href={l.url} target="_blank" rel="noopener noreferrer" title={l.url}>{shortUrl(l.url)}</a>
+                              {/* Our own pages open in the preview panel; another site gets the panel's "open the site" hand-off. */}
+                              <PreviewLink className="mkc-link-a" href={l.url} title={shortUrl(l.url)}>{shortUrl(l.url)}</PreviewLink>
                               <div className="mkc-share" aria-hidden="true"><span style={{ width: `${Math.max(2, l.share)}%` }} /></div>
                             </div>
                           </td>

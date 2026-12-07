@@ -17,6 +17,8 @@ import { Page, PageHeader, Postbox, Skeleton, Notice } from "@/components/admin/
 import { usePopup } from "@/context/PopupContext";
 import { useRBAC } from "@/hooks/useRBAC";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import ColorPicker from "@/components/ui/ColorPicker";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 // Read a JSON error message from a failed response, falling back to `fallback`.
 async function errorMessage(res, fallback) {
@@ -258,8 +260,7 @@ export default function AppearanceManagement() {
         className="relative w-[30px] h-[30px] max-[782px]:w-10 max-[782px]:h-10 border border-[#8c8f94] rounded-[3px] overflow-hidden shrink-0 focus-within:shadow-[0_0_0_2px_#2271b1]"
         style={{ backgroundColor: value }}
       >
-        <input
-          type="color"
+        <ColorPicker
           value={/^#[0-9a-f]{6}$/i.test(value || "") ? value : "#000000"}
           onChange={(e) => setEditingTheme({...editingTheme, config: {...editingTheme.config, colors: {...editingTheme.config.colors, [key]: e.target.value}}})}
           disabled={readOnly}
@@ -402,9 +403,9 @@ export default function AppearanceManagement() {
              </div>
              <ul className="m-0 p-0 list-none" style={{ marginTop: 8 }}>
                 <li>
-                  <a href="/" target="_blank" rel="noopener noreferrer" className="wp-link inline-flex items-center gap-2 min-h-[36px] hover:underline">
+                  <PreviewLink href="/" title="Store" className="wp-link inline-flex items-center gap-2 min-h-[36px] hover:underline">
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> Visit site
-                  </a>
+                  </PreviewLink>
                 </li>
              </ul>
           </Postbox>

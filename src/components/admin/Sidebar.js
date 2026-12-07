@@ -20,10 +20,14 @@ import {
   Truck,
   Mail,
   LogOut,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { can } from "@/lib/rbac";
 import { visibleModules as visibleTrashModules } from "@/app/admin/trash/trashModules";
+import { MENU_BUTTON_ID, SIDEBAR_ID, setMenuFolded } from "./adminNav";
 
 // WordPress-style admin menu (matches the approved mockup): flat top-level items, the current
 // one highlighted with its submenu open underneath, other items show their submenu as a flyout
@@ -171,8 +175,6 @@ export function resolveActive(pathname, menus = MENUS) {
   return best;
 }
 
-const isMobileWidth = () => typeof window !== "undefined" && window.matchMedia("(max-width: 781px)").matches;
-
 // Reads ?view= for the affiliate sub-links (useSearchParams needs its own Suspense boundary).
 function AffiliateLinks({ onAffiliates, linkClass }) {
   const searchParams = useSearchParams();
@@ -186,7 +188,13 @@ function AffiliateLinks({ onAffiliates, linkClass }) {
   });
 }
 
-export default function AdminSidebar({ open = false, onClose }) {
+/**
+ * The admin menu. `mode` comes from AdminLayoutClient (see adminNav.js):
+ *   "full"   160px menu: the current menu's submenu open in place, others as hover/focus flyouts
+ *   "rail"   36px icon-only menu: every menu's submenu is a flyout, the current icon highlighted
+ *   "drawer" off-canvas panel opened by the top bar's Menu button: submenus are tap accordions
+ */
+export default function AdminSidebar({ open = false, onClose, mode = "full", canFold = false, folded = false }) {
   const pathname = usePathname() || "";
   const { data: session } = useSession();
   const user = session?.user;
@@ -201,16 +209,26 @@ export default function AdminSidebar({ open = false, onClose }) {
 
   const active = resolveActive(pathname);
 
-  // Mobile drawer: which non-current menu is expanded in place (tap to open, like WordPress)
-  const [expanded, setExpanded] = useState("");
-  // Desktop flyout for a non-current menu: { id, top } (fixed position so the scrolling menu can't clip it)
+  const isDrawer = mode === "drawer";
+  const isRail = mode === "rail";
+  const menuWidth = isRail ? 36 : 160;
+
+  // Drawer accordion: which menu is expanded. null = the current menu (default), "" = none.
+  const [expanded, setExpanded] = useState(null);
+  // Flyout submenu: { id, top } (fixed position so the scrolling menu can't clip it)
   const [flyout, setFlyout] = useState(null);
   const closeTimer = useRef(null);
+  const asideRef = useRef(null);
 
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
-    setExpanded("");
+    setExpanded(null);
+    setFlyout(null);
+  }
+  const [lastMode, setLastMode] = useState(mode);
+  if (lastMode !== mode) {
+    setLastMode(mode);
     setFlyout(null);
   }
 
@@ -228,38 +246,83 @@ export default function AdminSidebar({ open = false, onClose }) {
     return () => { cancelled = true; };
   }, [canOrders, pathname]);
 
-  // Close the mobile drawer whenever navigation happens
+  // Close the drawer whenever navigation happens
   useEffect(() => {
     if (open && typeof onClose === "function") onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
-  // Escape closes the mobile drawer
+  // Drawer open: Escape closes it, and Tab cycles through the Menu button and the drawer only
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
-      if (e.key === "Escape" && typeof onClose === "function") onClose();
+      if (e.key === "Escape") {
+        if (typeof onClose === "function") onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !asideRef.current) return;
+      const items = [document.getElementById(MENU_BUTTON_ID), ...asideRef.current.querySelectorAll("a[href], button:not([disabled])")]
+        .filter((el) => el && el.tabIndex >= 0 && el.getClientRects().length > 0);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const inside = items.includes(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const showFlyout = (id, el) => {
-    if (isMobileWidth()) return;
+  // Drawer focus: into the menu when it opens (the current page's link), back to the Menu button when it closes
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (open) {
+      wasOpen.current = true;
+      const target = aside?.querySelector('a[aria-current="page"]') || aside?.querySelector("a[href], button");
+      target?.focus();
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
+      const focused = document.activeElement;
+      if (!focused || focused === document.body || aside?.contains(focused)) {
+        document.getElementById(MENU_BUTTON_ID)?.focus();
+      }
+    }
+  }, [open]);
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  const showFlyout = (id, li) => {
+    if (isDrawer || !li) return;
     clearTimeout(closeTimer.current);
-    const r = el.getBoundingClientRect();
-    setFlyout({ id, top: r.top });
+    setFlyout({ id, top: li.getBoundingClientRect().top });
+  };
+  const hideFlyout = () => {
+    clearTimeout(closeTimer.current);
+    setFlyout(null);
   };
   const hideFlyoutSoon = () => {
     clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setFlyout(null), 120);
   };
-  const keepFlyout = () => clearTimeout(closeTimer.current);
+  // Keep a flyout that would run past the bottom of the window inside it
+  const placeFlyout = (node) => {
+    if (!node) return;
+    const r = node.getBoundingClientRect();
+    const maxTop = window.innerHeight - r.height - 4;
+    if (r.top > maxTop) node.style.top = `${Math.max(4, maxTop)}px`;
+  };
 
   const subLinkClass = (on) =>
-    `block py-2.5 md:py-[5px] pl-11 md:pl-[34px] pr-3 text-[14px] md:text-[13px] leading-5 ${on ? "text-white font-semibold" : "text-[#c3c4c7] hover:text-[#72aee6]"}`;
+    `block ${isDrawer ? "py-2.5 pl-11 text-[14px]" : "py-[5px] pl-[34px] text-[13px]"} pr-3 leading-5 ${on ? "text-white font-semibold" : "text-[#c3c4c7] hover:text-[#72aee6]"} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#72aee6]`;
   const flyLinkClass = (on) =>
-    `block px-3 py-[6px] text-[13px] leading-5 ${on ? "text-white font-semibold" : "text-[#c3c4c7] hover:text-[#72aee6]"}`;
+    `block px-3 py-[6px] text-[13px] leading-5 ${on ? "text-white font-semibold" : "text-[#c3c4c7] hover:text-[#72aee6]"} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#72aee6]`;
 
   const visibleMenus = MENUS.map((m) => {
     if (m.affiliates) return has(m.perm) ? { ...m, links: null } : null;
@@ -284,72 +347,137 @@ export default function AdminSidebar({ open = false, onClose }) {
       })
     );
 
-  const flyMenu = flyout && visibleMenus.find((m) => m.id === flyout.id);
+  // In the drawer, following any link closes it (also covers ?view= links that keep the same path)
+  const closeOnLink = (e) => {
+    if (isDrawer && typeof onClose === "function" && e.target.closest?.("a[href]")) onClose();
+  };
+
+  const focusRing = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#72aee6]";
+  const sideButton = `flex items-center gap-2 w-full text-[#c3c4c7] hover:text-[#72aee6] transition-colors ${isDrawer ? "min-h-10 px-4 text-[14px]" : isRail ? "min-h-[34px] justify-center" : "min-h-[30px] px-[12px] text-[13px]"} ${focusRing}`;
 
   return (
     <>
-      {/* Mobile backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className={`fixed inset-x-0 top-11 bottom-0 bg-black/50 z-[90] md:hidden transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0 pointer-events-none"}`}
-      />
+      {/* Drawer backdrop (only shown in drawer mode, see admin-shell.css) */}
+      <div aria-hidden="true" onClick={onClose} className={`adm-backdrop ${open ? "is-open" : ""}`} />
       <aside
-        id="admin-sidebar"
+        id={SIDEBAR_ID}
+        ref={asideRef}
         aria-label="Admin navigation"
-        className={`w-[min(260px,85vw)] md:w-[160px] bg-[#1d2327] text-[#f0f0f1] flex flex-col fixed left-0 top-11 md:top-0 h-[calc(100dvh-2.75rem)] md:h-screen z-[95] md:z-50 font-sans select-none shrink-0 transition-transform duration-200 ease-out ${open ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0 md:shadow-none"}`}
+        onClick={closeOnLink}
+        className={`adm-sidebar ${open ? "is-open" : ""} bg-[#1d2327] text-[#f0f0f1] font-sans select-none`}
       >
-        <div className="flex-1 overflow-y-auto admin-menu-scroll pt-3 pb-6" onScroll={() => setFlyout(null)}>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden admin-menu-scroll pt-3 pb-6" onScroll={() => setFlyout(null)}>
           <nav aria-label="Main menu">
             <ul className="m-0 p-0 list-none">
               {visibleMenus.map((m) => {
                 const Icon = m.icon;
                 const isCurrent = active.groupId === m.id;
-                const isExpanded = !isCurrent && expanded === m.id;
                 const firstHref = m.affiliates ? "/admin/affiliates" : m.links[0].href;
                 const count = badgeCount(m);
                 const hasSub = m.affiliates || m.links.length > 1;
+                const subId = `admin-submenu-${m.id}`;
+
+                // full: flyout for other menus with a submenu; rail: flyout for every menu (its name + submenu)
+                const canFly = !isDrawer && (isRail || (hasSub && !isCurrent));
+                const flyOpen = canFly && flyout?.id === m.id;
+                const drawerOpen = isDrawer && hasSub && (expanded === null ? isCurrent : expanded === m.id);
+                const inlineOpen = hasSub && (isDrawer ? drawerOpen : !isRail && isCurrent);
+
+                const rowClass = `relative flex items-center w-full leading-[18px] text-left ${isDrawer
+                  ? "gap-2 min-h-11 px-4 text-[15px]"
+                  : isRail
+                    ? "justify-center h-[34px] px-0"
+                    : "gap-2 min-h-[34px] px-[10px] text-[14px]"} ${isCurrent
+                  ? "bg-[#2271b1] text-white"
+                  : flyOpen
+                    ? "bg-[#2c3338] text-[#72aee6]"
+                    : "text-[#f0f0f1] hover:bg-[#2c3338] hover:text-[#72aee6]"} ${focusRing}`;
+
+                const rowContent = (
+                  <>
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${isCurrent ? "opacity-100" : "opacity-60"}`} aria-hidden="true" />
+                    <span className={isRail ? "sr-only" : "flex-1 min-w-0 truncate"}>{m.title}</span>
+                    {count > 0 && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={`rounded-full bg-[#d63638] text-white font-bold text-center ${isRail ? "absolute top-[1px] right-[1px] min-w-[14px] h-[14px] px-[3px]" : "min-w-[18px] h-[18px] px-[5px] text-[10px] leading-[18px]"}`}
+                          style={isRail ? { fontSize: 9, lineHeight: "14px" } : undefined}
+                        >
+                          {count > 99 ? "99+" : count}
+                        </span>
+                        <span className="sr-only">, {count} pending</span>
+                      </>
+                    )}
+                    {isDrawer && hasSub && (
+                      <ChevronDown className={`adm-sub-chevron ${drawerOpen ? "is-open" : ""} w-4 h-4 shrink-0 opacity-70`} aria-hidden="true" />
+                    )}
+                    {/* WordPress's little arrow pointing at the content for the current menu */}
+                    {isCurrent && !isDrawer && (
+                      <span aria-hidden="true" className="absolute right-0 top-1/2 -translate-y-1/2 border-y-[8px] border-y-transparent border-r-[8px] border-r-[#f0f0f1]" />
+                    )}
+                  </>
+                );
+
                 return (
                   <li
                     key={m.id}
                     className={m.sepBefore ? "mt-3" : ""}
-                    onMouseEnter={(e) => { if (!isCurrent && hasSub) showFlyout(m.id, e.currentTarget); }}
-                    onMouseLeave={hideFlyoutSoon}
+                    onMouseEnter={canFly ? (e) => showFlyout(m.id, e.currentTarget) : undefined}
+                    onMouseLeave={canFly ? hideFlyoutSoon : undefined}
+                    onBlur={canFly ? (e) => { if (flyOpen && !e.currentTarget.contains(e.relatedTarget)) hideFlyout(); } : undefined}
+                    onKeyDown={canFly ? (e) => {
+                      if (e.key === "Escape" && flyOpen) {
+                        hideFlyout();
+                        e.currentTarget.querySelector("a")?.focus();
+                      }
+                    } : undefined}
                   >
-                    <Link
-                      href={firstHref}
-                      aria-current={isCurrent && active.href === firstHref ? "page" : undefined}
-                      aria-haspopup={hasSub && !isCurrent ? "true" : undefined}
-                      onClick={(e) => {
-                        // Mobile: first tap on another section opens its submenu instead of navigating
-                        if (!isCurrent && hasSub && isMobileWidth() && expanded !== m.id) {
-                          e.preventDefault();
-                          setExpanded(m.id);
-                        }
-                      }}
-                      onFocus={(e) => { if (!isCurrent && hasSub) showFlyout(m.id, e.currentTarget.parentElement); }}
-                      className={`relative flex items-center gap-2 min-h-11 md:min-h-[34px] px-4 md:px-[10px] text-[15px] md:text-[14px] leading-[18px] ${isCurrent
-                        ? "bg-[#2271b1] text-white"
-                        : flyout?.id === m.id
-                          ? "bg-[#2c3338] text-[#72aee6]"
-                          : "text-[#f0f0f1] hover:bg-[#2c3338] hover:text-[#72aee6]"}`}
-                    >
-                      <Icon className={`w-[18px] h-[18px] shrink-0 ${isCurrent ? "opacity-100" : "opacity-60"}`} aria-hidden="true" />
-                      <span className="truncate">{m.title}</span>
-                      {count > 0 && (
-                        <span className="ml-auto min-w-[18px] h-[18px] px-[5px] rounded-full bg-[#d63638] text-white text-[10px] font-bold leading-[18px] text-center" aria-label={`${count} pending`}>
-                          {count > 99 ? "99+" : count}
-                        </span>
-                      )}
-                      {/* WordPress's little arrow pointing at the content for the current menu */}
-                      {isCurrent && (
-                        <span aria-hidden="true" className="hidden md:block absolute right-0 top-1/2 -translate-y-1/2 border-y-[8px] border-y-transparent border-r-[8px] border-r-[#f0f0f1]" />
-                      )}
-                    </Link>
-                    {(isCurrent || isExpanded) && hasSub && (
-                      <div className="bg-[#2c3338] py-[7px]">
+                    {isDrawer && hasSub ? (
+                      // No hover on touch: tapping a menu opens / closes its submenu in place (accordion)
+                      <button
+                        type="button"
+                        aria-expanded={drawerOpen}
+                        aria-controls={subId}
+                        onClick={() => setExpanded(drawerOpen ? "" : m.id)}
+                        className={rowClass}
+                      >
+                        {rowContent}
+                      </button>
+                    ) : (
+                      <Link
+                        href={firstHref}
+                        aria-current={isCurrent && active.href === firstHref ? "page" : undefined}
+                        aria-expanded={canFly && hasSub ? flyOpen : undefined}
+                        aria-controls={flyOpen && hasSub ? subId : undefined}
+                        onFocus={canFly ? (e) => showFlyout(m.id, e.currentTarget.parentElement) : undefined}
+                        className={rowClass}
+                      >
+                        {rowContent}
+                      </Link>
+                    )}
+
+                    {inlineOpen && (
+                      <div id={subId} className="bg-[#2c3338] py-[7px]">
                         {renderSubLinks(m, subLinkClass)}
                       </div>
+                    )}
+
+                    {/* Hover / focus flyout (WordPress style). position:fixed escapes the scrolling menu;
+                        it stays inside this <li> so hovering it keeps it open and Tab reaches its links. */}
+                    {flyOpen && (
+                      <>
+                        <span aria-hidden="true" className="adm-flyout-arrow" style={{ left: menuWidth - 8, top: flyout.top + 9 }} />
+                        <div id={hasSub ? subId : undefined} ref={placeFlyout} className="adm-flyout" style={{ left: menuWidth, top: flyout.top }}>
+                          {isRail && (
+                            // The menu's name, hidden from the icon rail; the icon link above is the accessible one
+                            <Link href={firstHref} tabIndex={-1} aria-hidden="true" className="block px-3 pt-[3px] pb-[6px] text-[14px] leading-5 font-semibold text-white hover:text-[#72aee6]">
+                              {m.title}
+                            </Link>
+                          )}
+                          {hasSub && renderSubLinks(m, flyLinkClass)}
+                        </div>
+                      </>
                     )}
                   </li>
                 );
@@ -358,38 +486,31 @@ export default function AdminSidebar({ open = false, onClose }) {
           </nav>
         </div>
 
-        <div className="p-3 border-t border-white/5 shrink-0 bg-[#1d2327]">
+        <div className="py-2 border-t border-white/5 shrink-0 bg-[#1d2327]">
+          {canFold && (
+            <button
+              type="button"
+              onClick={() => setMenuFolded(!folded)}
+              aria-expanded={!folded}
+              aria-controls={SIDEBAR_ID}
+              className={sideButton}
+            >
+              <span className="flex items-center justify-center w-[18px] h-[18px] rounded-full border border-current opacity-80 shrink-0" aria-hidden="true">
+                {folded ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}
+              </span>
+              <span className={isRail ? "sr-only" : ""}>Collapse menu</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/" })}
-            className="flex items-center gap-2 min-h-10 md:min-h-0 text-[#c3c4c7] hover:text-[#72aee6] transition-colors text-[14px] md:text-[13px] w-full px-1"
+            className={sideButton}
           >
-            <LogOut className="w-4 h-4 opacity-60" aria-hidden="true" />
-            Log Out
+            <LogOut className="w-4 h-4 opacity-60 shrink-0" aria-hidden="true" />
+            <span className={isRail ? "sr-only" : ""}>Log Out</span>
           </button>
         </div>
-
-        <style jsx global>{`
-          .admin-menu-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
-          .admin-menu-scroll::-webkit-scrollbar { width: 6px; }
-          .admin-menu-scroll::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.15); border-radius: 10px; }
-        `}</style>
       </aside>
-
-      {/* Desktop hover flyout for a non-current menu (WordPress style) */}
-      {flyMenu && (
-        <div
-          role="menu"
-          aria-label={`${flyMenu.title} submenu`}
-          onMouseEnter={keepFlyout}
-          onMouseLeave={hideFlyoutSoon}
-          className="hidden md:block fixed left-[160px] z-[96] min-w-[180px] bg-[#2c3338] py-[7px] shadow-[0_3px_5px_rgba(0,0,0,.2)]"
-          style={{ top: flyout.top }}
-        >
-          <span aria-hidden="true" className="absolute -left-[8px] top-[9px] border-y-[8px] border-y-transparent border-r-[8px] border-r-[#2c3338]" />
-          {renderSubLinks(flyMenu, flyLinkClass)}
-        </div>
-      )}
     </>
   );
 }

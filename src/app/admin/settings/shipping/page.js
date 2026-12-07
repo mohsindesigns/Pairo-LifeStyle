@@ -13,6 +13,7 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import ShippingTaxTabs from "@/components/admin/settings/ShippingTaxTabs";
 import { normalizeMethodSettings, validateConditions } from "./methodSettings";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import DateTimePicker from "@/components/ui/DateTimePicker";
 
 // ─── Shared WordPress input styles ─────────────────────────────────────────────
 const inp  = "wp-input wp-full";
@@ -338,12 +339,12 @@ function ConditionsEditor({ conditions, onChange }) {
       {editable.length === 0 && <p className="wp-muted" style={{ margin: "4px 0 8px" }}>No conditions: offered for every order in this zone.</p>}
       {editable.map((c, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2 mb-2">
-          <select aria-label="Condition" className="wp-select" value={c.type} onChange={e => update(i, { type: e.target.value })}>
+          <ThemedSelect aria-label="Condition" className="wp-select" value={c.type} onChange={e => update(i, { type: e.target.value })}>
             {CONDITION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-          <select aria-label="Comparison" className="wp-select" value={c.operator} onChange={e => update(i, { operator: e.target.value })}>
+          </ThemedSelect>
+          <ThemedSelect aria-label="Comparison" className="wp-select" value={c.operator} onChange={e => update(i, { operator: e.target.value })}>
             {CONDITION_OPS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </ThemedSelect>
           <input
             aria-label={c.type === "subtotal" ? "Amount ($)" : "Number of items"}
             type="number" min="0" step={c.type === "subtotal" ? "0.01" : "1"}
@@ -435,10 +436,10 @@ function MethodModal({ zoneId, initial, onClose, onSaved }) {
 
           {/* Schedule & status */}
           <FRow label="Active from" htmlFor="method-from">
-            <input id="method-from" type="datetime-local" className={inp} value={m.activeFrom || ""} onChange={e => set("activeFrom", e.target.value)} />
+            <DateTimePicker id="method-from" className={inp} value={m.activeFrom || ""} onChange={e => set("activeFrom", e.target.value)} />
           </FRow>
           <FRow label="Active until" htmlFor="method-until">
-            <input id="method-until" type="datetime-local" className={inp} value={m.activeUntil || ""} onChange={e => set("activeUntil", e.target.value)} />
+            <DateTimePicker id="method-until" className={inp} value={m.activeUntil || ""} onChange={e => set("activeUntil", e.target.value)} />
           </FRow>
           <FRow label="Sort order" htmlFor="method-sort">
             <input id="method-sort" type="number" className={inp} style={{ maxWidth: 120 }} value={m.sortOrder ?? 0} onChange={e => set("sortOrder", Number(e.target.value))} />
@@ -984,9 +985,9 @@ function ShippingTester() {
       <p style={{ margin: "0 0 8px" }}>See exactly which shipping options checkout offers for an address and cart. Nothing is saved.</p>
       <form onSubmit={run} className="grid grid-cols-2 sm:grid-cols-[2.2fr_1fr_1fr_1fr_0.8fr_auto] gap-2 items-end">
         <label className="col-span-2 sm:col-span-1"><span className={l}>Country</span>
-          <select value={f.country} onChange={setField("country")} className="wp-select wp-full">
+          <ThemedSelect value={f.country} onChange={setField("country")} className="wp-select wp-full">
             {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
-          </select>
+          </ThemedSelect>
         </label>
         <label><span className={l}>State</span><input value={f.state} onChange={setField("state")} placeholder="e.g. CA" className="wp-input wp-full" /></label>
         <label><span className={l}>Postcode</span><input value={f.zip} onChange={setField("zip")} placeholder="e.g. 90210" className="wp-input wp-full" /></label>

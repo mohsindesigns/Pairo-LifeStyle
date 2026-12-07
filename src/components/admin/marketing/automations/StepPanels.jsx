@@ -20,6 +20,7 @@ import { RecoveryWarning } from "./shared";
 import { emailsBefore } from "./tree-ops";
 import Select from "@/components/ui/Select";
 import ComboInput from "@/components/ui/ComboInput";
+import TimePicker from "@/components/ui/TimePicker";
 
 export function IssueList({ errors = [], warnings = [] }) {
   if (!errors.length && !warnings.length) return null;
@@ -275,7 +276,7 @@ function WaitPanel({ node, setConfig, canEdit }) {
           </fieldset>
           <div className="mkf-inline">
             <Field label="At" required>
-              <input className="mk-input" type="time" value={c.time || ""} disabled={!canEdit} onChange={(e) => setConfig({ time: e.target.value })} />
+              <TimePicker className="mk-input" value={c.time || ""} disabled={!canEdit} onChange={(e) => setConfig({ time: e.target.value })} />
             </Field>
             <Field label="Time zone">
               <Select className="mk-select" value={c.timezone || DEFAULT_TIMEZONE} disabled={!canEdit} onChange={(e) => setConfig({ timezone: e.target.value })}>

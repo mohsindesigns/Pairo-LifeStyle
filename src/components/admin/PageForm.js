@@ -68,6 +68,7 @@ import { useRBAC } from "@/hooks/useRBAC";
 import { planTemplateChange } from "./builder/templateChange";
 import * as LucideIcons from "lucide-react";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { PreviewLink } from "@/components/ui/preview-panel";
 
 const QuillEditor = dynamic(() => import("@/components/admin/QuillEditor"), { ssr: false });
 
@@ -845,7 +846,7 @@ export default function PageForm({ pageId }) {
                   <div className="flex flex-wrap justify-between items-center gap-2" style={{ padding: "10px 12px 2px" }}>
                      <button type="button" onClick={() => handleSave(null, { status: "Draft" })} disabled={saving || isTrashed} className="wp-btn">Save Draft</button>
                      {!isNewPage && page.slug && (
-                        <Link href={page.slug === 'home' ? '/' : `/${page.slug}`} target="_blank" rel="noopener noreferrer" className="wp-btn">{page.status === "Published" ? "View Page" : "Preview"}</Link>
+                        <PreviewLink href={page.slug === 'home' ? '/' : `/${page.slug}`} title={page.title || "Page"} className="wp-btn">{page.status === "Published" ? "View Page" : "Preview"}</PreviewLink>
                      )}
                   </div>
                   <div className="wp-misc">

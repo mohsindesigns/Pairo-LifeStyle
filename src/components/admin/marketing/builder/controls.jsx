@@ -5,6 +5,7 @@
 import { useId } from "react";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { COLOR_SWATCHES, isHexColor } from "./blocks";
+import ColorPicker from "@/components/ui/ColorPicker";
 
 /** Label + control + hint + inline issues ({ level, message }[]). */
 export function EbField({ label, hint, issues, children, aside, htmlFor }) {
@@ -63,8 +64,7 @@ export function ColorField({ label, value, onChange, hint, emptyLabel = "Default
     <EbField label={label} hint={hint} htmlFor={id}>
       <div className="eb-color">
         <span className="eb-color-swatch" style={{ background: shown }}>
-          <input
-            type="color"
+          <ColorPicker
             aria-label={`${label}: pick a colour`}
             value={shown.length === 4 ? `#${shown[1]}${shown[1]}${shown[2]}${shown[2]}${shown[3]}${shown[3]}` : shown}
             onChange={(e) => onChange(e.target.value)}
