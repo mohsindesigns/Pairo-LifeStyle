@@ -9,7 +9,7 @@ describe("abandoned-cart scheduler", () => {
     vi.useFakeTimers();
     delete globalThis.__pairoAbandonedCartScheduler;
     scan = vi.fn(async () => ({ scanned: 0, sent: 0, failed: 0 }));
-    vi.doMock("@/lib/abandonedCartService", () => ({ sendAbandonedCartRecoveryEmails: scan }));
+    vi.doMock("@/lib/cartReminders/run", () => ({ runAbandonedCartEmails: scan }));
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -18,7 +18,7 @@ describe("abandoned-cart scheduler", () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    vi.doUnmock("@/lib/abandonedCartService");
+    vi.doUnmock("@/lib/cartReminders/run");
     delete globalThis.__pairoAbandonedCartScheduler;
   });
 
@@ -92,7 +92,7 @@ describe("instrumentation: when the server starts the scheduler", () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    vi.doUnmock("@/lib/abandonedCartService");
+    vi.doUnmock("@/lib/cartReminders/run");
     delete globalThis.__pairoAbandonedCartScheduler;
   });
 

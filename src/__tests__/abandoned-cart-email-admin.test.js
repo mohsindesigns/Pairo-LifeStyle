@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
+// The unsubscribe, click and restore links in the emails are signed with this (set on every real server).
+process.env.NEXTAUTH_SECRET ||= "test-secret-for-signed-email-links";
 
 // The signed-in staff member for the next request (null = signed out).
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }); // the first test loads four whole route modules
@@ -29,23 +31,34 @@ vi.mock("next-auth", () => ({
   default: () => () => {},
   getServerSession: () => Promise.resolve(session),
 }));
+// Work Next defers until after the response (recording an email click) runs straight away here.
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal()), after: (fn) => (typeof fn === "function" ? fn() : fn) }));
 vi.mock("@/lib/audit", () => ({ logAction: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/lib/email", () => ({
   isSmtpConfigured: () => true,
   getFromAddress: () => '"PAIRO Lifestyle" <test@example.invalid>',
-  sendAbandonedCartEmail: vi.fn(async (email, cart, code) => {
-    sent.push({ email, code });
-    return { messageId: "<admin-test@example.invalid>", subject: "You left something behind", accepted: [email], rejected: [], response: "250 OK" };
+  // The reminder emails go through the marketing pipeline's raw SMTP send.
+  sendMarketingTransport: vi.fn(async ({ to, subject, html }) => {
+    sent.push({ email: to, subject, html });
+    return { messageId: "<admin-test@example.invalid>", accepted: [to], rejected: [], response: "250 OK" };
   }),
+  // Pairo's earlier follow-up (only for carts its old first email went to).
+  sendAbandonedCartReminderEmail: vi.fn(async () => ({ messageId: "<legacy@example.invalid>", accepted: [], rejected: [], response: "250 OK" })),
 }));
 
 import AbandonedCart from "@/models/AbandonedCart";
 import AbandonedCartEmailLog from "@/models/AbandonedCartEmailLog";
 import Discount from "@/models/Discount";
+import Product from "@/models/Product";
+import CartReminder from "@/models/CartReminder";
+import CartReminderSettings from "@/models/CartReminderSettings";
+import MarketingSettings from "@/models/MarketingSettings";
+import EmailMessage from "@/models/EmailMessage";
 import { logAction } from "@/lib/audit";
 
 const TAG = `adm${Date.now()}`;
-const emailOf = (n) => `${TAG}-${n}@example.invalid`;
+// Not a reserved test domain: the mailer refuses those, and nothing is really sent (SMTP is mocked).
+const emailOf = (n) => `${TAG}-${n}@pairo-mail-test.com`;
 const staffId = new mongoose.Types.ObjectId().toString();
 const superAdmin = { user: { id: staffId, isStaff: true, role: { slug: "super-admin" } } };
 const viewOnly = { user: { id: staffId, isStaff: true, role: { slug: "support", permissions: { orders: ["view"] } } } };
@@ -55,10 +68,11 @@ const call = (handler, path, init, ctx) => handler(new Request(url(path), init),
 const json = (res) => res.json();
 const put = (body) => ({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
+let product = null;
 const makeCart = async (name, email, { idleMinutes = 5, extra = {} } = {}) => {
   const cart = await AbandonedCart.create({
     sessionKey: `${TAG}-${email}`,
-    items: [{ name: "Test Jacket", price: 100, quantity: 2 }],
+    items: [{ productId: product._id, name: "Test Jacket", price: 100, quantity: 2 }],
     cartSubtotal: 200,
     cartTotal: 200,
     contact: { email, firstName: name.split(" ")[0] },
@@ -72,26 +86,32 @@ const makeCart = async (name, email, { idleMinutes = 5, extra = {} } = {}) => {
 describe("admin API: abandoned-cart recovery emails", () => {
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) await mongoose.connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/pairo");
+    product = await Product.create({ name: `${TAG} Test Jacket`, price: 100, status: "Published", stock: 50 });
+    // Start like a store that has never opened the reminder emails: the starter emails are created on first use,
+    // and sending is live (SMTP is set up and Pairo's earlier emails were on).
+    await Promise.all([CartReminder.deleteMany({}), CartReminderSettings.deleteMany({}), MarketingSettings.deleteMany({})]);
   });
 
   afterAll(async () => {
     const carts = await AbandonedCart.find({ sessionKey: { $regex: TAG } }).select("_id").lean();
     await AbandonedCartEmailLog.deleteMany({ $or: [{ email: { $regex: TAG } }, { cartId: { $in: carts.map((c) => c._id) } }] });
     await Discount.deleteMany({ specificCustomerEmails: { $regex: TAG } });
+    await EmailMessage.deleteMany({ to: { $regex: TAG } });
     await AbandonedCart.deleteMany({ sessionKey: { $regex: TAG } });
+    await Product.deleteMany({ name: { $regex: TAG } });
     await mongoose.connection.close();
   });
 
   it("every route needs a signed-in staff member", async () => {
     session = null;
     const list = await import("@/app/api/admin/abandoned-carts/emails/route");
-    const settings = await import("@/app/api/admin/abandoned-carts/settings/route");
+    const settings = await import("@/app/api/admin/abandoned-carts/reminders/settings/route");
     const send = await import("@/app/api/admin/abandoned-carts/[id]/send/route");
     const scan = await import("@/app/api/admin/abandoned-carts/scan/route");
     const id = new mongoose.Types.ObjectId().toString();
     expect((await call(list.GET, "/api/admin/abandoned-carts/emails")).status).toBe(401);
-    expect((await call(settings.GET, "/api/admin/abandoned-carts/settings")).status).toBe(401);
-    expect((await call(settings.PUT, "/api/admin/abandoned-carts/settings", put({}))).status).toBe(401);
+    expect((await call(settings.GET, "/api/admin/abandoned-carts/reminders/settings")).status).toBe(401);
+    expect((await call(settings.PUT, "/api/admin/abandoned-carts/reminders/settings", put({}))).status).toBe(401);
     expect((await call(send.POST, `/api/admin/abandoned-carts/${id}/send`, { method: "POST" }, { params: Promise.resolve({ id }) })).status).toBe(401);
     expect((await call(scan.POST, "/api/admin/abandoned-carts/scan", { method: "POST" })).status).toBe(401);
   });
@@ -99,13 +119,13 @@ describe("admin API: abandoned-cart recovery emails", () => {
   it("view-only staff can read the activity but cannot change settings, send, or scan", async () => {
     session = viewOnly;
     const list = await import("@/app/api/admin/abandoned-carts/emails/route");
-    const settings = await import("@/app/api/admin/abandoned-carts/settings/route");
+    const settings = await import("@/app/api/admin/abandoned-carts/reminders/settings/route");
     const send = await import("@/app/api/admin/abandoned-carts/[id]/send/route");
     const scan = await import("@/app/api/admin/abandoned-carts/scan/route");
     const id = new mongoose.Types.ObjectId().toString();
     expect((await call(list.GET, `/api/admin/abandoned-carts/emails?search=${TAG}`)).status).toBe(200);
-    expect((await call(settings.GET, "/api/admin/abandoned-carts/settings")).status).toBe(200);
-    expect((await call(settings.PUT, "/api/admin/abandoned-carts/settings", put({ enabled: true, idleMinutes: 30, maxAgeHours: 72 }))).status).toBe(403);
+    expect((await call(settings.GET, "/api/admin/abandoned-carts/reminders/settings")).status).toBe(200);
+    expect((await call(settings.PUT, "/api/admin/abandoned-carts/reminders/settings", put({ enabled: true }))).status).toBe(403);
     expect((await call(send.POST, `/api/admin/abandoned-carts/${id}/send`, { method: "POST" }, { params: Promise.resolve({ id }) })).status).toBe(403);
     expect((await call(scan.POST, "/api/admin/abandoned-carts/scan", { method: "POST" })).status).toBe(403);
 
@@ -122,6 +142,7 @@ describe("admin API: abandoned-cart recovery emails", () => {
     await makeCart("Wendy Waiting", waitingEmail, { idleMinutes: 10 });
     await AbandonedCartEmailLog.create({ cartId: new mongoose.Types.ObjectId(), email: emailOf("tracked"), status: "sent", voucherCode: "TRACK15", voucherKind: "personal", cartTotal: 50, itemCount: 1 });
 
+    await (await import("@/lib/cartReminders/settings")).ensureSeeded();
     let mod = await import("@/app/api/admin/abandoned-carts/emails/route");
     let res = await call(mod.GET, `/api/admin/abandoned-carts/emails?search=${TAG}&limit=100`);
     expect(res.status).toBe(200);
@@ -137,12 +158,11 @@ describe("admin API: abandoned-cart recovery emails", () => {
     expect(body.counts.all).toBeGreaterThanOrEqual(body.counts.sent);
     expect(typeof body.sentLast24h).toBe("number");
 
-    expect(body.mail).toMatchObject({ smtpConfigured: true });
-    expect(body.mail.sender).toContain("test@example.invalid");
-    expect(body.settings).toMatchObject({ enabled: expect.any(Boolean), idleMinutes: expect.any(Number), maxAgeHours: expect.any(Number) });
-    expect(typeof body.scheduler.builtInScheduler).toBe("boolean");
-    expect(body.diagnostics.carts).toMatchObject({ total: expect.any(Number), eligibleNow: expect.any(Number), gaveUp: expect.any(Number) });
-    expect(body.waiting.find((w) => w.email === waitingEmail)).toMatchObject({ idleMinutes: expect.any(Number), cartTotal: 200, itemCount: 2 });
+    expect(body.status).toMatchObject({ smtpConfigured: true, deliveryMode: "live", enabled: true, idleMinutes: 30, checkIntervalMinutes: 5 });
+    expect(body.status.sendFrom).toContain("PAIRO Lifestyle");
+    // The waiting cart gets the first starter email next; the cart Pairo's earlier email went to is not in the sequence.
+    expect(body.waiting.find((w) => w.email === waitingEmail)).toMatchObject({ idleMinutes: expect.any(Number), cartTotal: 200, itemCount: 2, nextEmail: "Your cart is waiting, with 15% off", sentCount: 0 });
+    expect(body.waiting.find((w) => w.email === legacyEmail)).toBeUndefined();
 
     // A fresh server process must not add the same legacy email twice.
     vi.resetModules();
@@ -201,7 +221,7 @@ describe("admin API: abandoned-cart recovery emails", () => {
 
     const text = await res.text();
     const [head, ...lines] = text.replace(/^﻿/, "").split("\r\n");
-    expect(head).toBe("Date (UTC),Email,Name,Status,Reason,Trigger,Attempt,Voucher,Voucher type,Discount,Cart total,Items,Subject,Message ID,Mail server response,Error");
+    expect(head).toBe("Date (UTC),Email,Name,Reminder email,Status,Reason,Trigger,Attempt,Voucher,Voucher type,Discount,Cart total,Items,Subject,Test mode,Message ID,Mail server response,Error");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(emailOf("csv"));
     expect(lines[0]).toContain('"Cy, ""CSV"""'); // RFC 4180 quoting
@@ -211,18 +231,22 @@ describe("admin API: abandoned-cart recovery emails", () => {
     expect(lines[0]).not.toMatch(/(^|,)"?=HYPERLINK/);
   });
 
-  it("validates and saves the settings", async () => {
+  it("validates and saves the settings, including how emails are sent", async () => {
     session = superAdmin;
-    const { GET, PUT } = await import("@/app/api/admin/abandoned-carts/settings/route");
-    const path = "/api/admin/abandoned-carts/settings";
+    const { GET, PUT } = await import("@/app/api/admin/abandoned-carts/reminders/settings/route");
+    const path = "/api/admin/abandoned-carts/reminders/settings";
+
+    // First run carries over Pairo's earlier settings (on, 30 minutes, 72 hours = 3 days).
+    expect(await json(await call(GET, path))).toMatchObject({ settings: { enabled: true, idleMinutes: 30, stopAfterDays: 3 }, sender: { deliveryMode: "live" } });
 
     for (const bad of [
-      { enabled: true, idleMinutes: 2, maxAgeHours: 72 },
-      { enabled: true, idleMinutes: 30.5, maxAgeHours: 72 },
-      { enabled: true, idleMinutes: 30, maxAgeHours: 0 },
-      { enabled: "yes", idleMinutes: 30, maxAgeHours: 72 },
-      { enabled: true, idleMinutes: 600, maxAgeHours: 10 }, // max age must be longer than the idle time
-      {},
+      { idleMinutes: 2 },
+      { idleMinutes: 30.5 },
+      { stopAfterDays: 0 },
+      { frequency: { count: 0, days: 7 } },
+      { audience: "nobody" },
+      { exclude: ["not an address"] },
+      { sender: { fromEmail: "not-an-email" } },
     ]) {
       const res = await call(PUT, path, put(bad));
       expect(res.status, JSON.stringify(bad)).toBe(400);
@@ -230,28 +254,69 @@ describe("admin API: abandoned-cart recovery emails", () => {
     }
 
     logAction.mockClear();
-    const ok = await call(PUT, path, put({ enabled: false, idleMinutes: 45, maxAgeHours: 48 }));
+    const ok = await call(PUT, path, put({
+      enabled: false, idleMinutes: 45, stopAfterDays: 2, audience: "everyone", frequency: { count: 2, days: 10 }, exclude: ["@Example.org", "vip@shop.test"],
+      sender: { fromName: "PAIRO", replyTo: "help@shop.test", physicalAddress: "1 Main St", deliveryMode: "sandbox" },
+    }));
     expect(ok.status).toBe(200);
-    expect(await json(ok)).toMatchObject({ success: true, settings: { enabled: false, idleMinutes: 45, maxAgeHours: 48 } });
+    expect(await json(ok)).toMatchObject({
+      settings: { enabled: false, idleMinutes: 45, stopAfterDays: 2, frequency: { count: 2, days: 10 }, exclude: ["@example.org", "vip@shop.test"] },
+      sender: { fromName: "PAIRO", replyTo: "help@shop.test", physicalAddress: "1 Main St", deliveryMode: "sandbox" },
+    });
     expect(logAction).toHaveBeenCalledTimes(1);
-    expect(logAction.mock.calls[0][2]).toBe("UPDATE_ABANDONED_CART_SETTINGS");
+    expect(logAction.mock.calls[0][2]).toBe("UPDATE_CART_REMINDER_SETTINGS");
 
-    expect(await json(await call(GET, path))).toMatchObject({ settings: { enabled: false, idleMinutes: 45, maxAgeHours: 48 } });
+    // Back to the defaults the next tests expect.
+    expect((await call(PUT, path, put({ enabled: true, idleMinutes: 30, stopAfterDays: 3, frequency: { count: 5, days: 7 }, exclude: [], sender: { deliveryMode: "live" } }))).status).toBe(200);
   });
 
   it("Check now respects the on/off switch", async () => {
     session = superAdmin;
-    const { PUT } = await import("@/app/api/admin/abandoned-carts/settings/route");
+    const { PUT } = await import("@/app/api/admin/abandoned-carts/reminders/settings/route");
     const { POST } = await import("@/app/api/admin/abandoned-carts/scan/route");
-    await call(PUT, "/api/admin/abandoned-carts/settings", put({ enabled: false, idleMinutes: 30, maxAgeHours: 72 }));
+    const email = emailOf("check");
+    await makeCart("Cleo Check", email, { idleMinutes: 45 });
+    await call(PUT, "/api/admin/abandoned-carts/reminders/settings", put({ enabled: false }));
     sent.length = 0;
-    const res = await call(POST, "/api/admin/abandoned-carts/scan", { method: "POST" });
+    let res = await call(POST, "/api/admin/abandoned-carts/scan", { method: "POST" });
     expect(res.status).toBe(200);
     expect(await json(res)).toMatchObject({ success: true, scanned: 0, sent: 0, disabled: true });
     expect(sent).toHaveLength(0);
+
+    // Switched on: the cart left 45 minutes ago gets the first starter email (sent right after the 30-minute quiet time).
+    await call(PUT, "/api/admin/abandoned-carts/reminders/settings", put({ enabled: true }));
+    res = await call(POST, "/api/admin/abandoned-carts/scan", { method: "POST" });
+    expect(await json(res)).toMatchObject({ success: true, disabled: false });
+    const mine = sent.filter((m) => m.email === email);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].subject).toBe("Your cart is waiting, with 15% off for you");
+    expect(mine[0].html).toMatch(/CLEO15/);
+    // Links are wrapped in click tracking; the button leads to Pairo's cross-device restore link.
+    const hrefs = (mine[0].html.match(/href="[^"]*"/g) || []).map((h) => h.slice(6, -1).replace(/&amp;/g, "&"));
+    const button = hrefs.find((h) => h.includes("/api/marketing/c/"));
+    expect(new URL(button).searchParams.get("u")).toMatch(/\/checkout\?recover=[a-f0-9]{48}&utm_source=email/);
+
+    // Clicking it: the tracked link redirects to the restore link, which rebuilds the cart with the personal code.
+    const click = await import("@/app/api/marketing/c/[token]/route");
+    const clickUrl = new URL(button);
+    const token = clickUrl.pathname.split("/").pop();
+    const redirect = await click.GET(new Request(`http://localhost${clickUrl.pathname}${clickUrl.search}`), { params: Promise.resolve({ token }) });
+    const target = new URL(redirect.headers.get("location"));
+    expect(target.pathname).toBe("/checkout");
+    const recover = await import("@/app/api/checkout/recover/route");
+    const restored = await json(await recover.GET(new Request(`http://localhost/api/checkout/recover?token=${target.searchParams.get("recover")}`)));
+    expect(restored).toMatchObject({ success: true, voucherCode: "CLEO15" });
+    expect(restored.items).toHaveLength(1);
+    expect(restored.items[0]).toMatchObject({ name: `${TAG} Test Jacket`, quantity: 2 });
+    expect(mine[0].html).toMatch(/\/api\/marketing\/unsubscribe\?t=|\/api\/marketing\/c\//); // unsubscribe / tracked links
+
+    // Running again sends nothing new: each reminder goes to a cart once.
+    sent.length = 0;
+    await call(POST, "/api/admin/abandoned-carts/scan", { method: "POST" });
+    expect(sent.filter((m) => m.email === email)).toHaveLength(0);
   });
 
-  it("Send now emails one cart, logs who pressed the button, and explains refusals", async () => {
+  it("Send now sends the cart's next reminder, logs who pressed the button, and explains refusals", async () => {
     session = superAdmin;
     const { POST } = await import("@/app/api/admin/abandoned-carts/[id]/send/route");
     const send = (id) => call(POST, `/api/admin/abandoned-carts/${id}/send`, { method: "POST" }, { params: Promise.resolve({ id }) });
@@ -262,27 +327,54 @@ describe("admin API: abandoned-cart recovery emails", () => {
     const email = emailOf("now");
     const cart = await makeCart("Nina Now", email, { idleMinutes: 2 });
     sent.length = 0;
-    const res = await send(cart._id.toString());
+    let res = await send(cart._id.toString());
     expect(res.status).toBe(200);
-    const body = await json(res);
-    expect(body).toMatchObject({ success: true, result: { sent: true, status: "sent" } });
+    let body = await json(res);
+    expect(body).toMatchObject({ success: true, result: { result: "sent", reminderName: "Your cart is waiting, with 15% off" } });
+    expect(body.result.code).toMatch(/^NINA15[A-Z0-9]*$/); // Pairo-style personal code
     expect(sent).toHaveLength(1);
     expect(sent[0].email).toBe(email);
+    const code = body.result.code;
+    expect(await Discount.findOne({ code }).lean()).toMatchObject({ type: "percentage", value: 15, usageLimit: 1, specificCustomerEmails: [email], source: "abandoned-cart" });
 
     const log = await AbandonedCartEmailLog.findOne({ cartId: cart._id }).lean();
-    expect(log).toMatchObject({ status: "sent", trigger: "manual", voucherCode: body.result.voucherCode });
+    expect(log).toMatchObject({ status: "sent", trigger: "manual", voucherCode: code, reminderName: "Your cart is waiting, with 15% off" });
     expect(String(log.triggeredBy)).toBe(staffId);
 
-    // A failing mail server is reported with its message, as a gateway error.
-    const { sendAbandonedCartEmail } = await import("@/lib/email");
-    sendAbandonedCartEmail.mockImplementationOnce(async () => { throw new Error("535 authentication failed"); });
-    const failed = await send(cart._id.toString());
+    // The next press sends the 24-hour email at once, with the same code.
+    res = await send(cart._id.toString());
+    body = await json(res);
+    expect(body).toMatchObject({ success: true, result: { result: "sent", reminderName: "Still thinking it over? (24 hours later)", code } });
+
+    // Every active email has gone to this cart.
+    res = await send(cart._id.toString());
+    expect(res.status).toBe(409);
+    expect((await json(res)).error).toMatch(/already gone to this cart/i);
+
+    // A mail server refusing the email is reported with its message.
+    const { sendMarketingTransport } = await import("@/lib/email");
+    sendMarketingTransport.mockImplementationOnce(async () => {
+      const err = new Error("554 message rejected");
+      err.responseCode = 554;
+      throw err;
+    });
+    const other = await makeCart("Fay Fail", emailOf("fail"), { idleMinutes: 2 });
+    const failed = await send(other._id.toString());
     expect(failed.status).toBe(502);
-    expect((await json(failed)).error).toContain("535 authentication failed");
+    expect((await json(failed)).error).toContain("554 message rejected");
+
+    // A cart with nothing left that can be bought (sold out) is not emailed.
+    const soldOut = await Product.create({ name: `${TAG} Sold Out Jacket`, price: 90, status: "Published", stock: 0 });
+    const empty = await makeCart("Sol Soldout", emailOf("soldout"), { idleMinutes: 2 });
+    await AbandonedCart.collection.updateOne({ _id: empty._id }, { $set: { items: [{ productId: soldOut._id, name: "Sold Out Jacket", price: 90, quantity: 1 }] } });
+    const emptyRes = await send(empty._id.toString());
+    expect(emptyRes.status).toBe(409);
+    expect((await json(emptyRes)).error).toMatch(/nothing left in this cart/i);
 
     // Someone who already ordered is never emailed.
-    await AbandonedCart.collection.updateOne({ _id: cart._id }, { $set: { status: "recovered" } });
-    const recovered = await send(cart._id.toString());
+    const third = await makeCart("Olga Ordered", emailOf("ordered"), { idleMinutes: 2 });
+    await AbandonedCart.collection.updateOne({ _id: third._id }, { $set: { status: "recovered" } });
+    const recovered = await send(third._id.toString());
     expect(recovered.status).toBe(409);
     expect((await json(recovered)).error).toMatch(/already placed an order/i);
   });

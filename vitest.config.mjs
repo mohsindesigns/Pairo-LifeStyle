@@ -27,6 +27,9 @@ export default defineConfig({
     // the 5 s default on a busy machine.
     testTimeout: 30000,
     hookTimeout: 30000,
+    // The suites share one real database, and some (the abandoned-cart scans) act on every cart in it: run the files
+    // one after another so one file's carts are never picked up by another's scan.
+    fileParallelism: false,
   },
   resolve: {
     alias: {

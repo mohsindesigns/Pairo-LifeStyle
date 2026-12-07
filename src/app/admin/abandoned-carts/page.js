@@ -9,6 +9,7 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
+import { CartsNavTabs } from "@/components/admin/cart-reminders/parts";
 import { JOURNEY_STEPS, STOP_FILTERS, cartStop } from "@/lib/journeyStage";
 
 // Read-mostly screen: the records are written by the storefront checkout. The admin can
@@ -394,9 +395,10 @@ export default function AbandonedCartsPage() {
   return (
     <RequirePermission permission="orders.view">
       <Page>
-        <PageHeader title="Abandoned Carts" actions={<Link href="/admin/abandoned-carts/emails" className="wp-btn">Recovery emails</Link>} />
+        <PageHeader title="Abandoned Carts" />
+        <CartsNavTabs active="carts" />
         <p className="wp-desc" style={{ margin: "0 0 8px" }}>
-          Checkout sessions where a shopper started entering their details. Completed ones turned into an order. <b>&ldquo;Stopped at&rdquo;</b> is the furthest step they reached; open <b>View journey</b> to see every page and click that led there. The emails sent to them, and when each goes out, are under Recovery emails.
+          Checkout sessions where a shopper started entering their details. Completed ones turned into an order. <b>&ldquo;Stopped at&rdquo;</b> is the furthest step they reached; open <b>View journey</b> to see every page and click that led there. The emails sent to them are under <Link href="/admin/abandoned-carts/emails" className="wp-link">Reminder emails</Link> and <Link href="/admin/abandoned-carts/activity" className="wp-link">Activity</Link>.
         </p>
 
         <nav className="wp-subsub" aria-label="Filter abandoned carts by status">
@@ -591,9 +593,10 @@ export default function AbandonedCartsPage() {
                           {item.status === "recovered" && item.orderId?.orderNumber && (
                             <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Order #{item.orderId.orderNumber}</div>
                           )}
-                          {item.recoveryEmail?.sent && (
-                            <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Recovery email sent</div>
-                          )}
+                          {(() => {
+                            const n = (item.reminders || []).filter((r) => r.status === "sent").length + (item.recoveryEmail?.sent ? 1 : 0) + (item.reminderEmail?.sent ? 1 : 0);
+                            return n > 0 ? <div className="wp-muted wp-small" style={{ marginTop: 4 }}>{n} reminder email{n === 1 ? "" : "s"} sent</div> : null;
+                          })()}
                         </td>
                         <td>
                           <StoppedAt item={item} />
@@ -660,6 +663,17 @@ export default function AbandonedCartsPage() {
                                   <p className="wp-muted wp-small" style={{ margin: "10px 0 0" }}>
                                     Recovery email sent {fmtDateTime(item.recoveryEmail.sentAt)}
                                     {item.recoveryEmail.voucherCode && <> · voucher <span className="font-mono">{item.recoveryEmail.voucherCode}</span></>}
+                                  </p>
+                                )}
+                                {(item.reminders || []).filter((r) => r.status === "sent" || r.status === "failed").map((r, i) => (
+                                  <p key={i} className="wp-muted wp-small" style={{ margin: "6px 0 0" }}>
+                                    Reminder email {r.status === "sent" ? `sent ${fmtDateTime(r.sentAt)}` : "failed"}
+                                    {r.code && <> · code <span className="font-mono">{r.code}</span></>}
+                                  </p>
+                                ))}
+                                {item.reminderSkip && (
+                                  <p className="wp-muted wp-small" style={{ margin: "6px 0 0" }}>
+                                    Not emailed: {{ excluded: "on the Exclude list", unsubscribed: "unsubscribed", not_opted_in: "did not agree to marketing emails", frequency: "already emailed about another cart recently", empty_cart: "nothing left that can be bought" }[item.reminderSkip] || item.reminderSkip}
                                   </p>
                                 )}
                               </div>

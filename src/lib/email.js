@@ -138,6 +138,12 @@ const BRAND = {
   danger: '#9A3B3B',
 };
 
+/** Raw SMTP send for the email-marketing pipeline (src/lib/marketing/mailer.js), which builds the whole message itself. */
+export async function sendMarketingTransport({ from, to, subject, html, text, replyTo, headers, messageId }) {
+  if (!isSmtpConfigured()) throw new Error('SMTP is not configured');
+  return transporter.sendMail({ from: from || getFromAddress(), to, subject, html, text, replyTo, headers, messageId });
+}
+
 export function isSmtpConfigured() {
   return Boolean(smtpConfig?.auth?.user && smtpConfig?.auth?.pass);
 }

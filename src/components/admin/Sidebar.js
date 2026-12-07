@@ -41,7 +41,7 @@ export const MENUS = [
     { href: "/admin/orders/refunds", label: "Refund Approvals" },
     { href: "/admin/custom-jacket-orders", label: "Custom Orders" },
     { href: "/admin/abandoned-carts", label: "Abandoned Carts" },
-    { href: "/admin/abandoned-carts/emails", label: "Recovery Emails" },
+    { href: "/admin/abandoned-carts/emails", label: "Cart Reminder Emails" },
     { href: "/admin/orders/feedback-emails", label: "Feedback Emails" },
     { href: "/admin/size-confirmations", label: "Size Confirmations" },
   ] },

@@ -6,9 +6,8 @@ import AbandonedCart from "@/models/AbandonedCart";
 import AbandonedCartEmailLog from "@/models/AbandonedCartEmailLog";
 import { can } from "@/lib/rbac";
 import { buildCsv } from "@/lib/csv-escape";
-import { getFromAddress, isSmtpConfigured } from "@/lib/email";
-import { getAbandonedCartSettings, getLastScan } from "@/lib/abandonedCartSettings";
-import { getAbandonedCartDiagnostics, getWaitingCarts } from "@/lib/abandonedCartService";
+import { getCartReminderSettings, sendingStatus } from "@/lib/cartReminders/settings";
+import { getWaitingCarts } from "@/lib/cartReminders/waiting";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +71,7 @@ function ensureLegacyLogs() {
 }
 
 // GET /api/admin/abandoned-carts/emails?status=all|sent|failed|skipped|gave-up&search=&page=&limit=&format=csv
+// The reminder-email activity log (Orders › Abandoned Carts › Activity) and the carts waiting for their next email.
 export async function GET(req) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.isStaff) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -94,12 +94,12 @@ export async function GET(req) {
     // CSV export: everything that matches (up to 5000 rows), formula-injection safe.
     if (searchParams.get("format") === "csv") {
       const rows = await AbandonedCartEmailLog.find(query).sort({ createdAt: -1 }).limit(5000).lean();
-      const head = ["Date (UTC)", "Email", "Name", "Status", "Reason", "Trigger", "Attempt", "Voucher", "Voucher type", "Discount", "Cart total", "Items", "Subject", "Message ID", "Mail server response", "Error"];
+      const head = ["Date (UTC)", "Email", "Name", "Reminder email", "Status", "Reason", "Trigger", "Attempt", "Voucher", "Voucher type", "Discount", "Cart total", "Items", "Subject", "Test mode", "Message ID", "Mail server response", "Error"];
       const csv = buildCsv([
         head,
         ...rows.map((r) => [
-          new Date(r.createdAt).toISOString(), r.email, r.firstName, r.status, r.reason, r.trigger, r.attempt, r.voucherCode, r.voucherKind,
-          r.discountLabel, r.cartTotal, (r.itemNames || []).join(" | "), r.subject, r.messageId, r.smtpResponse, r.error,
+          new Date(r.createdAt).toISOString(), r.email, r.firstName, r.reminderName || "", r.status, r.reason, r.trigger, r.attempt, r.voucherCode, r.voucherKind,
+          r.discountLabel, r.cartTotal, (r.itemNames || []).join(" | "), r.subject, r.sandbox ? "yes" : "", r.messageId, r.smtpResponse, r.error,
         ]),
       ]);
       return new NextResponse(csv, {
@@ -111,14 +111,12 @@ export async function GET(req) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "25", 10) || 25));
     const dayAgo = new Date(Date.now() - 24 * 3600e3);
 
-    const [items, total, grouped, sentToday, settings, lastScan, diagnostics, waiting] = await Promise.all([
+    const [items, total, grouped, sentToday, settings, waiting] = await Promise.all([
       AbandonedCartEmailLog.find(query).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
       AbandonedCartEmailLog.countDocuments(query),
       AbandonedCartEmailLog.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
       AbandonedCartEmailLog.countDocuments({ status: "sent", createdAt: { $gte: dayAgo } }),
-      getAbandonedCartSettings(),
-      getLastScan(),
-      getAbandonedCartDiagnostics(),
+      getCartReminderSettings(),
       getWaitingCarts({ limit: 25 }),
     ]);
 
@@ -134,14 +132,7 @@ export async function GET(req) {
       counts,
       sentLast24h: sentToday,
       pagination: { total, pages: Math.max(1, Math.ceil(total / limit)), currentPage: page },
-      settings,
-      scheduler: {
-        lastScan,
-        lastScanAgeMinutes: lastScan?.at ? Math.max(0, Math.round((Date.now() - new Date(lastScan.at).getTime()) / 60000)) : null,
-        builtInScheduler: process.env.NODE_ENV === "production" && !/^(1|true)$/i.test(String(process.env.DISABLE_INTERNAL_SCHEDULER || "")),
-      },
-      mail: { smtpConfigured: isSmtpConfigured(), sender: getFromAddress() },
-      diagnostics,
+      status: { ...(await sendingStatus(settings)), idleMinutes: settings.idleMinutes },
       waiting,
     });
   } catch (err) {
