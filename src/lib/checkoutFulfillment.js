@@ -33,6 +33,8 @@ export async function createOrderFromCheckoutPayload(payload, {
   clientUserAgent = null,
 } = {}) {
   const { items, shippingAddress, financials, customerEmail, customerNote, idempotencyKey, shippingSnapshot, referralCode, expectedFree } = payload;
+  // The checkout's "email me offers" box: only an explicit true counts as a marketing opt-in.
+  const marketingOptIn = payload.marketingOptIn === true;
 
   // The checkout UI's "required" form fields are a client-side convenience only — nothing
   // stopped a request built directly (devtools, a script, a retried/malformed request) from
@@ -228,7 +230,8 @@ export async function createOrderFromCheckoutPayload(payload, {
           conditions: null,
           capturedAt: new Date()
         } : null),
-        customerNote
+        customerNote,
+        marketingOptIn,
       };
 
       if (paymentInfo) {
@@ -345,10 +348,10 @@ export async function createOrderFromCheckoutPayload(payload, {
     }
 
     // Marketing contact for the buyer (category "order", order stats, order.placed). Runs after
-    // the response and can never affect the order. Checkout has no opt-in box, so it never subscribes.
+    // the response and can never affect the order. Subscribes the buyer only if they ticked the box.
     const marketingOrderId = String(checkoutResult._id);
     const accountCreated = Boolean(checkoutResult.guestAccount);
-    scheduleCapture("order", (m) => m.captureOrderPlaced(marketingOrderId, { ip: ipAddress, accountCreated }));
+    scheduleCapture("order", (m) => m.captureOrderPlaced(marketingOrderId, { optIn: marketingOptIn, ip: ipAddress, accountCreated }));
   }
 
   return checkoutResult;

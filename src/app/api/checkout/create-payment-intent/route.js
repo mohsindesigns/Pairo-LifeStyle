@@ -120,6 +120,8 @@ export async function POST(req) {
       idempotencyKey,
       shippingSnapshot,
       referralCode,
+      // Kept for the order the webhook creates once the card payment succeeds.
+      marketingOptIn: body.marketingOptIn === true,
     };
     const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress };
 
