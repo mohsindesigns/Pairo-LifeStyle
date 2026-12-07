@@ -8,6 +8,7 @@ import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { toPublicQuestion } from "@/lib/publicReviewData";
 import mongoose from "mongoose";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 export async function GET(req, { params }) {
   try {
@@ -145,6 +146,14 @@ export async function POST(req, { params }) {
         questionText: question.trim()
       })
     ]).catch(err => console.error("[ProductQuestion Email Error]", err.message));
+
+    scheduleCapture("product question", (m) => m.captureLead({
+      type: "product_question",
+      refId: String(newQuestion._id),
+      label: `Question about ${product.name}`.slice(0, 300),
+      email: newQuestion.customerEmail,
+      ...m.splitName(newQuestion.customerName),
+    }));
 
     return NextResponse.json({
       success: true,

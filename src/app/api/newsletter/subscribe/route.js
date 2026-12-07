@@ -4,6 +4,7 @@ import Submission from "@/models/Submission";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sanitizeText } from "@/lib/sanitize";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 export async function POST(req) {
   try {
@@ -45,6 +46,17 @@ export async function POST(req) {
     await dbConnect();
 
     const cleanEmail = sanitizeText(email);
+    const sourcePage = sanitizeText(body.sourcePage || 'Footer');
+
+    // Marketing contact (after the response). Submitting this form IS the opt-in, so it also
+    // re-subscribes someone who unsubscribed earlier and is signing up again.
+    const captureNewsletter = (refId) => scheduleCapture("newsletter", async (m) => m.captureLead({
+      type: "newsletter",
+      refId,
+      label: `Newsletter form (${sourcePage})`.slice(0, 300),
+      email: cleanEmail,
+      consent: await m.optInConsent("newsletter", ip, sourcePage),
+    }));
 
     // Check if this email already has a newsletter submission
     const existing = await Submission.findOne({
@@ -54,21 +66,23 @@ export async function POST(req) {
     });
 
     if (existing) {
+      captureNewsletter(String(existing._id));
       return NextResponse.json({ message: "You're already subscribed! Thank you." });
     }
 
-    await Submission.create({
+    const submission = await Submission.create({
       name: cleanEmail.split('@')[0],
       email: cleanEmail,
       message: 'Newsletter subscription',
       sourceForm: 'Email Subscriber',
-      sourcePage: sanitizeText(body.sourcePage || 'Footer'),
+      sourcePage,
       status: 'Read',
       priority: 'Low',
       ipAddress: ip,
       userAgent: req.headers.get("user-agent")
     });
 
+    captureNewsletter(String(submission._id));
     return NextResponse.json({ message: "You're now on the list. Welcome!" }, { status: 201 });
   } catch (error) {
     console.error("[Newsletter Subscribe Error]", error);

@@ -4,6 +4,16 @@ import { sendOrderConfirmation, sendAdminOrderNotification } from '../email';
 import { dispatchOrderToCRM } from '../crmWebhook';
 import { autoSendSizeConfirmation } from '../sizeConfirmationService';
 
+// Marketing: a cancelled, refunded, trashed or restored order changes the buyer's order count and
+// spend, which are recomputed from the Order collection. Detached and best-effort.
+function refreshMarketingOrderStats(order) {
+  const email = order?.customer?.email;
+  if (!email) return;
+  import('../marketing/capture')
+    .then((m) => m.refreshOrderStats(email))
+    .catch((e) => console.error('[marketing] order stats refresh failed:', e?.message || e));
+}
+
 /**
  * Initialize Order Listeners
  */
@@ -48,6 +58,7 @@ export function initOrderListeners() {
      }, { retries: 3, referenceId: order._id });
 
      dispatchOrderToCRM('ORDER_CANCELLED', order, { origin: payload?.origin }).catch(e => console.error("CRM Cancel Webhook Error:", e.message));
+     refreshMarketingOrderStats(order);
   });
 
   // 3. ORDER_STATUS_UPDATED
@@ -58,6 +69,7 @@ export function initOrderListeners() {
     const newStatus = payload?.newStatus || order?.status;
     console.log(`Order ${order.orderNumber} status changed from ${oldStatus} to ${newStatus}`);
     dispatchOrderToCRM('ORDER_STATUS_UPDATED', order, { origin: payload?.origin, extra: { oldStatus, newStatus } }).catch(e => console.error("CRM Status Webhook Error:", e.message));
+    refreshMarketingOrderStats(order);
   });
 
   // 4. The rest of what can change on an order. The CRM gets every one, so it never has to poll to stay in sync.
@@ -69,6 +81,7 @@ export function initOrderListeners() {
       if (payload?.fields) extra.fields = payload.fields;
       if (payload?.oldPaymentStatus !== undefined) { extra.oldPaymentStatus = payload.oldPaymentStatus; extra.newPaymentStatus = payload.newPaymentStatus; }
       dispatchOrderToCRM(event, order, { origin: payload?.origin, extra }).catch(e => console.error(`CRM ${event} Webhook Error:`, e.message));
+      if (event !== 'ORDER_UPDATED') refreshMarketingOrderStats(order);
     });
   }
 

@@ -1,0 +1,52 @@
+/* Email templates gallery + editor (classes prefixed tpl-). Text rules use doubled classes to win
+   over the admin's global 13px overrides in globals.css. */
+
+/* list screen (wp list table with a small thumbnail column) */
+.tpl-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tpl-thumb-btn { position: relative; display: block; width: 100%; padding: 0; border: 1px solid #dcdcde; background: #f6f7f7; cursor: pointer; }
+.tpl-thumb-btn--row { width: 90px; }
+.tpl-thumb-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px #2271b1; }
+.tpl-thumb { position: relative; overflow: hidden; }
+.tpl-name-btn.tpl-name-btn { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #2271b1; cursor: pointer; text-align: left; }
+.tpl-name-btn.tpl-name-btn:hover { color: #135e96; }
+
+.tpl-preview { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.mk-layer .tpl-preview-meta.tpl-preview-meta { align-self: stretch; margin: 0; font-size: 13px; line-height: 1.6; color: #3c434a; background: #f6f7f7; border-radius: 3px; padding: 10px 12px; }
+.tpl-preview-frame { width: 100%; border-radius: 3px; overflow: hidden; border: 1px solid #e2e4e7; }
+
+/* editor */
+.tpl-editor { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; min-width: 0; }
+@media (min-width: 768px) { .tpl-editor { padding: 14px 20px 16px; } }
+.tpl-ed-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.tpl-ed-back { flex: none; }
+.tpl-ed-name { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tpl-editor .tpl-ed-crumbs.tpl-ed-crumbs { font-size: 12px; color: #646970; }
+.tpl-editor .tpl-ed-crumbs.tpl-ed-crumbs a { color: #2271b1; text-decoration: none; font-size: 12px; }
+.tpl-ed-name-input.tpl-ed-name-input {
+  width: 100%; min-height: 36px; padding: 2px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 3px;
+  background: transparent; color: #1d2327; font-size: 20px !important; font-weight: 600; letter-spacing: -0.01em;
+}
+.tpl-ed-name-input.tpl-ed-name-input:hover { border-color: #dcdcde; }
+.tpl-ed-name-input.tpl-ed-name-input:focus { outline: none; border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; background: #fff; }
+.tpl-ed-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-save-state { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px; white-space: nowrap; }
+.tpl-editor .tpl-save-state.tpl-save-state { font-size: 12.5px; color: #646970; }
+.tpl-save-state svg { width: 15px; height: 15px; }
+.tpl-save-state--saved svg { color: #00a32a; }
+.tpl-save-state--dirty .tpl-dot { width: 8px; height: 8px; border-radius: 50%; background: #dba617; }
+.tpl-ed-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 720px) { .tpl-ed-fields { grid-template-columns: minmax(0, 1fr); } }
+.tpl-editor .tpl-count.tpl-count { font-size: 11.5px; color: #8c8f94; font-weight: 400; }
+.tpl-starter-note { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+/* wp-admin editor chrome: AdminPageLayout header above, the name is the post-title field */
+.mk-page.tpl-editor { padding: 0 20px 65px; gap: 12px; }
+@media (max-width: 782px) { .mk-page.tpl-editor { padding: 0 10px 65px; } }
+.tpl-ed-name-input.tpl-ed-name-input {
+  margin: 0; padding: 3px 8px; min-height: 0; height: 1.7em; border: 1px solid #8c8f94; border-radius: 4px; background: #fff;
+  font-size: 1.7em !important; font-weight: 400; letter-spacing: 0; line-height: 100%;
+}
+.tpl-ed-name-input.tpl-ed-name-input:hover { border-color: #8c8f94; }
+.tpl-editor .tpl-save-state.tpl-save-state { font-size: 13px; color: #50575e; }
+.tpl-preview-frame { border-radius: 0; border-color: #c3c4c7; }
+.mk-root .tpl-editor .tpl-ed-name input.tpl-ed-name-input.tpl-ed-name-input { font-size: 23px !important; height: auto; min-height: 40px; line-height: 1.3 !important; }

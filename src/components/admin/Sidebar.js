@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Truck,
+  Mail,
   LogOut,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
@@ -73,6 +74,16 @@ export const MENUS = [
   { id: "marketing", title: "Marketing", icon: Megaphone, perm: "promotions.view", items: [
     { href: "/admin/discounts", label: "Coupons" },
     { href: "/admin/promotions", label: "Promotions & BOGO" },
+  ] },
+  { id: "email-marketing", title: "Email Marketing", icon: Mail, perm: "marketing.view", items: [
+    { href: "/admin/marketing", label: "Overview", exact: true },
+    { href: "/admin/marketing/campaigns", label: "Campaigns" },
+    { href: "/admin/marketing/automations", label: "Automations" },
+    { href: "/admin/marketing/contacts", label: "Contacts" },
+    { href: "/admin/marketing/lists", label: "Lists" },
+    { href: "/admin/marketing/templates", label: "Templates" },
+    { href: "/admin/marketing/messages", label: "Email Log" },
+    { href: "/admin/marketing/settings", label: "Settings" },
   ] },
   // Shipping in its own menu: zones with their methods, rates and conditions, and pickup locations.
   { id: "shipping", title: "Shipping", icon: Truck, perm: "settings.view", items: [

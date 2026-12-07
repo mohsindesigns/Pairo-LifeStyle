@@ -10,6 +10,7 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { newEmailToken } from "@/lib/authTokens";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 const sanitize = (text) => sanitizeText(text);
 
@@ -261,6 +262,17 @@ export async function POST(req) {
     });
 
     console.log(`[AffiliateAPI] Saved application for: ${email}. Code: ${referralCode}. Docs: ${uploadedDocs.length}`);
+
+    // Marketing contact (after the response): an affiliate applicant, not subscribed (the form
+    // has no opt-in). Name, email and phone only.
+    scheduleCapture("affiliate application", (m) => m.captureLead({
+      type: "affiliate",
+      refId: String(application._id),
+      label: `Affiliate application (${referralCode})`,
+      email,
+      ...m.splitName(name),
+      phone,
+    }));
 
     // 14. Dispatch verification email
     const siteUrl = process.env.NEXTAUTH_URL || "https://pairolifestyle.com";

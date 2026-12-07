@@ -16,16 +16,18 @@ export function json(body, status = 200) {
 }
 
 /**
- * Staff session allowed to use the email builder. Pairo has no Marketing permissions yet: the
- * builder is only used for the cart reminder emails, so it needs what their editor needs
- * (orders.view to look, orders.update to change).
+ * Staff session allowed to use the email builder (render, product lookup). It serves both the
+ * Marketing screens (marketing.view / marketing.edit) and the cart reminder emails' editor under
+ * Orders (orders.view / orders.update), so either set of permissions is enough.
  * Returns { session, staffId } or { response } (401 / 403) to return as-is.
  */
 export async function requireMarketing(action) {
   const session = await getServerSession(authOptions);
   if (!session || !session.user?.isStaff) return { response: jsonError("Unauthorized", 401) };
-  const permission = action === "view" ? "orders.view" : "orders.update";
-  if (!can(session.user, permission)) return { response: jsonError("You don't have permission to do this.", 403) };
+  const allowed = action === "view"
+    ? can(session.user, "orders.view") || can(session.user, "marketing.view")
+    : can(session.user, "orders.update") || can(session.user, "marketing.edit");
+  if (!allowed) return { response: jsonError("You don't have permission to do this.", 403) };
   await dbConnect();
   const staffId = mongoose.isValidObjectId(session.user.id) ? session.user.id : null;
   return { session, staffId };

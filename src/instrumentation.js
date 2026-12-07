@@ -8,4 +8,7 @@ export async function register() {
 
   const { startAbandonedCartScheduler } = await import('./lib/abandonedCartScheduler');
   startAbandonedCartScheduler();
+
+  const { startMarketingScheduler } = await import('./lib/marketingScheduler');
+  startMarketingScheduler();
 }

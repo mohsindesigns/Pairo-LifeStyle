@@ -11,6 +11,7 @@ import { getNextOrderNumber } from "@/lib/checkoutFulfillment";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
 import pairoEvents from "@/lib/events";
 import { buildOrderListQuery, buildOrderCountsPipeline, emptyOrderCounts } from "./orderListQuery";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 export async function GET(req) {
   try {
@@ -240,6 +241,12 @@ export async function POST(req) {
   if (newOrder && sendConfirmation) {
     pairoEvents.dispatch("ORDER_CREATED", { order: newOrder, origin: "admin" });
   }
+  if (newOrder) {
+    // Marketing contact for the buyer (after the response). Starts automations only when the
+    // customer is being told about the order.
+    const manualOrderId = String(newOrder._id);
+    scheduleCapture("admin order create", (m) => m.captureOrderPlaced(manualOrderId, { emitEvent: sendConfirmation === true }));
+  }
 
   return NextResponse.json({ success: true, order: newOrder });
 }
@@ -297,6 +304,8 @@ export async function DELETE(req) {
     }
 
     await Order.findByIdAndDelete(id);
+    const deletedEmail = order.customer?.email;
+    if (deletedEmail) scheduleCapture("order stats (delete)", (m) => m.refreshOrderStats(deletedEmail));
 
     return NextResponse.json({ success: true, message: "Order deleted permanently" });
   } catch (error) {

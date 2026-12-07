@@ -18,6 +18,7 @@ import {
   resolveGuestCheckoutCustomerAction,
 } from "@/lib/guestCheckoutAccount";
 import { resolveIpLocation } from "@/lib/geoIp";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 // Order numbering lives in its own module so lightweight routes can use it without loading checkout; re-exported
 // here because the admin order routes import it from this file.
@@ -342,6 +343,12 @@ export async function createOrderFromCheckoutPayload(payload, {
         { $set: { status: 'recovered', orderId: checkoutResult._id } }
       ).catch(() => {});
     }
+
+    // Marketing contact for the buyer (category "order", order stats, order.placed). Runs after
+    // the response and can never affect the order. Checkout has no opt-in box, so it never subscribes.
+    const marketingOrderId = String(checkoutResult._id);
+    const accountCreated = Boolean(checkoutResult.guestAccount);
+    scheduleCapture("order", (m) => m.captureOrderPlaced(marketingOrderId, { ip: ipAddress, accountCreated }));
   }
 
   return checkoutResult;

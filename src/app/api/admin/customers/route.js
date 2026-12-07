@@ -17,6 +17,7 @@ import {
   totalPages,
   parseCustomerDeleteMode,
 } from "./helpers";
+import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 // Adds orderCount / totalSpent / lastOrderDate from the Orders collection.
 async function enrichWithOrderStats(customers) {
@@ -158,6 +159,17 @@ export async function POST(req) {
       emailVerified: true,
       role: "user",
     });
+
+    // Marketing contact (after the response): category "customer", never subscribed from here.
+    scheduleCapture("admin customer create", (m) => m.captureLead({
+      type: "customer",
+      refId: String(customer._id),
+      label: "Customer added in the dashboard",
+      email: customer.email,
+      ...m.splitName(customer.name),
+      phone: customer.phone || undefined,
+      customerId: String(customer._id),
+    }));
 
     const { password: _password, ...safe } = customer.toObject();
     return NextResponse.json(safe, { status: 201 });

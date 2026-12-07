@@ -152,6 +152,18 @@ export function isSmtpConfigured() {
   return Boolean(smtpConfig?.auth?.user && smtpConfig?.auth?.pass);
 }
 
+/** Which mail server sends (never the credentials), for the Marketing settings screen. */
+export function getSmtpInfo() {
+  const configured = isSmtpConfigured();
+  const host = configured ? String(smtpConfig.host || '') : null;
+  const provider = !configured ? null
+    : /amazonaws\.com$/i.test(host) ? 'Amazon SES'
+      : /brevo|sendinblue/i.test(host) ? 'Brevo'
+        : /gmail\.com$/i.test(host) ? 'Gmail'
+          : 'SMTP';
+  return { configured, host, port: configured ? Number(smtpConfig.port) || null : null, provider };
+}
+
 /**
  * Wraps a block of content in the standard branded email shell: dark header
  * with the store name, white content card, and a consistent footer. Every

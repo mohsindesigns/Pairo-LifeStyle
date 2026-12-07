@@ -71,7 +71,7 @@ function LinkInput({ label = "Link", value, onChange, issues, hint }) {
       onChange={onChange}
       issues={issues}
       placeholder="https://… or /shop"
-      hint={hint || "A full address, a page on this site such as /shop or /coas, or mailto:"}
+      hint={hint || "A full address, a page on this site such as /shop or /contact, or mailto:"}
       maxLength={1000}
     />
   );
