@@ -114,7 +114,16 @@ async function formSignup(form, { body, email, ip, userAgent }) {
   const birthday = clip(body.birthday, 20);
   const gender = clip(body.gender, 40);
   const pagePath = clip(body.pagePath, 300);
-  const consentText = srv.consentTextFor(form);
+  const consentChecked = body.consent === true;
+  // A drag & drop form whose consent box must be ticked: enforced here too, not only in the browser.
+  if (form.contentMode === "blocks") {
+    const { consentBlockOf } = await import("@/lib/signupForms/blocks");
+    const c = consentBlockOf(form.blocks);
+    if (c && c.props?.checkbox !== false && c.props?.required !== false && !consentChecked) {
+      return NextResponse.json({ error: "Please tick the box to agree to receive our emails." }, { status: 400 });
+    }
+  }
+  const consentText = srv.consentTextFor(form, { consentChecked });
   const a = form.afterSignup || {};
 
   // Double opt-in: nothing is subscribed until the link in the email is clicked.

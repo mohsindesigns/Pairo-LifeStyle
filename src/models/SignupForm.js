@@ -11,8 +11,12 @@ const SignupFormSchema = new mongoose.Schema(
     type: { type: String, enum: ["popup", "slidein", "topbar", "footer", "section"], default: "popup", index: true },
     // "announcement": image + button link, no email field (kept from the old storefront popup).
     kind: { type: String, enum: ["signup", "announcement"], default: "signup" },
-    contentMode: { type: String, enum: ["visual", "html"], default: "visual" },
+    // "blocks": the drag & drop builder; "visual": the fixed visual builder; "html": HTML code.
+    contentMode: { type: String, enum: ["blocks", "visual", "html"], default: "visual" },
     visual: { type: mongoose.Schema.Types.Mixed, default: {} },
+    // Drag & drop content { design, form, success }, normalised on save (src/lib/signupForms/blocks.js).
+    // Kept when another mode is active, so switching back loses nothing.
+    blocks: { type: mongoose.Schema.Types.Mixed, default: null },
     announcement: { type: mongoose.Schema.Types.Mixed, default: {} },
     // Sanitised on save and again on render (src/lib/signupForms/html.js).
     html: { type: String, default: "" },

@@ -1,8 +1,9 @@
 "use client";
 
 // Content tab of the sign-up form editor: form type, what it shows (sign-up or announcement),
-// and the content itself in the visual builder or as HTML code (the same editor switch and code
-// editor as the abandoned-cart reminder emails).
+// and the content itself in the drag & drop builder (the email builder's, with form blocks), the
+// visual builder or as HTML code (the same editor switch and code editor as the abandoned-cart
+// reminder emails). Each mode keeps its own content, so switching never loses anything.
 
 import { useRef, useState } from "react";
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
@@ -13,6 +14,9 @@ import ColorPicker from "@/components/ui/ColorPicker";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FORM_TYPES, IMAGE_POSITIONS, OPTIONAL_FIELDS, HTML_TAGS, HTML_TEMPLATES } from "@/lib/signupForms/defaults";
 import { checkFormHtml } from "@/lib/signupForms/html";
+import { IMAGE_LAYOUTS, visualToBlocks } from "@/lib/signupForms/blocks";
+import { FORM_STARTERS } from "@/lib/signupForms/starters";
+import FormBlockBuilder from "./builder/FormBlockBuilder";
 
 const ART = {
   popup: [{ left: "25%", top: "18%", width: "50%", height: "64%" }],
@@ -260,10 +264,99 @@ function HtmlEditor({ form, set }) {
   );
 }
 
+const MODES = [
+  ["blocks", "Drag & drop"],
+  ["visual", "Visual builder"],
+  ["html", "HTML code"],
+];
+
+const hasVisualContent = (v = {}) => ["title", "text", "badge", "image", "buttonLabel", "consentText", "smallPrint"].some((k) => String(v[k] || "").trim());
+
+/** "Start from" for the drag & drop builder: the starters, and converting the visual builder's content. */
+function BlocksStart({ form, set, onTypeChange, empty }) {
+  const [open, setOpen] = useState(false);
+  const typeLabel = { popup: "popup", slidein: "slide-in", topbar: "top bar", footer: "footer column", section: "page section" };
+  const apply = async (starter) => {
+    const switchType = starter.type && starter.type !== form.type;
+    if (!empty) {
+      const ok = await confirmDialog({
+        title: `Start from “${starter.name}”?`,
+        message: `This replaces the drag & drop content you have now (form and thank-you view).${switchType ? ` It also makes this form a ${typeLabel[starter.type]}.` : ""}`,
+        confirmLabel: "Replace content",
+      });
+      if (!ok) return;
+    } else if (switchType) {
+      const ok = await confirmDialog({
+        title: `Make this form a ${typeLabel[starter.type]}?`,
+        message: `“${starter.name}” is made for a ${typeLabel[starter.type]}. Switch the form type too? Choose Cancel to keep it a ${typeLabel[form.type] || "popup"} and use the starter anyway.`,
+        confirmLabel: `Make it a ${typeLabel[starter.type]}`,
+        cancelLabel: "Keep the type",
+      });
+      if (ok) onTypeChange(starter.type);
+    }
+    if (switchType && !empty) onTypeChange(starter.type);
+    const content = JSON.parse(JSON.stringify(starter.content));
+    // Keep a photo the form already has.
+    if (IMAGE_LAYOUTS.includes(content.design.layout) && !content.design.image) {
+      content.design.image = form.blocks?.design?.image || form.visual?.image || "";
+    }
+    set("blocks", content);
+    setOpen(false);
+    toast.success(`Started from “${starter.name}”.`);
+  };
+  const convert = async () => {
+    if (!empty && !(await confirmDialog({ title: "Convert the visual builder's content?", message: "This replaces the drag & drop content you have now with blocks made from the visual builder (its image, wording, fields, colours and the thank-you text). The visual builder's own content stays as it is.", confirmLabel: "Convert" }))) return;
+    set("blocks", visualToBlocks(form));
+    setOpen(false);
+    toast.success("The visual builder's content is now in blocks.");
+  };
+  // Once there is content, the starters fold away so the builder gets the room.
+  if (!empty && !open) {
+    return (
+      <div className="mk-row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <Button size="sm" onClick={() => setOpen(true)} aria-expanded={false}>
+          Start from a layout{hasVisualContent(form.visual) ? " or convert" : ""}…
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <Card title={empty ? "Start the drag & drop form" : "Start from"}>
+      {empty && <p className="mk-field-hint" style={{ marginTop: 0 }}>Pick a starter layout, or turn what the visual builder shows into blocks so nothing needs retyping.</p>}
+      {hasVisualContent(form.visual) && (
+        <div className="mk-row" style={{ marginBottom: 10 }}>
+          <Button variant={empty ? "primary" : "secondary"} size="sm" onClick={convert}>
+            Convert current content
+          </Button>
+          <span className="mk-field-hint" style={{ margin: 0 }}>From the visual builder: image, wording, fields, colours and the thank-you text.</span>
+        </div>
+      )}
+      <div className="mkfo-types" role="group" aria-label="Starter layouts">
+        {FORM_STARTERS.map((s) => (
+          <button key={s.key} type="button" className="mkfo-type" onClick={() => apply(s)} title={s.description}>
+            <span className="mkfo-type-name">{s.name}</span>
+            <span className="mkfo-type-hint">{s.description}</span>
+          </button>
+        ))}
+      </div>
+      {!empty && (
+        <div className="mk-row" style={{ marginTop: 8, justifyContent: "space-between" }}>
+          <p className="mk-field-hint" style={{ margin: 0 }}>Replaces the drag & drop content below.</p>
+          <Button size="sm" variant="link" onClick={() => setOpen(false)} aria-expanded>
+            Close
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function ContentTab({ form, set, onTypeChange }) {
   const floating = ["popup", "slidein", "topbar"].includes(form.type);
   const announcement = form.kind === "announcement";
   const html = form.contentMode === "html" && !announcement;
+  const blocks = form.contentMode === "blocks" && !announcement;
+  const hasBlocks = Boolean(form.blocks && Array.isArray(form.blocks.form) && (form.blocks.form.length || (form.blocks.success || []).length));
   return (
     <div className="mk-stack">
       <Card title="Form type">
@@ -296,14 +389,26 @@ export default function ContentTab({ form, set, onTypeChange }) {
 
       {!announcement && (
         <div className="mkfo-modebar" role="tablist" aria-label="Content editor">
-          {[["visual", "Visual builder"], ["html", "HTML code"]].map(([k, label]) => (
+          {MODES.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={(form.contentMode || "visual") === k} className={`mkfo-modebtn ${k === "html" ? "mkfo-modebtn--html" : ""}`} onClick={() => set("contentMode", k)}>
               {label}
             </button>
           ))}
         </div>
       )}
-      {html ? <HtmlEditor form={form} set={set} /> : <VisualEditor form={form} set={set} />}
+      {announcement && form.contentMode !== "visual" && (
+        <p className="mk-field-hint" style={{ margin: 0 }}>Announcements use the visual builder. Your {form.contentMode === "html" ? "HTML code" : "drag & drop"} content is kept for when this form is a sign-up form again.</p>
+      )}
+      {blocks ? (
+        <>
+          <BlocksStart form={form} set={set} onTypeChange={onTypeChange} empty={!hasBlocks} />
+          {hasBlocks && <FormBlockBuilder form={form} value={form.blocks} onChange={(next) => set("blocks", next)} />}
+        </>
+      ) : html ? (
+        <HtmlEditor form={form} set={set} />
+      ) : (
+        <VisualEditor form={form} set={set} />
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { personalCodeBase } from "@/lib/abandonedCartService";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 import { LEGACY_POPUP_KEY, mapLegacyPopupToForm, FLOATING_TYPES } from "./defaults";
 import { sanitizeFormHtml } from "./html";
+import { consentBlockOf, normalizeFormBlocks } from "./blocks";
 
 // Server side of sign-up forms: the one-time migration of the old storefront popup, the public
 // (storefront) shape of a form, daily view / sign-up counters, reward codes, double opt-in tokens
@@ -68,6 +69,7 @@ export function publicForm(doc) {
     visual: doc.visual || {},
     announcement: doc.announcement || {},
     html: doc.contentMode === "html" ? sanitizeFormHtml(doc.html || "") : "",
+    blocks: doc.contentMode === "blocks" ? normalizeFormBlocks(doc.blocks) : null,
     rules: doc.rules || {},
     afterSignup: {
       success: a.success || {},
@@ -81,7 +83,7 @@ export function publicForm(doc) {
 export async function liveFormsForSite() {
   await dbConnect();
   const docs = await SignupForm.find({ status: "live", isDeleted: { $ne: true } })
-    .select("name status type kind contentMode visual announcement html rules afterSignup updatedAt")
+    .select("name status type kind contentMode visual announcement html blocks rules afterSignup updatedAt")
     .sort({ updatedAt: -1 })
     .limit(100)
     .maxTimeMS(4000)
@@ -244,9 +246,20 @@ export async function rewardCodeFor(form, { email, firstName, previousCode } = {
 
 // ── sign-up ────────────────────────────────────────────────────────────────────────────────────
 
-/** The consent wording recorded on the contact: the form's own wording (what they saw), plus the form. */
-export function consentTextFor(form) {
-  const shown = form?.contentMode === "html" || !String(form?.visual?.consentText || "").trim() ? OPT_IN_TEXT.newsletter : String(form.visual.consentText).trim();
+/**
+ * The consent wording recorded on the contact: the form's own wording (what they saw), plus the form.
+ * Drag & drop forms record their consent block's wording when its box was ticked (or when it is
+ * shown as text only); otherwise the standard newsletter wording, as for forms without any.
+ */
+export function consentTextFor(form, { consentChecked = false } = {}) {
+  let shown = OPT_IN_TEXT.newsletter;
+  if (form?.contentMode === "blocks") {
+    const c = consentBlockOf(form.blocks);
+    const wording = String(c?.props?.text || "").trim();
+    if (c && wording && (c.props.checkbox === false || consentChecked)) shown = wording;
+  } else if (form?.contentMode !== "html" && String(form?.visual?.consentText || "").trim()) {
+    shown = String(form.visual.consentText).trim();
+  }
   return `${shown} (${String(form?.name || "Sign-up form").slice(0, 120)})`.slice(0, 1000);
 }
 
