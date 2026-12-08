@@ -1,28 +1,29 @@
 "use client";
 
-// Left pane: the block library (drag onto the canvas, or click to add) and the layers list
-// (drag to reorder, keyboard buttons to move).
+// Left pane of a block builder (email or sign-up form, through its kit): the block library (drag
+// onto the canvas, or click to add) and the layers list (drag to reorder, keyboard buttons to move).
 
 import { useDraggable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, GripVertical, Lock, Plus } from "lucide-react";
-import { BLOCK_LIBRARY, BLOCK_LABELS } from "./blocks";
-import { BlockIcon } from "./icons";
 
-function LibraryItem({ item, onAdd }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `lib:${item.type}`, data: { kind: "lib", type: item.type } });
+function LibraryItem({ kit, item, onAdd, disabledReason }) {
+  const BlockIcon = kit.Icon;
+  const disabled = Boolean(disabledReason);
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `lib:${item.type}`, data: { kind: "lib", type: item.type }, disabled });
   return (
     <button
       ref={setNodeRef}
       type="button"
       className="eb-lib-item"
-      style={{ opacity: isDragging ? 0.45 : 1 }}
-      title={`${item.hint}. Drag onto the email, or click to add.`}
+      style={{ opacity: isDragging ? 0.45 : disabled ? 0.5 : 1 }}
+      title={disabled ? disabledReason : `${item.hint}. Drag onto the ${kit.noun}, or click to add.`}
       aria-label={`Add ${item.label} block`}
+      aria-disabled={disabled || undefined}
       {...listeners}
       {...attributes}
-      onClick={() => onAdd(item.type)}
+      onClick={() => !disabled && onAdd(item.type)}
     >
       <span className="eb-lib-icon">
         <BlockIcon type={item.type} />
@@ -35,56 +36,31 @@ function LibraryItem({ item, onAdd }) {
   );
 }
 
-export function BlockLibraryPanel({ onAdd }) {
-  const groups = [...new Set(BLOCK_LIBRARY.map((b) => b.group))];
+export function BlockLibraryPanel({ kit, onAdd, blocks = [] }) {
+  const library = kit.library;
+  const groups = [...new Set(library.map((b) => b.group))];
   return (
     <div>
       {groups.map((g) => (
         <div key={g}>
           <span className="eb-section-label">{g}</span>
           <div className="eb-lib-grid">
-            {BLOCK_LIBRARY.filter((b) => b.group === g).map((item) => (
-              <LibraryItem key={item.type} item={item} onAdd={onAdd} />
-            ))}
+            {library
+              .filter((b) => b.group === g)
+              .map((item) => (
+                <LibraryItem key={item.type} kit={kit} item={item} onAdd={onAdd} disabledReason={kit.cannotAdd ? kit.cannotAdd(item.type, blocks) : ""} />
+              ))}
           </div>
         </div>
       ))}
-      <p className="eb-lib-tip">
-        Drag a block to where you want it in the email, or click it to add it below the selected block. The footer with the unsubscribe link is always included.
-      </p>
+      <p className="eb-lib-tip">{kit.libraryTip}</p>
     </div>
   );
 }
 
-function summary(block) {
-  const p = block.props || {};
-  switch (block.type) {
-    case "heading":
-      return p.text || "Empty heading";
-    case "text":
-      return String(p.html || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() || "Empty text";
-    case "button":
-      return p.label || "Button";
-    case "image":
-      return p.alt || (p.src ? "Image" : "No image yet");
-    case "products":
-      return p.source === "newest" ? `Newest ${p.count || 4}` : p.source === "featured" ? `Featured ${p.count || 4}` : `${(p.productIds || []).length} hand-picked`;
-    case "blog":
-      return `Latest ${p.count || 3}${p.category ? ` in ${p.category}` : ""}`;
-    case "coupon":
-      return p.code || "No code";
-    case "spacer":
-      return `${p.height || 24}px`;
-    case "columns":
-      return `${(p.left || []).length} + ${(p.right || []).length} blocks`;
-    case "logo":
-      return "Brand mark";
-    default:
-      return "";
-  }
-}
-
-function LayerRow({ block, index, count, selected, issues, onSelect, onMove }) {
+function LayerRow({ kit, block, index, count, selected, issues, onSelect, onMove }) {
+  const BlockIcon = kit.Icon;
+  const label = kit.labels[block.type];
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: `lay:${block.id}`,
     data: { kind: "lay", id: block.id },
@@ -98,7 +74,7 @@ function LayerRow({ block, index, count, selected, issues, onSelect, onMove }) {
       aria-current={selected ? "true" : undefined}
       onClick={() => onSelect(block.id)}
     >
-      <button ref={setActivatorNodeRef} type="button" className="eb-layer-grip" aria-label={`Drag ${BLOCK_LABELS[block.type]} to reorder`} {...listeners} {...attributes} tabIndex={-1}>
+      <button ref={setActivatorNodeRef} type="button" className="eb-layer-grip" aria-label={`Drag ${label} to reorder`} {...listeners} {...attributes} tabIndex={-1}>
         <GripVertical aria-hidden="true" />
       </button>
       <span className="eb-layer-icon">
@@ -113,10 +89,10 @@ function LayerRow({ block, index, count, selected, issues, onSelect, onMove }) {
             onSelect(block.id);
           }}
         >
-          Select {BLOCK_LABELS[block.type]} {index + 1}
+          Select {label} {index + 1}
         </button>
-        <span className="eb-layer-name">{BLOCK_LABELS[block.type]}</span>
-        <span className="eb-layer-sub">{summary(block)}</span>
+        <span className="eb-layer-name">{label}</span>
+        <span className="eb-layer-sub">{kit.summary(block)}</span>
       </span>
       {level && <span className={`eb-dot eb-dot--${level}`} title={issues.map((i) => i.message).join("\n")} />}
       <span className="eb-layer-actions">
@@ -131,32 +107,37 @@ function LayerRow({ block, index, count, selected, issues, onSelect, onMove }) {
   );
 }
 
-export function LayersPanel({ blocks, selectedId, issuesByBlock, onSelect, onMove }) {
-  const movable = blocks.filter((b) => b.type !== "footer");
-  const footer = blocks.find((b) => b.type === "footer");
+export function LayersPanel({ kit, blocks, selectedId, issuesByBlock, onSelect, onMove }) {
+  const BlockIcon = kit.Icon;
+  const isPinned = kit.isPinned || (() => false);
+  const movable = blocks.filter((b) => !isPinned(b));
+  const pinned = blocks.filter((b) => isPinned(b));
   return (
     <SortableContext items={movable.map((b) => `lay:${b.id}`)} strategy={verticalListSortingStrategy}>
-      <ul className="eb-layers" aria-label="Blocks in this email">
+      <ul className="eb-layers" aria-label={`Blocks in this ${kit.noun}`}>
         {movable.map((b, i) => (
-          <LayerRow key={b.id} block={b} index={i} count={movable.length} selected={selectedId === b.id} issues={issuesByBlock[b.id]} onSelect={onSelect} onMove={onMove} />
+          <LayerRow key={b.id} kit={kit} block={b} index={i} count={movable.length} selected={selectedId === b.id} issues={issuesByBlock[b.id]} onSelect={onSelect} onMove={onMove} />
         ))}
-        {footer && (
-          <li className="eb-layer" aria-current={selectedId === footer.id ? "true" : undefined} onClick={() => onSelect(footer.id)}>
-            <span className="eb-layer-grip" aria-hidden="true" style={{ cursor: "default" }}>
-              <Lock />
-            </span>
-            <span className="eb-layer-icon">
-              <BlockIcon type="footer" />
-            </span>
-            <span className="eb-layer-text">
-              <button type="button" className="eb-sr" onClick={(e) => { e.stopPropagation(); onSelect(footer.id); }}>
-                Select footer
-              </button>
-              <span className="eb-layer-name">Footer</span>
-              <span className="eb-layer-sub">Unsubscribe, preferences and address (locked)</span>
-            </span>
-          </li>
-        )}
+        {pinned.map((p) => {
+          const info = kit.pinnedLayer ? kit.pinnedLayer(p) : { name: kit.labels[p.type], sub: "" };
+          return (
+            <li key={p.id} className="eb-layer" aria-current={selectedId === p.id ? "true" : undefined} onClick={() => onSelect(p.id)}>
+              <span className="eb-layer-grip" aria-hidden="true" style={{ cursor: "default" }}>
+                <Lock />
+              </span>
+              <span className="eb-layer-icon">
+                <BlockIcon type={p.type} />
+              </span>
+              <span className="eb-layer-text">
+                <button type="button" className="eb-sr" onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}>
+                  Select {info.name.toLowerCase()}
+                </button>
+                <span className="eb-layer-name">{info.name}</span>
+                <span className="eb-layer-sub">{info.sub}</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </SortableContext>
   );

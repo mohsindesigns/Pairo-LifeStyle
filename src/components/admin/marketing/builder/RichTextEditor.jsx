@@ -1,7 +1,8 @@
 "use client";
 
 // Minimal rich-text editor for the text block. Only produces what the email renderer keeps:
-// paragraphs, bold, italic, links, bullet and numbered lists, line breaks.
+// paragraphs, bold, italic, links, bullet and numbered lists, line breaks. `mergeTags` replaces the
+// email merge tags in the inserter (the sign-up form builder has its own).
 
 import { useEffect, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
@@ -10,7 +11,7 @@ import { Bold, Italic, Link2, List, ListOrdered, Unlink, Check, X } from "lucide
 import { MergeTagMenu } from "./MergeTagInput";
 import { isValidLink } from "./blocks";
 
-export default function RichTextEditor({ value, onChange, invalid, ariaLabel = "Text" }) {
+export default function RichTextEditor({ value, onChange, invalid, ariaLabel = "Text", mergeTags }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState("");
@@ -121,6 +122,7 @@ export default function RichTextEditor({ value, onChange, invalid, ariaLabel = "
             buttonClassName="eb-iconbtn"
             onPick={(tag) => editor?.chain().focus().insertContent(tag).run()}
             exclude={["{{unsubscribe_url}}", "{{preferences_url}}"]}
+            tags={mergeTags}
           />
         </span>
       </div>
