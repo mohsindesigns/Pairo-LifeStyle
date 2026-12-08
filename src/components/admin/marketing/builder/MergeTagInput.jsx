@@ -10,7 +10,8 @@ import { MERGE_TAGS } from "./blocks";
 import "./builder.css";
 
 /** Dropdown of merge tags. Calls onPick(tag). */
-export function MergeTagMenu({ onPick, label = "Insert a personal detail", buttonClassName = "eb-iconbtn eb-iconbtn--sm", exclude = [] }) {
+/** `tags` ([{ tag, label }]) replaces the email merge tags (the sign-up form builder has its own). */
+export function MergeTagMenu({ onPick, label = "Insert a personal detail", buttonClassName = "eb-iconbtn eb-iconbtn--sm", exclude = [], tags: list }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   useEffect(() => {
@@ -31,7 +32,7 @@ export function MergeTagMenu({ onPick, label = "Insert a personal detail", butto
       document.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
-  const tags = MERGE_TAGS.filter((t) => !exclude.includes(t.tag));
+  const tags = (list || MERGE_TAGS).filter((t) => !exclude.includes(t.tag));
   return (
     <span className="eb-rel" ref={wrapRef} style={{ display: "inline-flex" }}>
       <button
@@ -82,6 +83,7 @@ export default function MergeTagInput({
   className = "",
   ariaLabel,
   excludeTags,
+  tags,
   ...rest
 }) {
   const ref = useRef(null);
@@ -114,7 +116,7 @@ export default function MergeTagInput({
     <div className={`eb eb-mt ${className}`}>
       {multiline ? <textarea className="eb-textarea eb-mt-input" rows={rows} {...common} /> : <input type="text" className="eb-input eb-mt-input" {...common} />}
       <span className="eb-mt-btn">
-        <MergeTagMenu onPick={insert} exclude={excludeTags} />
+        <MergeTagMenu onPick={insert} exclude={excludeTags} tags={tags} />
       </span>
     </div>
   );

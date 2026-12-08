@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { useSiteData } from "@/context/SiteContext";
 import { NEWSLETTER_SUBSCRIBED_KEY } from "@/lib/popupNewsletter";
 import { CLOSABLE_TYPES } from "@/lib/signupForms/defaults";
+import { normalizeFormDesign } from "@/lib/signupForms/blocks";
 import { deviceFromWidth, needsServerContext, pickFormsForPage, utmFromSearch } from "@/lib/signupForms/rules";
 import SignupFormView from "./SignupFormView";
 import { formMemory, markShown, rememberForm, resetViewTracking, trackView } from "./memory";
@@ -73,9 +74,51 @@ function visitFacts() {
   return { returning, utm, subscribed };
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab / Shift+Tab inside the popup while it is open, and starts on its first control. */
+function useFocusTrap(ref, active) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const root = ref.current;
+    if (!root) return undefined;
+    const before = document.activeElement;
+    const items = () => [...root.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    const t = setTimeout(() => {
+      const list = items();
+      const first = list.find((el) => el.tagName === "INPUT") || list[0];
+      if (first && !root.contains(document.activeElement)) first.focus({ preventScroll: true });
+    }, 60);
+    const onKey = (e) => {
+      if (e.key !== "Tab") return;
+      const list = items();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      if (before && typeof before.focus === "function" && document.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, [ref, active]);
+}
+
 function Overlay({ form, onClose, onSubmitted, preview = false }) {
   const [shown, setShown] = useState(false);
   const isPopup = form.type === "popup";
+  const blocks = form.contentMode === "blocks" && form.kind !== "announcement";
+  const design = blocks ? normalizeFormDesign(form.blocks?.design) : null;
+  const dialogRef = useRef(null);
+  useFocusTrap(dialogRef, isPopup);
   useEffect(() => {
     const r = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
     return () => cancelAnimationFrame(r);
@@ -107,17 +150,35 @@ function Overlay({ form, onClose, onSubmitted, preview = false }) {
       <div
         role="dialog"
         aria-label={form.name || "Sign up"}
-        className="fixed z-[99985] bottom-3 right-3 left-3 sm:left-auto sm:w-[380px] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.4)] transition-all duration-300"
-        style={{ opacity: shown ? 1 : 0, transform: shown ? "translateY(0)" : "translateY(24px)" }}
+        className={`fixed z-[99985] bottom-3 right-3 left-3 sm:left-auto transition-all duration-300 ${blocks ? "" : "sm:w-[380px] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.4)]"}`}
+        style={{ opacity: shown ? 1 : 0, transform: shown ? "translateY(0)" : "translateY(24px)", ...(blocks ? { width: `min(${design.maxWidth}px, calc(100vw - 1.5rem))` } : {}) }}
       >
-        <SignupFormView form={form} placement="slidein" preview={preview} onClose={onClose} onSubmitted={onSubmitted} />
+        <SignupFormView form={form} placement="slidein" preview={preview} onClose={onClose} onSubmitted={onSubmitted} fit={blocks} />
       </div>
     );
   }
   return (
     <>
-      <div onClick={onClose} aria-hidden="true" className="fixed inset-0 z-[99990] bg-black/65 backdrop-blur-sm transition-opacity duration-300 cursor-pointer" style={{ opacity: shown ? 1 : 0 }} />
-      <div role="dialog" aria-modal="true" aria-label={form.name || "Sign up"} className="fixed inset-0 z-[99991] flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+      <div
+        onClick={onClose}
+        aria-hidden="true"
+        className={`fixed inset-0 z-[99990] backdrop-blur-sm transition-opacity duration-300 cursor-pointer ${blocks ? "" : "bg-black/65"}`}
+        style={{ opacity: shown ? 1 : 0, ...(blocks ? { background: hexToRgba(design.backdropColor, design.backdropOpacity / 100) } : {}) }}
+      />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={form.name || "Sign up"} className="fixed inset-0 z-[99991] flex items-center justify-center p-3 sm:p-4 pointer-events-none">
+        {blocks ? (
+          // Drag & drop forms size themselves (max width, two panels, close button) and scroll inside.
+          <div
+            className="pointer-events-auto w-full"
+            style={{
+              opacity: shown ? 1 : 0,
+              transform: shown ? "scale(1) translateY(0)" : "scale(0.95) translateY(12px)",
+              transition: "opacity 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
+          >
+            <SignupFormView form={form} placement="popup" preview={preview} onClose={onClose} onSubmitted={onSubmitted} fit />
+          </div>
+        ) : (
         <div
           className={`pointer-events-auto w-full max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] ${wide ? "max-w-[780px]" : "max-w-[460px]"}`}
           style={{
@@ -129,9 +190,18 @@ function Overlay({ form, onClose, onSubmitted, preview = false }) {
         >
           <SignupFormView form={form} placement="popup" preview={preview} onClose={onClose} onSubmitted={onSubmitted} />
         </div>
+        )}
       </div>
     </>
   );
+}
+
+function hexToRgba(hex, alpha) {
+  const h = String(hex || "").replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n) || full.length !== 6) return `rgba(0,0,0,${alpha})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 function PreviewHost() {
@@ -153,8 +223,8 @@ function PreviewHost() {
   if (CLOSABLE_TYPES.includes(form.type)) return <Overlay form={form} preview onClose={() => setOpen(false)} onSubmitted={() => {}} />;
   // Footer columns and page sections are placed by the admin: show them in a panel at the bottom.
   return (
-    <div className="fixed z-[99985] bottom-3 inset-x-3 max-w-[720px] mx-auto shadow-[0_20px_50px_-15px_rgba(0,0,0,0.4)]" style={{ background: form.visual?.style?.background || "#fff" }}>
-      <p className="m-0 px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: form.visual?.style?.textColor || "#171717", opacity: 0.6 }}>
+    <div className="fixed z-[99985] bottom-3 inset-x-3 max-w-[720px] mx-auto shadow-[0_20px_50px_-15px_rgba(0,0,0,0.4)]" style={{ background: (form.contentMode === "blocks" ? form.blocks?.design?.background : form.visual?.style?.background) || "#fff" }}>
+      <p className="m-0 px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: (form.contentMode === "blocks" ? form.blocks?.design?.textColor : form.visual?.style?.textColor) || "#171717", opacity: 0.6 }}>
         Preview: {form.type === "footer" ? "footer column" : "page section"}
       </p>
       <div className="p-4">

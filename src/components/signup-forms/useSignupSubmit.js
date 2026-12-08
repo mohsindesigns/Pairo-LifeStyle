@@ -1,6 +1,6 @@
 "use client";
 
-// Submission of a sign-up form (visual or HTML): validates, posts to /api/newsletter/subscribe with
+// Submission of a sign-up form (drag & drop, visual or HTML): validates, posts to /api/newsletter/subscribe with
 // the form id (honeypot included) and remembers the sign-up in this browser. In preview nothing is
 // sent: the thank-you state is shown with sample data.
 
@@ -44,6 +44,8 @@ export function useSignupSubmit(form, { preview = false, onSuccess } = {}) {
             phone: values.phone || "",
             birthday: values.birthday || "",
             gender: values.gender || "",
+            // Drag & drop forms: whether the consent box was ticked (checked again on the server).
+            consent: values.consent === true,
             hp_field: values.hp_field || "",
             pagePath: typeof window !== "undefined" ? window.location.pathname : "",
             sourcePage: form.name,

@@ -4,6 +4,8 @@
 
 import { NEWSLETTER_POPUP_DEFAULTS } from "@/lib/popupNewsletter";
 import { normalizePopupPaths } from "@/lib/popup-pages";
+import { normalizeFormBlocks } from "./blocks";
+import { starterForType } from "./starters";
 
 export const FORM_TYPES = [
   { id: "popup", label: "Popup", hint: "A window in the middle of the screen." },
@@ -72,6 +74,29 @@ export const FOOTER_STYLE = {
   corners: "square",
 };
 
+/** Editors of a form's content: drag & drop blocks, the fixed visual builder, or HTML code. */
+export const CONTENT_MODES = ["blocks", "visual", "html"];
+
+/** The drag & drop content a brand-new form of `type` starts with (a starter; the footer's colours on footer forms). */
+export function starterBlocks(type = "popup") {
+  const starter = starterForType(type);
+  const content = JSON.parse(JSON.stringify(starter.content));
+  if (type === "footer") {
+    content.design = {
+      ...content.design,
+      background: FOOTER_STYLE.background,
+      textColor: FOOTER_STYLE.textColor,
+      buttonColor: FOOTER_STYLE.buttonColor,
+      buttonTextColor: FOOTER_STYLE.buttonTextColor,
+      inputBorder: "#ffffff",
+      radius: 0,
+      padding: 0,
+      maxWidth: 600,
+    };
+  }
+  return normalizeFormBlocks(content);
+}
+
 /** A brand-new form of `type`, wording filled in so it can go live as is. */
 export function blankForm(type = "popup") {
   const t = FORM_TYPE_IDS.includes(type) ? type : "popup";
@@ -80,7 +105,9 @@ export function blankForm(type = "popup") {
     status: "draft",
     type: t,
     kind: "signup",
-    contentMode: "visual",
+    // New forms start in the drag & drop builder; existing forms keep the mode they were saved with.
+    contentMode: "blocks",
+    blocks: starterBlocks(t),
     visual: {
       image: "",
       imagePosition: t === "popup" ? "left" : "none",
@@ -218,7 +245,9 @@ export function normalizeFormInput(input = {}, base = blankForm(input?.type)) {
     status: pick(i.status, ["live", "draft"], base.status),
     type,
     kind,
-    contentMode: kind === "announcement" ? "visual" : pick(i.contentMode, ["visual", "html"], base.contentMode),
+    contentMode: kind === "announcement" ? "visual" : pick(i.contentMode, CONTENT_MODES, base.contentMode),
+    // Kept whichever mode is active, so switching modes never loses the other mode's content.
+    blocks: i.blocks && typeof i.blocks === "object" ? normalizeFormBlocks(i.blocks) : null,
     visual: {
       image: str(v.image, 1000),
       imagePosition: pick(v.imagePosition, IMAGE_POSITIONS.map((p) => p.id), bv.imagePosition),
@@ -336,6 +365,7 @@ export function mapLegacyPopupToForm(popup = {}) {
       type: "popup",
       kind: newsletter ? "signup" : "announcement",
       contentMode: "visual",
+      blocks: null,
       visual: {
         ...base.visual,
         image: banner,

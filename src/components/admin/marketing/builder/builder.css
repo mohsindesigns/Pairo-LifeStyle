@@ -277,6 +277,9 @@
   content: ""; position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 50%;
   background: #fff; border: 3px solid var(--eb-blue);
 }
+.eb-drop-line--v { right: auto; width: 4px; margin-top: 0; margin-left: -2px; }
+.eb-drop-line--v::before, .eb-drop-line--v::after { display: none; }
+.eb-dom-surface { position: relative; width: 100%; }
 .eb-drop-line::before { left: -8px; }
 .eb-drop-line::after { right: -8px; }
 .eb-canvas-loading { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; padding: 24px; background: #fff; border-radius: 3px; }

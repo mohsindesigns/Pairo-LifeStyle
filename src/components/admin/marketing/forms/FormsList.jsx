@@ -140,7 +140,7 @@ export default function FormsList() {
     },
     { key: "type", label: "Type", render: (f) => formTypeLabel(f.type) },
     { key: "shown", label: "Shown on", hideOnMobile: true, render: (f) => shownOnSummary(f) },
-    { key: "content", label: "Content", hideOnMobile: true, render: (f) => (f.kind === "announcement" ? "Announcement" : f.contentMode === "html" ? "HTML code" : "Visual builder") },
+    { key: "content", label: "Content", hideOnMobile: true, render: (f) => (f.kind === "announcement" ? "Announcement" : f.contentMode === "html" ? "HTML code" : f.contentMode === "blocks" ? "Drag & drop" : "Visual builder") },
     { key: "views", label: "Views", align: "right", render: (f) => <span className="mk-num">{formatNumber(f.stats?.views)}</span> },
     { key: "signups", label: "Sign-ups", align: "right", render: (f) => <span className="mk-num">{formatNumber(f.stats?.signups)}</span> },
     { key: "rate", label: "Rate", align: "right", render: (f) => (f.stats?.views ? formatPercent(f.stats.rate) : "–") },

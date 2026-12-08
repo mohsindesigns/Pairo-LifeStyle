@@ -11,6 +11,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { can } from "@/lib/rbac";
 import { blankForm, FOOTER_STYLE, DEFAULT_STYLE } from "@/lib/signupForms/defaults";
 import { checkFormHtml } from "@/lib/signupForms/html";
+import { checkFormBlocks } from "@/lib/signupForms/blocks";
 import ContentTab from "./ContentTab";
 import RulesTab from "./RulesTab";
 import AfterTab from "./AfterTab";
@@ -19,13 +20,18 @@ import LivePreview from "./LivePreview";
 import SitePreviewPanel from "./SitePreviewPanel";
 import "./forms.css";
 
-const EDITABLE_KEYS = ["name", "status", "type", "kind", "contentMode", "visual", "announcement", "html", "htmlTemplate", "rules", "afterSignup"];
+const EDITABLE_KEYS = ["name", "status", "type", "kind", "contentMode", "visual", "announcement", "html", "htmlTemplate", "blocks", "rules", "afterSignup"];
 
 function pickEditable(doc) {
   const base = blankForm(doc?.type);
   const out = {};
   for (const k of EDITABLE_KEYS) {
     const v = doc?.[k];
+    if (k === "blocks") {
+      // The saved drag & drop content as it is (never mixed with a starter); null when there is none.
+      out.blocks = v && typeof v === "object" ? v : null;
+      continue;
+    }
     if (v && typeof v === "object" && !Array.isArray(v) && base[k] && typeof base[k] === "object") {
       out[k] = { ...base[k], ...v };
     } else out[k] = v === undefined ? base[k] : v;
@@ -117,12 +123,18 @@ export default function FormEditor({ id }) {
   };
 
   const htmlProblem = form && form.kind !== "announcement" && form.contentMode === "html" && !checkFormHtml(form.html).ok;
+  const blocksProblem = form && form.kind !== "announcement" && form.contentMode === "blocks" && !checkFormBlocks(form.blocks).ok;
 
   const save = async (patch = {}) => {
     if (!form) return;
     const body = { ...form, ...patch };
     if (body.status === "live" && body.kind !== "announcement" && body.contentMode === "html" && !checkFormHtml(body.html).ok) {
       toast.error("The HTML needs {{ form_start }}, {{ email_input }}, {{ submit_button }} and {{ form_end }} before the form can go live.");
+      setTab("content");
+      return;
+    }
+    if (body.status === "live" && body.kind !== "announcement" && body.contentMode === "blocks" && !checkFormBlocks(body.blocks).ok) {
+      toast.error("Add an Email field and a Submit button in the drag & drop builder before the form can go live.");
       setTab("content");
       return;
     }
@@ -165,6 +177,7 @@ export default function FormEditor({ id }) {
   }
 
   const live = form.status === "live";
+  const wide = tab === "content" && form.contentMode === "blocks" && form.kind !== "announcement";
   return (
     <div className="mk-page mkfo">
       <PageHeader
@@ -215,6 +228,7 @@ export default function FormEditor({ id }) {
         </p>
       )}
       {htmlProblem && tab !== "content" && <Notice tone="warning">The HTML code is missing a required tag (see the checks on the Content tab), so this form cannot go live yet.</Notice>}
+      {blocksProblem && <Notice tone="warning">The drag & drop form needs an Email field and a Submit button before it can go live{tab === "content" ? " (see “to check” in the builder)" : " (Content tab)"}.</Notice>}
 
       <div className="mkfo-tabs" role="tablist" aria-label="Form sections">
         {tabs.map(([k, label]) => (
@@ -228,15 +242,18 @@ export default function FormEditor({ id }) {
         <SignupsTab formId={id} />
       ) : (
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          <div className="mkfo-cols">
+          {/* The drag & drop builder needs the full width: its canvas is the live preview. */}
+          <div className={`mkfo-cols${wide ? " mkfo-cols--wide" : ""}`}>
             <div style={{ minWidth: 0 }}>
               {tab === "content" && <ContentTab form={form} set={set} onTypeChange={changeType} />}
               {tab === "rules" && <RulesTab form={form} set={set} />}
               {tab === "after" && <AfterTab form={form} set={set} options={options} />}
             </div>
-            <aside className="mkfo-sticky" aria-label="Live preview">
-              <LivePreview form={form} device={device} onDevice={setDevice} state={state} onState={setState} />
-            </aside>
+            {!wide && (
+              <aside className="mkfo-sticky" aria-label="Live preview">
+                <LivePreview form={form} device={device} onDevice={setDevice} state={state} onState={setState} />
+              </aside>
+            )}
           </div>
         </fieldset>
       )}

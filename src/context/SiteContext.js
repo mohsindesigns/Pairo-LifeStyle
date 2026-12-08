@@ -19,3 +19,8 @@ export function useSiteData() {
   }
   return context;
 }
+
+/** The site data, or null outside a SiteProvider (components shared with the admin preview). */
+export function useOptionalSiteData() {
+  return useContext(SiteContext) ?? null;
+}

@@ -1,7 +1,8 @@
 "use client";
 
-// Settings panel for the selected block. `patch(props, field)` merges props into the block; `field`
-// lets the builder's undo history group keystrokes in one field into a single step.
+// The email builder's block settings: the fields of each email block, the column options and the
+// locked footer's panel (the shared header, actions and column editor are in BlockSettingsFrame).
+// The small inputs (TextInput, LinkInput, ImageFields) are reused by the sign-up form builder.
 
 import { useId, useState } from "react";
 import Link from "next/link";
@@ -11,19 +12,15 @@ import {
   AlignRight,
   ArrowDown,
   ArrowUp,
-  ChevronDown,
-  ChevronRight,
-  Copy,
   ImagePlus,
   Info,
   Lock,
   Plus,
-  Trash2,
   TriangleAlert,
   X,
 } from "lucide-react";
 import MediaPickerModal from "@/components/admin/MediaPickerModal";
-import { BLOCK_LABELS, COLUMN_CHILD_TYPES, SOCIAL_NETWORKS, createBlock } from "./blocks";
+import { SOCIAL_NETWORKS, createBlock } from "./blocks";
 import { BlockIcon } from "./icons";
 import MergeTagInput from "./MergeTagInput";
 import RichTextEditor from "./RichTextEditor";
@@ -31,21 +28,21 @@ import ProductPicker, { useProductSummaries } from "./ProductPicker";
 import { EbField, Segmented, ColorField, RangeField, Check, Callout } from "./controls";
 import Select from "@/components/ui/Select";
 
-const ALIGN = [
+export const ALIGN = [
   { value: "left", icon: AlignLeft, title: "Align left" },
   { value: "center", icon: AlignCenter, title: "Center" },
   { value: "right", icon: AlignRight, title: "Align right" },
 ];
 
-const fieldIssues = (issues, field) => (issues || []).filter((i) => i.field === field);
+export const fieldIssues = (issues, field) => (issues || []).filter((i) => i.field === field);
 
-function TextInput({ label, value, onChange, issues, hint, placeholder, mergeTags = false, multiline = false, maxLength = 300, mono = false }) {
+export function TextInput({ label, value, onChange, issues, hint, placeholder, mergeTags = false, tags, multiline = false, maxLength = 300, mono = false }) {
   const id = useId();
   const invalid = fieldIssues(issues, "_").length > 0 || (issues || []).some((i) => i.level === "error");
   return (
     <EbField label={label} hint={hint} issues={issues} htmlFor={id}>
       {mergeTags ? (
-        <MergeTagInput id={id} value={value} onChange={onChange} placeholder={placeholder} multiline={multiline} maxLength={maxLength} invalid={invalid} />
+        <MergeTagInput id={id} value={value} onChange={onChange} placeholder={placeholder} multiline={multiline} maxLength={maxLength} invalid={invalid} tags={tags} />
       ) : multiline ? (
         <textarea id={id} className="eb-textarea" value={value ?? ""} placeholder={placeholder} maxLength={maxLength} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} />
       ) : (
@@ -63,7 +60,7 @@ function TextInput({ label, value, onChange, issues, hint, placeholder, mergeTag
   );
 }
 
-function LinkInput({ label = "Link", value, onChange, issues, hint }) {
+export function LinkInput({ label = "Link", value, onChange, issues, hint }) {
   return (
     <TextInput
       label={label}
@@ -77,7 +74,7 @@ function LinkInput({ label = "Link", value, onChange, issues, hint }) {
   );
 }
 
-function ImageFields({ p, patch, issues, nested }) {
+export function ImageFields({ p, patch, issues, nested, maxWidth, allowBleed = !nested, linkHint = "Where a click on the image goes." }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   return (
     <>
@@ -106,7 +103,7 @@ function ImageFields({ p, patch, issues, nested }) {
         hint="Describe the image in a few words. Shown when images are off and read by screen readers."
         maxLength={200}
       />
-      <LinkInput label="Link (optional)" value={p.url} onChange={(v) => patch({ url: v }, "url")} issues={fieldIssues(issues, "url")} hint="Where a click on the image goes." />
+      <LinkInput label="Link (optional)" value={p.url} onChange={(v) => patch({ url: v }, "url")} issues={fieldIssues(issues, "url")} hint={linkHint} />
       <EbField label="Width">
         <Segmented
           label="Image width"
@@ -119,9 +116,9 @@ function ImageFields({ p, patch, issues, nested }) {
         />
       </EbField>
       {p.width !== "full" && Number(p.width) > 0 && (
-        <RangeField label="Custom width" value={Number(p.width)} min={60} max={nested ? 240 : 520} step={10} onChange={(v) => patch({ width: v }, "width")} />
+        <RangeField label="Custom width" value={Number(p.width)} min={60} max={maxWidth || (nested ? 240 : 520)} step={10} onChange={(v) => patch({ width: v }, "width")} />
       )}
-      {!nested && <Check label="Edge to edge (no side margins)" checked={p.fullBleed} onChange={(v) => patch({ fullBleed: v })} />}
+      {allowBleed && <Check label="Edge to edge (no side margins)" checked={p.fullBleed} onChange={(v) => patch({ fullBleed: v })} />}
       <MediaPickerModal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -424,7 +421,8 @@ export function BlockFields({ block, patch, issues, remote, nested = false }) {
   }
 }
 
-function summary(block) {
+/** Short description of a block inside a two-column block. */
+export function emailChildSummary(block) {
   const p = block.props || {};
   if (block.type === "heading") return p.text;
   if (block.type === "text") return String(p.html || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -433,167 +431,58 @@ function summary(block) {
   return "";
 }
 
-function ColumnsFields({ block, patch, issues, remote, openChildId, setOpenChildId }) {
-  const p = block.props || {};
-  const setSide = (side, list) => patch({ [side]: list });
-  const childPatch = (side, childId) => (props, field) =>
-    patch({ [side]: (p[side] || []).map((c) => (c.id === childId ? { ...c, props: { ...c.props, ...props } } : c)) }, field ? `${side}:${childId}:${field}` : undefined);
-  return (
-    <>
-      <Check label="Grey panels behind each column" checked={p.panel !== false} onChange={(v) => patch({ panel: v })} />
-      {["left", "right"].map((side) => {
-        const kids = Array.isArray(p[side]) ? p[side] : [];
-        return (
-          <EbField key={side} label={side === "left" ? "Left column" : "Right column"}>
-            <div className="eb-kids">
-              {kids.map((kid, i) => {
-                const open = openChildId === kid.id;
-                const kidIssues = (issues || []).filter((x) => x.childId === kid.id);
-                return (
-                  <div key={kid.id} className="eb-kid" data-open={open}>
-                    <div
-                      className="eb-kid-head"
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={open}
-                      onClick={() => setOpenChildId(open ? null : kid.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setOpenChildId(open ? null : kid.id);
-                        }
-                      }}
-                    >
-                      {open ? <ChevronDown aria-hidden="true" size={14} /> : <ChevronRight aria-hidden="true" size={14} />}
-                      <span className="eb-layer-icon">
-                        <BlockIcon type={kid.type} />
-                      </span>
-                      <span className="eb-layer-text">
-                        <span className="eb-layer-name">{BLOCK_LABELS[kid.type]}</span>
-                        <span className="eb-layer-sub">{summary(kid)}</span>
-                      </span>
-                      {kidIssues.length > 0 && <span className={`eb-dot eb-dot--${kidIssues.some((x) => x.level === "error") ? "error" : "warning"}`} />}
-                      <button type="button" className="eb-iconbtn eb-iconbtn--sm" aria-label="Move up" title="Move up" disabled={i === 0} onClick={(e) => { e.stopPropagation(); const next = [...kids]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setSide(side, next); }}>
-                        <ArrowUp aria-hidden="true" />
-                      </button>
-                      <button type="button" className="eb-iconbtn eb-iconbtn--sm" aria-label="Move down" title="Move down" disabled={i === kids.length - 1} onClick={(e) => { e.stopPropagation(); const next = [...kids]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; setSide(side, next); }}>
-                        <ArrowDown aria-hidden="true" />
-                      </button>
-                      <button type="button" className="eb-iconbtn eb-iconbtn--sm eb-iconbtn--danger" aria-label={`Delete ${BLOCK_LABELS[kid.type]}`} title="Delete" onClick={(e) => { e.stopPropagation(); setSide(side, kids.filter((k) => k.id !== kid.id)); }}>
-                        <Trash2 aria-hidden="true" />
-                      </button>
-                    </div>
-                    {open && (
-                      <div className="eb-kid-body">
-                        <BlockFields block={kid} patch={childPatch(side, kid.id)} issues={kidIssues} remote={remote} nested />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {kids.length < 6 && (
-                <div className="eb-kid-add" aria-label={`Add to the ${side} column`}>
-                  {COLUMN_CHILD_TYPES.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className="eb-pill"
-                      onClick={() => {
-                        const child = createBlock(t, t === "heading" ? { level: 3, align: "left" } : t === "text" ? { size: "sm" } : t === "button" ? { variant: "link", align: "left" } : {});
-                        setSide(side, [...kids, child]);
-                        setOpenChildId(child.id);
-                      }}
-                    >
-                      <Plus aria-hidden="true" /> {BLOCK_LABELS[t]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </EbField>
-        );
-      })}
-      <p className="eb-hint">On phones the two columns stack, left first.</p>
-    </>
-  );
+/** A new block for a column, with column-friendly defaults. */
+export function createEmailChild(t) {
+  return createBlock(t, t === "heading" ? { level: 3, align: "left" } : t === "text" ? { size: "sm" } : t === "button" ? { variant: "link", align: "left" } : {});
 }
 
-/** The whole right-hand panel for one selected block. */
-export default function BlockSettings({ block, issues, patch, remote, onDuplicate, onDelete, onMove, canMoveUp, canMoveDown, openChildId, setOpenChildId }) {
-  if (block.type === "footer") {
-    const s = remote?.settings || {};
-    return (
-      <>
-        <div className="eb-props-head">
-          <span className="eb-lib-icon">
-            <BlockIcon type="footer" />
-          </span>
-          <div>
-            <div className="eb-props-title">Footer</div>
-            <div className="eb-props-sub">Required in every marketing email</div>
-          </div>
-          <span className="eb-props-actions" title="The footer cannot be removed">
-            <Lock size={16} aria-hidden="true" color="#8c8f94" />
-          </span>
-        </div>
-        <div className="eb-props">
-          <Callout icon={Lock}>
-            The footer is locked so every email carries the unsubscribe link, the email-preferences link and your postal address, as the law requires.
-          </Callout>
-          <EbField label="Store name">
-            <div className="eb-hint">{s.fromName || "PAIRO Lifestyle"}</div>
-          </EbField>
-          <EbField label="Postal address">
-            {s.physicalAddress ? (
-              <div className="eb-hint" style={{ whiteSpace: "pre-line" }}>
-                {s.physicalAddress}
-              </div>
-            ) : (
-              <Callout tone="error" icon={TriangleAlert}>
-                No postal address yet. Sending is blocked until you add one.
-              </Callout>
-            )}
-          </EbField>
-          <EbField label="Footer text">
-            <div className="eb-hint">{s.footerText || "Default: who the email is from."}</div>
-          </EbField>
-          <Link className="eb-btn eb-btn--block" href="/admin/marketing/settings">
-            Edit in Marketing settings
-          </Link>
-        </div>
-      </>
-    );
-  }
+/** Options of the two-column block itself (above the two column lists). */
+export function EmailColumnsOptions({ block, patch }) {
+  const p = block.props || {};
+  return <Check label="Grey panels behind each column" checked={p.panel !== false} onChange={(v) => patch({ panel: v })} />;
+}
+
+/** The locked footer's panel. */
+export function EmailFooterSettings({ remote }) {
+  const s = remote?.settings || {};
   return (
     <>
       <div className="eb-props-head">
         <span className="eb-lib-icon">
-          <BlockIcon type={block.type} />
+          <BlockIcon type="footer" />
         </span>
-        <div style={{ minWidth: 0 }}>
-          <div className="eb-props-title">{BLOCK_LABELS[block.type]}</div>
-                  </div>
-        <span className="eb-props-actions">
-          <button type="button" className="eb-iconbtn eb-iconbtn--sm" title="Move up (Alt+↑)" aria-label="Move block up" disabled={!canMoveUp} onClick={() => onMove(-1)}>
-            <ArrowUp aria-hidden="true" />
-          </button>
-          <button type="button" className="eb-iconbtn eb-iconbtn--sm" title="Move down (Alt+↓)" aria-label="Move block down" disabled={!canMoveDown} onClick={() => onMove(1)}>
-            <ArrowDown aria-hidden="true" />
-          </button>
-          <button type="button" className="eb-iconbtn eb-iconbtn--sm" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={onDuplicate}>
-            <Copy aria-hidden="true" />
-          </button>
-          <button type="button" className="eb-iconbtn eb-iconbtn--sm eb-iconbtn--danger" title="Delete (Del)" aria-label="Delete block" onClick={onDelete}>
-            <Trash2 aria-hidden="true" />
-          </button>
+        <div>
+          <div className="eb-props-title">Footer</div>
+          <div className="eb-props-sub">Required in every marketing email</div>
+        </div>
+        <span className="eb-props-actions" title="The footer cannot be removed">
+          <Lock size={16} aria-hidden="true" color="#8c8f94" />
         </span>
       </div>
       <div className="eb-props">
-        {block.type === "columns" ? (
-          <ColumnsFields block={block} patch={patch} issues={issues} remote={remote} openChildId={openChildId} setOpenChildId={setOpenChildId} />
-        ) : (
-          <BlockFields block={block} patch={patch} issues={issues} remote={remote} />
-        )}
+        <Callout icon={Lock}>
+          The footer is locked so every email carries the unsubscribe link, the email-preferences link and your postal address, as the law requires.
+        </Callout>
+        <EbField label="Store name">
+          <div className="eb-hint">{s.fromName || "PAIRO Lifestyle"}</div>
+        </EbField>
+        <EbField label="Postal address">
+          {s.physicalAddress ? (
+            <div className="eb-hint" style={{ whiteSpace: "pre-line" }}>
+              {s.physicalAddress}
+            </div>
+          ) : (
+            <Callout tone="error" icon={TriangleAlert}>
+              No postal address yet. Sending is blocked until you add one.
+            </Callout>
+          )}
+        </EbField>
+        <EbField label="Footer text">
+          <div className="eb-hint">{s.footerText || "Default: who the email is from."}</div>
+        </EbField>
+        <Link className="eb-btn eb-btn--block" href="/admin/marketing/settings">
+          Edit in Marketing settings
+        </Link>
       </div>
     </>
   );

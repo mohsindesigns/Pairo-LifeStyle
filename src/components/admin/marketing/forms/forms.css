@@ -17,6 +17,7 @@
 .mkfo-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .mkfo-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start; }
 @media (max-width: 1180px) { .mkfo-cols { grid-template-columns: minmax(0, 1fr); } }
+.mkfo-cols.mkfo-cols--wide { grid-template-columns: minmax(0, 1fr); }
 .mkfo-sticky { position: sticky; top: 46px; }
 @media (max-width: 1180px) { .mkfo-sticky { position: static; } }
 

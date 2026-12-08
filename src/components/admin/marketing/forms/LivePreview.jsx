@@ -29,7 +29,7 @@ export default function LivePreview({ form, device, onDevice, state, onState }) 
         {!announcement && <Seg label="Preview state" value={state} onChange={onState} options={[["form", "Form"], ["success", "Thank-you"], ["error", "Error"]]} />}
       </div>
       <div className={stage}>
-        <div className={frame} style={form.type === "popup" && !(form.visual?.image && form.visual?.imagePosition === "left") && device !== "mobile" ? { maxWidth: 460 } : undefined}>
+        <div className={frame} style={form.type === "popup" && form.contentMode !== "blocks" && !(form.visual?.image && form.visual?.imagePosition === "left") && device !== "mobile" ? { maxWidth: 460 } : undefined}>
           <SignupFormView
             // A new key per state resets the preview's own submit state when the toggle changes.
             key={`${state}-${form.contentMode}-${form.kind}`}

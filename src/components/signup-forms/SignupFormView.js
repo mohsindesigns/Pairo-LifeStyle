@@ -1,6 +1,7 @@
 "use client";
 
 // One sign-up form's content, the same on the storefront and in the admin preview:
+// - drag & drop forms (blocks, rendered by BlocksForm),
 // - visual builder forms (image, badge, title, text, fields, button, consent, small print),
 // - HTML code forms (the admin's sanitised HTML with the {{ tags }} as real inputs),
 // - announcements (image + button link, no email field; kept from the old storefront popup),
@@ -14,6 +15,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import { renderFormHtml } from "@/lib/signupForms/html";
 import { DEFAULT_STYLE, GENDER_OPTIONS } from "@/lib/signupForms/defaults";
 import { useSignupSubmit } from "./useSignupSubmit";
+import BlocksForm from "./BlocksForm";
 
 const isExternal = (href) => /^(https?:)?\/\//i.test(href) || /^(mailto|tel):/i.test(href);
 
@@ -353,7 +355,7 @@ function HtmlBody({ form, sub, onClose, closable }) {
  * placement: popup | slidein | topbar | footer | section.
  * previewState ("form" | "success" | "error"): forces a state in the admin preview.
  */
-export default function SignupFormView({ form, placement = "popup", preview = false, previewState, onClose, onSubmitted }) {
+export default function SignupFormView({ form, placement = "popup", preview = false, previewState, onClose, onSubmitted, fit = false }) {
   const sub = useSignupSubmit(form, { preview, onSuccess: onSubmitted });
   const { setStatus, setError } = sub;
   const style = { ...DEFAULT_STYLE, ...(form?.visual?.style || {}) };
@@ -378,6 +380,9 @@ export default function SignupFormView({ form, placement = "popup", preview = fa
     ? { ...sub, result: { couponCode: form.afterSignup?.hasReward || (form.afterSignup?.reward?.mode && form.afterSignup.reward.mode !== "none") ? "SARAH10" : "", firstName: "Sarah" } }
     : sub;
 
+  if (form.contentMode === "blocks" && !announcement) {
+    return <BlocksForm form={form} placement={placement} sub={sample} onClose={onClose} fit={fit} />;
+  }
   if (form.contentMode === "html" && !announcement) {
     return <HtmlBody form={form} sub={sample} onClose={onClose} closable={closable} />;
   }

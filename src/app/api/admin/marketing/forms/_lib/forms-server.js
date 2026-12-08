@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { normalizeFormInput, blankForm } from "@/lib/signupForms/defaults";
 import { checkFormHtml, sanitizeFormHtml } from "@/lib/signupForms/html";
+import { checkFormBlocks } from "@/lib/signupForms/blocks";
 import { HttpError } from "../../contacts/_lib/audience-server";
 
 /** A create/update body as the stored form: cleaned, clamped, HTML sanitised. */
@@ -14,6 +15,9 @@ export function readFormInput(body, existing) {
   out.html = sanitizeFormHtml(out.html);
   if (out.status === "live" && out.kind !== "announcement" && out.contentMode === "html" && !checkFormHtml(out.html).ok) {
     throw Object.assign(new HttpError("The HTML needs {{ form_start }}, {{ email_input }}, {{ submit_button }} and {{ form_end }} before the form can go live."), { field: "html" });
+  }
+  if (out.status === "live" && out.kind !== "announcement" && out.contentMode === "blocks" && !checkFormBlocks(out.blocks).ok) {
+    throw Object.assign(new HttpError("Add an Email field and a Submit button in the drag & drop builder before the form can go live."), { field: "blocks" });
   }
   return out;
 }
