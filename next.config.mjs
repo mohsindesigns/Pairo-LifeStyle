@@ -40,13 +40,18 @@ const nextConfig = {
     const googleConnectHosts = "https://*.googletagmanager.com https://*.g.doubleclick.net https://ad.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com https://*.google.com https://www.google.com.pk https://www.google.ae https://www.google.co.uk https://www.google.ca https://www.google.com.au";
     // Microsoft Clarity (loaded through the GTM container)
     const clarityHosts = "https://www.clarity.ms https://*.clarity.ms https://c.bing.com";
+    // Pinterest tag: core.js and main.js come from s.pinimg.com, which then loads token_create.js from ct.pinterest.com
+    // and frames ct.pinterest.com (Pinterest's first-party token). Blocking either loses conversion matching.
+    const pinterestScriptHosts = "https://s.pinimg.com https://ct.pinterest.com";
+    // LeadOS: its script and the events it sends (fetch / sendBeacon) are both on this host.
+    const leadOsHost = "https://t.leadrixo.com";
 
     // Content Security Policy
     const cspHeader = [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com ${googleTagHosts} ${clarityHosts} https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com https://s.pinimg.com`,
-      "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com https://pay.google.com https://td.doubleclick.net https://*.doubleclick.net https://www.googletagmanager.com",
-      `connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net ${googleConnectHosts} ${clarityHosts} https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com`,
+      `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com ${googleTagHosts} ${clarityHosts} https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com ${pinterestScriptHosts} ${leadOsHost}`,
+      "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com https://pay.google.com https://td.doubleclick.net https://*.doubleclick.net https://www.googletagmanager.com https://ct.pinterest.com",
+      `connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net ${googleConnectHosts} ${clarityHosts} https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com ${leadOsHost}`,
       "img-src 'self' data: blob: https: http:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",

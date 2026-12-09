@@ -1,4 +1,4 @@
-import React from "react";
+import React, { cache } from "react";
 import Script from "next/script";
 import { headers } from "next/headers";
 import dbConnect from "@/lib/db";
@@ -68,7 +68,28 @@ const parseHtmlToReact = (html, keyPrefix) => {
   return tags;
 };
 
+// The layout renders ScriptLoader three times per page (head, body_top, body_bottom). React's cache() shares this one
+// read between them for the request, instead of three SiteConfig + three Script queries; and only the kill switch is
+// read from SiteConfig, not the whole document.
+const loadScriptSettings = cache(async () => {
+  await dbConnect();
+  const [config, scripts] = await Promise.all([
+    SiteConfig.findOne({ key: 'main' }).select('features.disableAllScripts').lean(),
+    ScriptModel.find({ isActive: true, isDeleted: { $ne: true } })
+      .select('name type code location templateConfig loadStrategy targeting priority')
+      .sort({ priority: 1 })
+      .lean(),
+  ]);
+  return {
+    killSwitch: Boolean(config?.features?.disableAllScripts),
+    // Plain objects (ids as strings), safe to hand to the client loader.
+    scripts: JSON.parse(JSON.stringify(scripts)),
+  };
+});
+
 export default async function ScriptLoader({ location = "head" }) {
+  let serverTags = [];
+  let routeScripts = [];
   try {
     // 0. Disable all scripts completely on admin and admin-login routes
     try {
@@ -82,23 +103,12 @@ export default async function ScriptLoader({ location = "head" }) {
       // In case headers() is invoked in contexts where it's unavailable, safely continue
     }
 
-    await dbConnect();
-    
-    // 1. Check for Global Emergency Kill Switch
-    const config = await SiteConfig.findOne({ key: 'main' }).lean();
-    if (config?.features?.disableAllScripts) {
+    // 1-2. Global emergency kill switch and the active scripts: one shared read per request (loadScriptSettings).
+    const { killSwitch, scripts: serializedScripts } = await loadScriptSettings();
+    if (killSwitch) {
       console.warn(`[ScriptLoader] Emergency Kill Switch is ACTIVE. No scripts will be loaded for ${location}.`);
       return null;
     }
-
-    // 2. Fetch active scripts
-    const activeScripts = await ScriptModel.find({ isActive: true, isDeleted: { $ne: true } })
-      .select('name type code location templateConfig loadStrategy targeting priority')
-      .sort({ priority: 1 })
-      .lean();
-
-    // Map script objects to plain objects to avoid serialization issues
-    const serializedScripts = JSON.parse(JSON.stringify(activeScripts));
 
     // 3. Filter by Location
     const locationScripts = serializedScripts.filter(s => s.location === location);
@@ -258,17 +268,20 @@ export default async function ScriptLoader({ location = "head" }) {
       }
     };
 
-    return (
-      <>
-        {uniqueServerScripts.map((s) => renderScript(s))}
-        {clientScripts.length > 0 && (
-          <ClientScriptLoader scripts={clientScripts} location={location} />
-        )}
-      </>
-    );
-
+    // Built here, inside the try, so one malformed script entry still renders nothing instead of breaking the page.
+    serverTags = uniqueServerScripts.map((s) => renderScript(s));
+    routeScripts = clientScripts;
   } catch (error) {
     console.error("ScriptLoader SSR Error:", error);
     return null;
   }
+
+  return (
+    <>
+      {serverTags}
+      {routeScripts.length > 0 && (
+        <ClientScriptLoader scripts={routeScripts} location={location} />
+      )}
+    </>
+  );
 }
