@@ -260,11 +260,13 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
       if (conditional || capHit) {
         out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { extra: onSale })}`);
       } else {
-        // Same per-unit math as evaluateAutoDiscount for a one-unit cart.
-        const d = round2(applyCap(ad, Math.min(unit, price)));
+        // Same per-unit math as checkout for a one-unit cart: computeAuthoritativeCheckout subtracts the unrounded
+        // amount and the charge is rounded to cents once (create-payment-intent), so round the final price, not the
+        // discount (they only differ for sub-cent amounts).
+        const d = applyCap(ad, Math.min(unit, price));
         if (d > 0) {
           final -= d;
-          out.discounts.push({ label: ad.label, amount: d, percent: Number(ad.value) });
+          out.discounts.push({ label: ad.label, amount: round2(d), percent: Number(ad.value) });
           if (ad.maxDiscountAmount !== null && ad.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0) {
             out.fineprint.push(`Up to ${money(ad.maxDiscountAmount)} off per order`);
           }

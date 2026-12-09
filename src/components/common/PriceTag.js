@@ -58,10 +58,10 @@ export default function PriceTag({ item, size = "card", className = "", showNote
       </div>
       {p.promoApplied && p.discountLabel && (
         <span
-          className="mt-1 inline-flex max-w-full items-center rounded-md px-1.5 md:px-2 py-0.5 text-[9px] md:text-[10px] font-bold uppercase tracking-wide"
+          className="mt-1 inline-flex max-w-full items-center rounded-md px-1.5 md:px-2 py-0.5 text-[9px] md:text-[10px] font-bold uppercase tracking-wide leading-tight"
           style={{ background: sale.pillBg, color: sale.pillText }}
         >
-          <span className="truncate">{p.discountLabel}</span>
+          {p.discountLabel}
         </span>
       )}
       {note && (
