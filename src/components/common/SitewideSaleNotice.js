@@ -1,25 +1,62 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Sparkles, Info } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 /**
  * Tells the shopper about the site-wide automatic sale (Admin → Coupons → "Apply automatically site-wide"):
- * that it is applied and what it saves, or how much more to spend to unlock it. Renders nothing when no sale is live.
+ * that it is applied and what it saves, or how much more to spend to unlock it; and about any offer left out of this
+ * order (usage limit reached, already used...). Renders nothing when there is nothing to say.
  * Used on the cart page, the cart drawer (compact) and the checkout.
  */
 export default function SitewideSaleNotice({ compact = false, className = "" }) {
+  const { promoNotices = [] } = useCart();
+  const sale = <SaleBox compact={compact} className={className} />;
+  if (!promoNotices.length) return sale;
+  return (
+    <>
+      {sale}
+      <OfferNotices notices={promoNotices} compact={compact} className={className} />
+    </>
+  );
+}
+
+/** "'Buy 2 get 1 free' has reached its usage limit and isn't applied to this order." and the like. */
+function OfferNotices({ notices, compact, className }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`rounded-[var(--radius,12px)] border border-black/10 bg-black/[0.03] text-foreground ${compact ? "px-3 py-2.5" : "px-4 py-3"} ${className}`}
+    >
+      <ul className="space-y-1">
+        {notices.map((n) => (
+          <li key={n.key || n.message} className={`flex items-start gap-2 text-foreground/80 leading-snug ${compact ? "text-[11px]" : "text-[13px]"}`}>
+            <Info className={`shrink-0 mt-0.5 text-foreground/50 ${compact ? "w-3.5 h-3.5" : "w-4 h-4"}`} aria-hidden="true" />
+            <span>{n.message}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SaleBox({ compact, className }) {
   const { appliedPromo, autoDiscount, cartSubtotal } = useCart();
   if (!autoDiscount) return null;
 
   const headline = autoDiscount.type === "percentage"
     ? `${autoDiscount.value}% off`
     : `${money(autoDiscount.value)} off`;
-  const sitewideApplied = autoDiscount.applied && appliedPromo?.appliedPromotions?.some((p) => p.isSitewide);
-  const saved = sitewideApplied ? Number(appliedPromo.discountAmount ?? autoDiscount.amount ?? 0) : 0;
-  const shortBy = !sitewideApplied && autoDiscount.minPurchase > 0 ? autoDiscount.minPurchase - (cartSubtotal || 0) : 0;
+  const sitewideEntry = autoDiscount.applied ? appliedPromo?.appliedPromotions?.find((p) => p.isSitewide) : null;
+  const sitewideApplied = !!sitewideEntry;
+  // The sale's own share (other promotions may be applied too).
+  const saved = sitewideApplied ? Number(sitewideEntry.discountAmount ?? autoDiscount.amount ?? 0) : 0;
+  // Minimum spend counts what the cart costs after promotions (src/lib/discountStacking.js).
+  const afterPromotions = (cartSubtotal || 0) - (sitewideApplied ? 0 : Number(appliedPromo?.discountAmount) || 0);
+  const shortBy = !sitewideApplied && autoDiscount.minPurchase > 0 ? autoDiscount.minPurchase - afterPromotions : 0;
 
   let title, detail;
   if (sitewideApplied) {

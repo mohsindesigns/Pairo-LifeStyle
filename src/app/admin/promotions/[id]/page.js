@@ -251,7 +251,17 @@ export default function PromotionEditor({ isNew = false } = {}) {
                   <input type="checkbox" id="stackable" checked={formData.stackable} onChange={(e) => updateField('stackable', e.target.checked)} />
                   <span>Allow stacking</span>
                 </label>
-                <p className="wp-desc" style={{ marginTop: 0 }}>Can be combined with other stackable offers.</p>
+                <p className="wp-desc" style={{ marginTop: 0, marginBottom: 6 }}>Can be combined with other stackable promotions.</p>
+                <label htmlFor="combineWithCoupons" className="wp-check">
+                  <input type="checkbox" id="combineWithCoupons" checked={!!formData.combineWithCoupons} onChange={(e) => updateField('combineWithCoupons', e.target.checked)} />
+                  <span>Combine with coupons</span>
+                </label>
+                <p className="wp-desc" style={{ marginTop: 0 }}>
+                  Lets a coupon (a code the shopper types, or the site-wide automatic coupon) also apply to the items this
+                  promotion discounts, on what is left after it, e.g. $250 &rarr; $200 with 20% off &rarr; $140 with a 30% coupon.
+                  Only when the coupon allows it too (its &ldquo;Combine with Promotions &amp; BOGO&rdquo; setting). When off, the
+                  coupon skips these items (a whole &ldquo;Buy 2, get 1 free&rdquo; line counts) and still applies to the rest of the cart.
+                </p>
               </div>
             </div>
             <div className="wp-frow">

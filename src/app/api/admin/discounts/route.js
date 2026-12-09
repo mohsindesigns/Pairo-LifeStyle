@@ -289,6 +289,8 @@ export async function POST(req) {
       maxDiscountAmount: (body.maxDiscountAmount !== undefined && body.maxDiscountAmount !== "" && body.maxDiscountAmount !== null) ? Number(body.maxDiscountAmount) : null,
       minQuantity: (body.minQuantity !== undefined && body.minQuantity !== "" && body.minQuantity !== null) ? Number(body.minQuantity) : 0,
       excludeSaleItems: body.excludeSaleItems !== undefined ? !!body.excludeSaleItems : false,
+      // "Combine with Promotions & BOGO" (src/lib/discountStacking.js). Off unless switched on.
+      combineWithPromotions: body.combineWithPromotions !== undefined ? !!body.combineWithPromotions : false,
       specificCustomers,
       specificCustomerEmails,
       oneRedemptionPerDevice: body.oneRedemptionPerDevice !== undefined ? !!body.oneRedemptionPerDevice : false,
@@ -518,6 +520,7 @@ export async function PUT(req) {
     }
 
     if (body.excludeSaleItems !== undefined) discount.excludeSaleItems = !!body.excludeSaleItems;
+    if (body.combineWithPromotions !== undefined) discount.combineWithPromotions = !!body.combineWithPromotions;
     if (body.oneRedemptionPerDevice !== undefined) discount.oneRedemptionPerDevice = !!body.oneRedemptionPerDevice;
 
     // The admin form always re-submits the full current email list on every save (even one

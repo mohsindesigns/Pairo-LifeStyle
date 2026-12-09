@@ -277,6 +277,7 @@ export default function CouponViewModal({
               {rule(discount.userRegistrationRequired, "Registered customer required")}
               {rule(discount.newsletterSubscribedOnly, "Newsletter subscribers only")}
               {rule(discount.excludeSaleItems, "Exclude sale items")}
+              {rule(discount.combineWithPromotions, "Combines with promotions & BOGO")}
               {rule(discount.oneRedemptionPerDevice, "1 redemption per device/IP")}
 
               {Number(discount.maxDiscountAmount) > 0 && (

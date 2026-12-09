@@ -15,7 +15,7 @@ import { deriveCustomerEmailsString, buildDuplicatePayload, isValidUsageLimitInp
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import CountdownSettings, { EMPTY_COUNTDOWN } from "@/components/admin/discounts/CountdownSettings";
 import DatePicker from "@/components/ui/DatePicker";
-import { SaleColorField, ExcludeSaleItemsField, SalePreview } from "@/components/admin/discounts/SaleDisplaySettings";
+import { SaleColorField, ExcludeSaleItemsField, CombineWithPromotionsField, SalePreview } from "@/components/admin/discounts/SaleDisplaySettings";
 
 const EMPTY_FORM = {
   code: "",
@@ -37,6 +37,7 @@ const EMPTY_FORM = {
   maxDiscountAmount: "",
   minQuantity: "",
   excludeSaleItems: false,
+  combineWithPromotions: false,
   specificCustomerEmails: "",
   oneRedemptionPerDevice: false,
   autoApply: false,
@@ -176,6 +177,7 @@ function CouponsContent() {
       maxDiscountAmount: discount.maxDiscountAmount !== undefined && discount.maxDiscountAmount !== null ? discount.maxDiscountAmount.toString() : "",
       minQuantity: discount.minQuantity ?? "",
       excludeSaleItems: !!discount.excludeSaleItems,
+      combineWithPromotions: !!discount.combineWithPromotions,
       specificCustomerEmails: deriveCustomerEmailsString(discount),
       oneRedemptionPerDevice: !!discount.oneRedemptionPerDevice,
       autoApply: !!discount.autoApply,
@@ -863,6 +865,11 @@ function CouponsContent() {
                     <ExcludeSaleItemsField
                       formData={formData}
                       onChange={(excludeSaleItems) => setFormData({ ...formData, excludeSaleItems })}
+                    />
+
+                    <CombineWithPromotionsField
+                      formData={formData}
+                      onChange={(combineWithPromotions) => setFormData({ ...formData, combineWithPromotions })}
                     />
 
                     <div style={{ padding: "12px 0", borderBottom: "1px solid #f6f7f7" }}>
