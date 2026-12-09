@@ -3,19 +3,22 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // The config document is shared by the whole app (and by other test files), so the database call is replaced and only
 // the update the route sends is checked.
 const update = vi.hoisted(() => ({ calls: [] }));
+// What the replaced database holds: the DHL password is stored encrypted and must never reach the browser.
+const stored = vi.hoisted(() => ({ key: "main", commerce: { storeCurrency: "USD", dhl: { username: "u", passwordEnc: "enc" } } }));
 vi.mock("next-auth", () => ({ default: () => () => {}, getServerSession: () => Promise.resolve({ user: { id: "s1", isStaff: true, role: { slug: "super-admin" } } }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/db", () => ({ default: async () => {} }));
 vi.mock("@/models/SiteConfig", () => ({
   default: {
+    findOne: vi.fn(() => ({ lean: async () => structuredClone(stored) })),
     findOneAndUpdate: vi.fn(async (filter, change) => {
       update.calls.push({ filter, change });
-      return { toObject: () => ({ key: "main" }) };
+      return { toObject: () => structuredClone(stored) };
     }),
   },
 }));
 
-import { PUT } from "@/app/api/admin/site-settings/route";
+import { GET, PUT } from "@/app/api/admin/site-settings/route";
 
 const put = (body) => PUT(new Request("http://localhost/api/admin/site-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 
@@ -37,6 +40,18 @@ describe("saving General settings", () => {
     expect(change.$set).not.toHaveProperty("commerce");
     expect(Object.keys(change.$set).some((k) => k.startsWith("commerce.abandonedCart"))).toBe(false);
     expect(change.$set).not.toHaveProperty("_id");
+  });
+
+  it("never writes the DHL or blocked-country settings (saved on their own pages), nor sends the DHL password", async () => {
+    const res = await put({
+      commerce: { storeCurrency: "USD", dhl: { enabled: false, environment: "test", passwordEnc: "stale" }, blockedCountries: ["IL"], blockedCountriesMessage: "" },
+    });
+    expect(res.status).toBe(200);
+    expect(Object.keys(update.calls[0].change.$set)).toEqual(["commerce.storeCurrency"]);
+    expect((await res.json()).commerce.dhl).not.toHaveProperty("passwordEnc");
+    const loaded = await (await GET(new Request("http://localhost/api/admin/site-settings"))).json();
+    expect(loaded.commerce.dhl.username).toBe("u");
+    expect(loaded.commerce.dhl).not.toHaveProperty("passwordEnc");
   });
 
   it("still saves everything else, and tolerates a body without commerce", async () => {

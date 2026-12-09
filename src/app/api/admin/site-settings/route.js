@@ -6,6 +6,18 @@ import dbConnect from "@/lib/db";
 import SiteConfig from "@/models/SiteConfig";
 import { can } from "@/lib/rbac";
 
+// Keys inside `commerce` that other settings pages own and save themselves, path by path: the abandoned-cart recovery
+// settings and the scheduler's last-run record (Recovery emails page), DHL Express and the blocked countries
+// (Settings > Shipping). This page only sends back its possibly stale copy of them, so they are never written from here.
+const COMMERCE_KEYS_SAVED_ELSEWHERE = new Set(['abandonedCart', 'dhl', 'blockedCountries', 'blockedCountriesMessage']);
+
+// The encrypted DHL password never leaves the server (src/lib/dhl/client.js is its only reader).
+function forBrowser(config) {
+  const out = JSON.parse(JSON.stringify(config));
+  if (out?.commerce?.dhl) delete out.commerce.dhl.passwordEnc;
+  return out;
+}
+
 export async function GET(req) {
   const session = await getServerSession(authOptions);
   if (!session || !session.user.isStaff) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -50,7 +62,7 @@ export async function GET(req) {
       };
     }
     config.floatingReviews = { enabled: true, label: 'Reviews', topOffset: 50, ...(config.floatingReviews || {}) };
-    return NextResponse.json(JSON.parse(JSON.stringify(config)));
+    return NextResponse.json(forBrowser(config));
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -67,15 +79,15 @@ export async function PUT(req) {
     // Strip mongo internals
     const { _id, __v, createdAt, updatedAt, ...cleanBody } = body;
 
-    // The page sends back the whole config it loaded. The abandoned-cart recovery settings (and the scheduler's last-run
-    // record) live inside `commerce` but belong to the Recovery emails page: writing the page's possibly stale copy
-    // would silently undo a change another admin just made there (for example switching the emails back on). So
-    // `commerce` is saved key by key, and that one key is never written from here.
+    // The page sends back the whole config it loaded. Some keys inside `commerce` belong to other pages
+    // (COMMERCE_KEYS_SAVED_ELSEWHERE): writing the page's possibly stale copy would silently undo a change another admin
+    // just made there (for example switching the recovery emails back on, or DHL back to the test environment). So
+    // `commerce` is saved key by key, and those keys are never written from here.
     const { commerce, ...rest } = cleanBody;
     const changes = { ...rest };
     if (commerce && typeof commerce === 'object' && !Array.isArray(commerce)) {
       for (const [key, value] of Object.entries(commerce)) {
-        if (key === 'abandonedCart') continue;
+        if (COMMERCE_KEYS_SAVED_ELSEWHERE.has(key)) continue;
         changes[`commerce.${key}`] = value;
       }
     }
@@ -88,7 +100,7 @@ export async function PUT(req) {
 
     revalidatePath('/', 'layout');
 
-    return NextResponse.json(JSON.parse(JSON.stringify(updated.toObject())));
+    return NextResponse.json(forBrowser(updated.toObject()));
   } catch (error) {
     console.error("[SiteSettings PUT]", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

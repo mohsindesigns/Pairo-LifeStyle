@@ -76,6 +76,8 @@ const RULES = [
   ["/admin/affiliates", "Affiliates"],
 
   ["/admin/settings/shipping/pickup-locations", "Pickup Locations"],
+  ["/admin/settings/shipping/blocked-countries", "Blocked Countries"],
+  ["/admin/settings/shipping/dhl", "DHL Express"],
   ["/admin/settings/shipping", "Shipping Zones"],
   ["/admin/settings/tax", "Tax"],
 

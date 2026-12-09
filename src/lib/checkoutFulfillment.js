@@ -6,7 +6,8 @@ import Product from "@/models/Product";
 import Customer from "@/models/Customer";
 import AbandonedCart from "@/models/AbandonedCart";
 import { ensureOrderCounter, getNextOrderNumber } from "@/lib/orderNumber";
-import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
+import { isRestrictedCountry } from "@/lib/restrictedCountries";
+import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import pairoEvents from "@/lib/events";
 import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError } from "@/lib/checkoutPricing";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
@@ -51,8 +52,10 @@ export async function createOrderFromCheckoutPayload(payload, {
   if (missingAddressFields.length > 0) {
     throw new Error(`Shipping address is incomplete (missing: ${missingAddressFields.join(', ')}). Please provide a full shipping address before placing an order.`);
   }
-  if (isRestrictedCountry(shippingAddress?.country, shippingAddress?.countryCode)) {
-    throw new Error(RESTRICTED_COUNTRY_MESSAGE);
+  // Settings > Shipping > Blocked countries, read fresh so a change applies to the very next order.
+  const blockedCountries = await getBlockedCountries();
+  if (isRestrictedCountry(shippingAddress?.country, shippingAddress?.countryCode, blockedCountries.codes)) {
+    throw new Error(blockedCountries.message);
   }
   // Same rule as the pricing step, checked first so a bad cart fails before a database transaction is even opened.
   assertValidCartItems(items);

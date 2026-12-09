@@ -269,6 +269,24 @@ const OrderSchema = new mongoose.Schema({
     emailedAt: Date,          // when the customer was last emailed the tracking details
   },
 
+  // DHL Express shipment created from the Edit order screen (src/lib/dhl). Its label / invoice PDFs are kept in
+  // ShipmentDocument (not here) so order lists stay light. Also copied into `tracking` above for the customer.
+  dhl: {
+    shipmentTrackingNumber: String,
+    trackingUrl: String,
+    productCode: String,
+    environment: String,          // 'test' | 'production': a test-environment label is not a real shipment
+    packages: [{ trackingNumber: String, weight: Number, length: Number, width: Number, height: Number }],
+    documents: [{ typeCode: String, documentId: mongoose.Schema.Types.ObjectId }],
+    estimatedDelivery: Date,
+    createdAt: Date,
+    createdBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },
+    lastTrackedAt: Date,
+    lastStatus: String,
+    // Short claim while a shipment is being created, so a double click can never buy two labels.
+    creatingSince: Date,
+  },
+
   // The post-delivery "how did we do?" email (src/lib/feedbackEmailService.js). `sendingSince` is a short claim so two
   // senders can never mail the same order.
   feedbackEmail: {
@@ -337,7 +355,7 @@ OrderSchema.post('save', async function deactivateCancelledPaymentLink(doc) {
 });
 
 // Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
-if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled') || !mongoose.models.Order.schema.path('marketingOptIn'))) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled') || !mongoose.models.Order.schema.path('marketingOptIn') || !mongoose.models.Order.schema.path('dhl.shipmentTrackingNumber'))) {
   mongoose.deleteModel('Order');
 }
 

@@ -177,9 +177,22 @@ export default async function RootLayout({ children }) {
     });
 
     if (config) {
+      // Every visitor's page carries this config, so `commerce` is cut down to what the shop reads (cart, drawer,
+      // checkout): never the DHL credentials and shipper details, the blocked-countries settings or scheduler records.
+      const { commerce: allCommerce, ...publicConfig } = JSON.parse(JSON.stringify(config));
+      const commerce = allCommerce
+        ? {
+            storeCurrency: allCommerce.storeCurrency,
+            weightUnit: allCommerce.weightUnit,
+            dimensionUnit: allCommerce.dimensionUnit,
+            paymentMethods: allCommerce.paymentMethods,
+            shippingEnabled: allCommerce.shippingEnabled,
+          }
+        : undefined;
       sanitizedConfig = {
         ...sanitizedConfig,
-        ...JSON.parse(JSON.stringify(config)),
+        ...publicConfig,
+        ...(commerce ? { commerce } : {}),
         popup: config.popup || { enabled: false },
         floatingReviews: { enabled: true, label: 'Reviews', topOffset: 50, ...(config.floatingReviews || {}) },
       };
@@ -240,6 +253,13 @@ export default async function RootLayout({ children }) {
                     try {
                       var p = window.location.pathname || '';
                       if (p.startsWith('/admin')) return;
+                      // Checked again on every event: a client-side navigation from the shop into /admin keeps this
+                      // script running, and its blockers must not break the admin (builder drag, rich-text selection).
+                      var inAdmin = function() { return (window.location.pathname || '').indexOf('/admin') === 0; };
+                      var editable = function(e) {
+                        var el = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
+                        return !!(el && el.isContentEditable);
+                      };
 
                       var abortAndLockdown = function() {
                         try {
@@ -272,7 +292,7 @@ export default async function RootLayout({ children }) {
 
                       // 3. Continuous anti-debugger trap loop (silent lockdown, no page shown)
                       setInterval(function() {
-                        if (document.hidden) return;
+                        if (document.hidden || inAdmin()) return;
                         var start = performance.now();
                         (function() { return Function('debugger')(); })();
                         if (performance.now() - start > 200) {
@@ -282,18 +302,21 @@ export default async function RootLayout({ children }) {
 
                       // Early contextmenu & drag prevention
                       document.addEventListener('contextmenu', function(e) {
+                        if (inAdmin()) return;
                         e.preventDefault();
                         e.stopPropagation();
                         return false;
                       }, true);
 
                       document.addEventListener('dragstart', function(e) {
+                        if (inAdmin()) return;
                         e.preventDefault();
                         return false;
                       }, true);
 
                       // Early copy, cut & selection prevention outside form inputs
                       document.addEventListener('copy', function(e) {
+                        if (inAdmin() || editable(e)) return;
                         var t = (e.target && e.target.tagName || '').toLowerCase();
                         if (t !== 'input' && t !== 'textarea') {
                           e.preventDefault();
@@ -302,6 +325,7 @@ export default async function RootLayout({ children }) {
                       }, true);
 
                       document.addEventListener('cut', function(e) {
+                        if (inAdmin() || editable(e)) return;
                         var t = (e.target && e.target.tagName || '').toLowerCase();
                         if (t !== 'input' && t !== 'textarea') {
                           e.preventDefault();
@@ -310,6 +334,7 @@ export default async function RootLayout({ children }) {
                       }, true);
 
                       document.addEventListener('selectstart', function(e) {
+                        if (inAdmin() || editable(e)) return;
                         var t = (e.target && e.target.tagName || '').toLowerCase();
                         if (t !== 'input' && t !== 'textarea') {
                           e.preventDefault();
@@ -319,6 +344,7 @@ export default async function RootLayout({ children }) {
 
                       // Early DevTools and Screenshot shortcuts interception
                       window.addEventListener('keydown', function(e) {
+                        if (inAdmin()) return;
                         var k = (e.key || '').toLowerCase();
                         var isCtrl = e.ctrlKey || e.metaKey;
 

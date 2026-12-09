@@ -161,6 +161,42 @@ const SiteConfigSchema = new mongoose.Schema({
       codEnabled:  { type: Boolean, default: true },
     },
     shippingEnabled: { type: Boolean, default: true },
+    // Countries checkout refuses (ISO 3166-1 alpha-2 codes), edited in Settings > Shipping > Blocked countries.
+    // undefined = never saved, so the built-in default list in src/lib/restrictedCountries.js applies; [] = none blocked.
+    blockedCountries: { type: [String], default: undefined },
+    blockedCountriesMessage: { type: String, default: '' },        // shown to the shopper; empty = the default message
+    // DHL Express (MyDHL API), Settings > Shipping > DHL Express. Read through src/lib/dhl/client.js only.
+    dhl: {
+      enabled:       { type: Boolean, default: false },
+      environment:   { type: String, enum: ['test', 'production'], default: 'test' },
+      username:      { type: String, default: '' },
+      passwordEnc:   { type: String, default: '' },               // encrypted at rest; never sent to the browser
+      accountNumber: { type: String, default: '' },               // DHL shipper account (9 digits)
+      productCodeInternational: { type: String, default: 'P' },   // EXPRESS WORLDWIDE (non-documents)
+      productCodeDomestic:      { type: String, default: 'N' },   // DOMESTIC EXPRESS
+      incoterm:            { type: String, default: 'DAP' },
+      contentsDescription: { type: String, default: 'Leather apparel' },
+      hsCode:              { type: String, default: '' },          // commodity code on the customs invoice
+      manufacturerCountry: { type: String, default: 'PK' },
+      shipper: {
+        companyName:  { type: String, default: '' },
+        fullName:     { type: String, default: '' },
+        phone:        { type: String, default: '' },
+        email:        { type: String, default: '' },
+        addressLine1: { type: String, default: '' },
+        addressLine2: { type: String, default: '' },
+        cityName:     { type: String, default: '' },
+        postalCode:   { type: String, default: '' },
+        countryCode:  { type: String, default: 'PK' },
+      },
+      defaultPackage: {                                            // kg / cm, pre-fills the shipment form
+        weight: { type: Number, default: 2 },
+        length: { type: Number, default: 40 },
+        width:  { type: Number, default: 30 },
+        height: { type: Number, default: 10 },
+      },
+      lastTest: { at: { type: Date }, ok: { type: Boolean }, message: { type: String } },
+    },
     // Abandoned-cart recovery emails (Admin > Orders > Abandoned Carts > Recovery emails)
     abandonedCart: {
       enabled:      { type: Boolean },                           // default on

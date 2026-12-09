@@ -1,0 +1,159 @@
+import { describe, it, expect } from "vitest";
+import {
+  splitAddressLines,
+  cleanPhone,
+  plannedShippingTimestamp,
+  normalizePackages,
+  buildCustomsLines,
+  buildShipmentRequest,
+  buildRateRequest,
+  shipmentProblems,
+  dhlErrorMessage,
+  readShipmentResponse,
+  readRatesResponse,
+  readTrackingResponse,
+} from "@/lib/dhl/payload";
+
+// Shapes checked against the DHL sandbox (MyDHL API): bodies built here reached DHL's account check.
+
+const settings = {
+  username: "user",
+  password: "pass",
+  accountNumber: "123456789",
+  productCodeInternational: "P",
+  productCodeDomestic: "N",
+  incoterm: "DAP",
+  contentsDescription: "Leather jackets",
+  hsCode: "4203.10",
+  manufacturerCountry: "PK",
+  shipper: { companyName: "Pairo Lifestyle", fullName: "Ahsan", phone: "+92 300 1234567", email: "", addressLine1: "Shop 12, Tariq Road", addressLine2: "PECHS", cityName: "Karachi", postalCode: "75400", countryCode: "PK" },
+};
+const order = (addr = {}, items) => ({
+  orderNumber: "PA-1001",
+  customer: { email: "buyer@example.com" },
+  shippingAddress: { fullName: "Test Buyer", phone: "+44 7700 900000", street: "10 Downing Street", city: "London", zip: "SW1A 2AA", country: "United Kingdom", ...addr },
+  items: items || [{ name: "Jacket", selectedVariant: { title: "M" }, priceAtPurchase: 249.99, quantity: 1 }],
+});
+const parcel = { weight: 2.2, length: 40, width: 30, height: 10 };
+const NOW = new Date("2026-12-09T08:00:00Z"); // 13:00 in Karachi
+
+describe("address helpers", () => {
+  it("splits a long street into at most three 45-character lines between words", () => {
+    const lines = splitAddressLines("Apartment 4B, The Very Long Building Name Residences, 1600 Pennsylvania Avenue Northwest, Near The Park Entrance");
+    expect(lines.length).toBeLessThanOrEqual(3);
+    lines.forEach((l) => expect(l.length).toBeLessThanOrEqual(45));
+    expect(lines.join(" ")).toContain("1600 Pennsylvania");
+  });
+
+  it("keeps only the characters DHL accepts in a phone number", () => {
+    expect(cleanPhone("+92 (300) 123-4567 ext.")).toBe("+92 (300) 123-4567");
+  });
+});
+
+describe("planned shipping time", () => {
+  it("uses the shipper's local time zone and never a time already gone", () => {
+    expect(plannedShippingTimestamp("2026-12-08", "PK", NOW)).toBe("2026-12-09T13:15:00 GMT+05:00");
+    expect(plannedShippingTimestamp("2026-12-12", "PK", NOW)).toBe("2026-12-12T10:00:00 GMT+05:00");
+  });
+});
+
+describe("parcels", () => {
+  it("rounds sizes up to whole centimetres and refuses impossible parcels", () => {
+    expect(normalizePackages([{ weight: 1.23456, length: 10.2, width: 5, height: 1 }])).toEqual([{ weight: 1.235, length: 11, width: 5, height: 1 }]);
+    expect(() => normalizePackages([])).toThrow(/at least one parcel/);
+    expect(() => normalizePackages([{ weight: 0, length: 1, width: 1, height: 1 }])).toThrow(/Parcel 1/);
+  });
+});
+
+describe("customs lines", () => {
+  it("declares exactly the value entered, even when equal unit prices can't reach it", () => {
+    const { lineItems, declaredValue } = buildCustomsLines(order({}, [{ name: "Jacket", priceAtPurchase: 33.33, quantity: 3 }]), { totalWeight: 2, declaredValue: 100.01 });
+    expect(declaredValue).toBe(100.01);
+    const sum = lineItems.reduce((s, l) => s + l.price * l.quantity.value, 0);
+    expect(Math.round(sum * 100) / 100).toBe(100.01);
+    expect(lineItems.reduce((s, l) => s + l.quantity.value, 0)).toBe(3);
+  });
+
+  it("leaves out refunded units and lines with nothing left to ship", () => {
+    const { lineItems } = buildCustomsLines(order({}, [
+      { name: "Jacket", priceAtPurchase: 100, quantity: 2, refundedQuantity: 1 },
+      { name: "Gloves", priceAtPurchase: 20, quantity: 1, refundedQuantity: 1 },
+    ]), { totalWeight: 2 });
+    expect(lineItems).toHaveLength(1);
+    expect(lineItems[0].quantity.value).toBe(1);
+  });
+});
+
+describe("shipment request", () => {
+  it("builds an international shipment with customs, a commercial invoice and the shipper account", () => {
+    const body = buildShipmentRequest({ settings, order: order(), receiverCountryCode: "GB", packages: [parcel], plannedDate: "2026-12-12", now: NOW });
+    expect(body.productCode).toBe("P");
+    expect(body.accounts).toEqual([{ typeCode: "shipper", number: "123456789" }]);
+    expect(body.content.isCustomsDeclarable).toBe(true);
+    expect(body.content.declaredValue).toBe(249.99);
+    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("420310");
+    expect(body.outputImageProperties.imageOptions.map((o) => o.typeCode)).toEqual(["label", "invoice"]);
+    expect(body.customerDetails.receiverDetails.postalAddress.countryCode).toBe("GB");
+  });
+
+  it("builds a domestic shipment without customs", () => {
+    const body = buildShipmentRequest({ settings, order: order({ country: "Pakistan", city: "Islamabad", zip: "44000" }), receiverCountryCode: "PK", packages: [parcel], plannedDate: "2026-12-12", now: NOW });
+    expect(body.productCode).toBe("N");
+    expect(body.content.isCustomsDeclarable).toBe(false);
+    expect(body.content.exportDeclaration).toBeUndefined();
+  });
+
+  it("always sends postalCode (DHL requires the key, empty where there are no postcodes)", () => {
+    const body = buildShipmentRequest({ settings, order: order({ zip: "", city: "Dubai", country: "United Arab Emirates" }), receiverCountryCode: "AE", packages: [parcel], now: NOW });
+    expect(body.customerDetails.receiverDetails.postalAddress.postalCode).toBe("");
+    const rates = buildRateRequest({ settings, receiver: { countryCode: "AE", cityName: "Dubai", postalCode: "" }, packages: [parcel], now: NOW });
+    expect(rates.customerDetails.receiverDetails.postalCode).toBe("");
+  });
+
+  it("leaves out an empty shipper email (DHL refuses an empty string)", () => {
+    const body = buildShipmentRequest({ settings, order: order(), receiverCountryCode: "GB", packages: [parcel], now: NOW });
+    expect(body.customerDetails.shipperDetails.contactInformation).not.toHaveProperty("email");
+  });
+
+  it("lists what blocks a shipment in words the admin can act on", () => {
+    const problems = shipmentProblems({ ...settings, accountNumber: "" }, order({ phone: "" }), "GB");
+    expect(problems.join(" ")).toMatch(/account number/);
+    expect(problems.join(" ")).toMatch(/no phone number/);
+    expect(shipmentProblems(settings, order(), "GB")).toEqual([]);
+  });
+});
+
+describe("DHL responses", () => {
+  it("turns DHL errors into one readable sentence", () => {
+    expect(dhlErrorMessage(401, {})).toMatch(/username or password/);
+    expect(dhlErrorMessage(400, { detail: "803: Account not allowed for this service." })).toBe("DHL: 803: Account not allowed for this service.");
+  });
+
+  it("reads a created shipment with its documents and tracking link", () => {
+    const read = readShipmentResponse({ shipmentTrackingNumber: 1234567890, packages: [{ trackingNumber: "JD01" }], documents: [{ typeCode: "label", imageFormat: "PDF", content: "JVBERi0=" }], estimatedDeliveryDate: { estimatedDeliveryDate: "2026-12-14" } });
+    expect(read.shipmentTrackingNumber).toBe("1234567890");
+    expect(read.trackingUrl).toContain("1234567890");
+    expect(read.documents).toEqual([{ typeCode: "label", format: "PDF", content: "JVBERi0=" }]);
+    expect(read.estimatedDelivery).toBe("2026-12-14");
+  });
+
+  it("sorts rates cheapest first using the billed price", () => {
+    const rates = readRatesResponse({ products: [
+      { productCode: "P", productName: "EXPRESS WORLDWIDE", totalPrice: [{ currencyType: "BILLC", priceCurrency: "PKR", price: 9000 }] },
+      { productCode: "H", productName: "ECONOMY SELECT", totalPrice: [{ currencyType: "BILLC", priceCurrency: "PKR", price: 7000 }] },
+    ] });
+    expect(rates.map((r) => r.productCode)).toEqual(["H", "P"]);
+  });
+
+  it("shows tracking events newest first and never DHL's lookup status as the parcel status", () => {
+    const empty = readTrackingResponse({ shipments: [{ shipmentTrackingNumber: "1234567890", status: "Success", events: [] }] });
+    expect(empty.status).toBe("");
+    const tracked = readTrackingResponse({ shipments: [{ shipmentTrackingNumber: "1", events: [
+      { date: "2026-12-10", time: "09:00:00", GMTOffset: "+05:00", typeCode: "PU", description: "Shipment picked up" },
+      { date: "2026-12-12", time: "14:00:00", GMTOffset: "+00:00", typeCode: "OK", description: "Delivered" },
+    ] }] });
+    expect(tracked.events[0].code).toBe("OK");
+    expect(tracked.delivered).toBe(true);
+    expect(tracked.status).toBe("Delivered");
+  });
+});

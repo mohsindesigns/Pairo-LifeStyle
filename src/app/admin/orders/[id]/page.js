@@ -17,6 +17,7 @@ import SizeConfirmationPanel from "@/components/admin/SizeConfirmationPanel";
 import RefundItemsDialog from "@/components/admin/orders/RefundItemsDialog";
 import OrderRefundsPanel from "@/components/admin/orders/OrderRefundsPanel";
 import { ShipmentTrackingBox, CustomerSeesBox } from "@/components/admin/orders/ShipmentTracking";
+import DhlShipmentBox from "@/components/admin/orders/DhlShipmentBox";
 import { PreviewLink } from "@/components/ui/preview-panel";
 import OffsiteLink from "@/components/ui/OffsiteLink";
 
@@ -927,6 +928,15 @@ export default function OrderDetailPage() {
             <ShipmentTrackingBox
               // Re-created when the saved tracking changes (e.g. the CRM sent new details), so the form shows them.
               key={`${order.tracking?.number || ""}|${order.tracking?.updatedAt || ""}|${order.status}`}
+              order={order}
+              canEdit={can(session?.user, "orders.update")}
+              onSaved={(next) => next && setOrder(next)}
+              onNotice={({ type, text }) => (type === "success" ? toast.success(text) : toast(text, { icon: "⚠️", duration: 8000 }))}
+            />
+          )}
+
+          {!order.isDeleted && (
+            <DhlShipmentBox
               order={order}
               canEdit={can(session?.user, "orders.update")}
               onSaved={(next) => next && setOrder(next)}

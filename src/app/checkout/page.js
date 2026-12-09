@@ -248,13 +248,15 @@ function SearchableDropdown({
     document.getElementById(`${baseId}-opt-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
   }, [isOpen, activeIndex, baseId]);
 
+  // onChange(value, option, committed): `committed` is true when the shopper chose the option (click, Enter, Tab, or
+  // leaving the field resolved their text), false for each keystroke while they are still typing.
   const selectOption = (opt) => {
     const canonical = optionName(opt);
     setSearchTerm(canonical);
     setDirty(false);
     setIsOpen(false);
     setActiveIndex(-1);
-    onChange(canonical, opt);
+    onChange(canonical, opt, true);
   };
 
   // Focus left the control: close, and resolve text like "UK" / "pk" to the real option.
@@ -358,8 +360,8 @@ function SearchableDropdown({
               // Only an exact name match is committed while typing (as the canonical spelling). Aliases / ISO codes
               // such as "UK" or "PK" resolve on Enter / Tab / blur so typing "IN" can still become "India".
               const found = options.find((opt) => optionName(opt).toLowerCase() === val.trim().toLowerCase());
-              if (found) onChange(optionName(found), found);
-              else onChange(val, undefined);
+              if (found) onChange(optionName(found), found, false);
+              else onChange(val, undefined, false);
             }}
             onFocus={(e) => {
               const el = e.target;
@@ -560,10 +562,31 @@ export default function CheckoutPage() {
   // switches to a simplified "no payment required" flow instead of the normal Stripe/COD choice.
   const isFreeOrder = Math.max(0, (cartSubtotal || 0) - (discountTotal || 0) - (affiliateDiscountAmount || 0)) <= 0;
 
+  // Countries the store doesn't take orders from (Settings > Shipping > Blocked countries). Until the list has loaded
+  // nothing is treated as blocked here; the server checks the same list before charging a card and creating the order.
+  const [blockedCountries, setBlockedCountries] = useState({ codes: [], message: RESTRICTED_COUNTRY_MESSAGE });
+  useEffect(() => {
+    let active = true;
+    fetch("/api/shipping/blocked-countries", { cache: "no-store" })
+      .then(r => r.json())
+      .then(d => {
+        if (active && d.success && Array.isArray(d.codes)) {
+          setBlockedCountries({ codes: d.codes, message: d.message || RESTRICTED_COUNTRY_MESSAGE });
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   // We don't ship to / serve some countries at all — block the entire rest of checkout the
   // moment that's selected, both here (immediate feedback) and authoritatively on the server
-  // (so it can't be bypassed by skipping the UI).
-  const isRestricted = isRestrictedCountry(formData.country, formData.countryCode);
+  // (so it can't be bypassed by skipping the UI). Once the country list has loaded, only the country actually chosen
+  // (its code) counts: half-typed text such as "Ir" on the way to "Ireland" is not Iran's code "IR".
+  const isRestricted = isRestrictedCountry(
+    (formData.countryCode || countries.length === 0) ? formData.country : "",
+    formData.countryCode,
+    blockedCountries.codes
+  );
 
   // "Personal information" — everything needed to actually fulfill and contact the customer
   // about this order. No payment method should even be offered until this is filled in, so a
@@ -1769,7 +1792,7 @@ export default function CheckoutPage() {
                   aliases={COUNTRY_ALIASES}
                   labelClass={labelClass}
                   required
-                  onChange={(val, matched) => {
+                  onChange={(val, matched, committed) => {
                     const countryCode = matched ? matched.isoCode : "";
                     // Re-picking the same country (or the dropdown re-confirming it on blur) must not wipe state / city.
                     const sameCountry = countryCode === formData.countryCode;
@@ -1780,12 +1803,13 @@ export default function CheckoutPage() {
                         : { ...prev, country: matched ? matched.name : val, countryCode, state: "", stateCode: "", city: "" }
                     ));
                     setErrors(prev => ({ ...prev, country: "", zip: "" }));
-                    if (isRestrictedCountry(val, countryCode)) {
-                      showPopup({
-                        title: "Shipping Not Available",
-                        message: RESTRICTED_COUNTRY_MESSAGE,
-                        type: "error",
-                      });
+                    // Only for a country the shopper actually chose, never mid-typing: the popup takes the focus, which
+                    // made the field resolve "Ir" (on the way to "Ireland") to Iran, and "Niger" interrupted "Nigeria".
+                    // While typing, the red notices below already show for a blocked exact match. Opened after this event:
+                    // a country chosen with Enter would otherwise reach the popup's own Enter-to-close key handler at once.
+                    if (committed && matched && isRestrictedCountry(matched.name, matched.isoCode, blockedCountries.codes)) {
+                      const message = blockedCountries.message;
+                      setTimeout(() => showPopup({ title: "Shipping Not Available", message, type: "error" }), 0);
                     }
                   }}
                 />
@@ -2006,7 +2030,7 @@ export default function CheckoutPage() {
               {isRestricted ? (
                 <div className="border border-red-200 bg-red-50 rounded-[4px] p-4">
                   <p className="text-[13px] font-bold text-red-800">Shipping Unavailable</p>
-                  <p className="text-xs text-red-700 mt-0.5">{RESTRICTED_COUNTRY_MESSAGE}</p>
+                  <p className="text-xs text-red-700 mt-0.5">{blockedCountries.message}</p>
                 </div>
               ) : isFreeOrder ? (
                 <div className="border border-neutral-200 rounded-[4px] bg-white p-4 flex items-center justify-between">
@@ -2082,7 +2106,7 @@ export default function CheckoutPage() {
               {isRestricted ? (
                 <div className="border border-red-200 bg-red-50 rounded-[4px] p-4">
                   <p className="text-[13px] font-bold text-red-800">Checkout Unavailable</p>
-                  <p className="text-xs text-red-700 mt-0.5">{RESTRICTED_COUNTRY_MESSAGE}</p>
+                  <p className="text-xs text-red-700 mt-0.5">{blockedCountries.message}</p>
                 </div>
               ) : !requiredFieldsFilled && !clientSecret ? (
                 <div className="border border-neutral-200 bg-[#FAF9F6] rounded-[4px] p-4">

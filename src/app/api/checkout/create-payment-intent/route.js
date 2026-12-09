@@ -8,7 +8,8 @@ import stripe from "@/lib/stripe";
 import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError, pricedDiscountsOf } from "@/lib/checkoutPricing";
 import { validateCorporateGiftingSelections } from "@/lib/corporateGiftingValidation";
 import { getContextLogger, LogCategory } from "@/lib/logger";
-import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
+import { isRestrictedCountry } from "@/lib/restrictedCountries";
+import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import { getClientIp } from "@/lib/rateLimit";
 import { NextResponse } from "next/server";
 
@@ -42,8 +43,9 @@ export async function POST(req) {
     if (missingAddressFields.length > 0) {
       return NextResponse.json({ error: `Shipping address is incomplete (missing: ${missingAddressFields.join(', ')}).` }, { status: 400 });
     }
-    if (isRestrictedCountry(shippingAddress?.country, shippingAddress?.countryCode)) {
-      return NextResponse.json({ error: RESTRICTED_COUNTRY_MESSAGE }, { status: 400 });
+    const blockedCountries = await getBlockedCountries();
+    if (isRestrictedCountry(shippingAddress?.country, shippingAddress?.countryCode, blockedCountries.codes)) {
+      return NextResponse.json({ error: blockedCountries.message }, { status: 400 });
     }
 
     const existingOrder = await Order.findOne({ idempotencyKey });

@@ -1,0 +1,383 @@
+// DHL Express (MyDHL API) request builders and response readers. Pure: no database, no network, no secrets, so the
+// shapes are unit-tested (src/__tests__/dhl-payload.test.js). The server side that sends them is src/lib/dhl/client.js.
+// API reference: https://developer.dhl.com/api-reference/dhl-express-mydhl-api
+
+export const DHL_BASE_URLS = {
+  test: "https://express.api.dhl.com/mydhlapi/test",
+  production: "https://express.api.dhl.com/mydhlapi",
+};
+
+// Global product codes a merchant account commonly has. "Test connection" lists the ones the account really offers.
+export const DHL_PRODUCTS = [
+  { code: "P", label: "EXPRESS WORLDWIDE (parcels)" },
+  { code: "U", label: "EXPRESS WORLDWIDE (within the EU)" },
+  { code: "Y", label: "EXPRESS 12:00" },
+  { code: "E", label: "EXPRESS 9:00" },
+  { code: "H", label: "ECONOMY SELECT" },
+  { code: "N", label: "DOMESTIC EXPRESS" },
+];
+
+export const DHL_INCOTERMS = [
+  { code: "DAP", label: "DAP: the customer pays any import duties and taxes" },
+  { code: "DDP", label: "DDP: you pay the import duties and taxes" },
+];
+
+export const DHL_TRACKING_URL = "https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=";
+
+// Local time offset of the shipper's country (minutes east of UTC), for the planned shipping time DHL expects.
+const SHIPPER_UTC_OFFSETS = { PK: 300, AE: 240, SA: 180, IN: 330, BD: 360, GB: 0, US: -300, CA: -300, AU: 600, TR: 180, CN: 480 };
+
+const clip = (value, max) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const round = (n, places) => Math.round(Number(n) * 10 ** places) / 10 ** places;
+const pad = (n) => String(n).padStart(2, "0");
+
+/** A street address as DHL's address lines: at most 3 lines of 45 characters, broken between words. */
+export function splitAddressLines(text, max = 45, maxLines = 3) {
+  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (let word of words) {
+    while (word.length > max) {
+      // A single word longer than a line (rare: a long building name or URL-like text) is cut.
+      if (line) { lines.push(line); line = ""; }
+      lines.push(word.slice(0, max));
+      word = word.slice(max);
+    }
+    if (!word) continue;
+    if (!line) line = word;
+    else if (line.length + 1 + word.length <= max) line += ` ${word}`;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    // Never drop text silently: whatever doesn't fit joins the last line, cut at the limit.
+    const kept = lines.slice(0, maxLines - 1);
+    kept.push(lines.slice(maxLines - 1).join(" ").slice(0, max));
+    return kept;
+  }
+  return lines;
+}
+
+/** A phone number as DHL accepts it: digits, spaces, + ( ) - only. */
+export function cleanPhone(phone) {
+  return String(phone || "").replace(/[^\d+()\- ]/g, "").replace(/\s+/g, " ").trim().slice(0, 70);
+}
+
+export function isDomestic(shipperCountryCode, receiverCountryCode) {
+  return !!shipperCountryCode && String(shipperCountryCode).toUpperCase() === String(receiverCountryCode || "").toUpperCase();
+}
+
+/**
+ * The planned shipping date and time in the format DHL wants ("2026-12-10T10:00:00 GMT+05:00"), in the shipper's
+ * local time. A date in the past or today means "now + 15 minutes" (DHL refuses a time already gone).
+ */
+export function plannedShippingTimestamp(dateIso, shipperCountryCode = "PK", now = new Date()) {
+  const offset = SHIPPER_UTC_OFFSETS[String(shipperCountryCode || "").toUpperCase()] ?? 0;
+  const sign = offset < 0 ? "-" : "+";
+  const gmt = `GMT${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
+  const local = new Date(now.getTime() + offset * 60000 + 15 * 60000); // shipper's wall clock, read with getUTC*
+  const todayIso = `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || "")) || dateIso <= todayIso) {
+    return `${todayIso}T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:00 ${gmt}`;
+  }
+  return `${dateIso}T10:00:00 ${gmt}`;
+}
+
+/** Parcels as DHL wants them: weight in kg (3 decimals), whole centimetres. Throws a readable error for bad sizes. */
+export function normalizePackages(packages) {
+  const list = Array.isArray(packages) ? packages : [];
+  if (list.length === 0) throw new Error("Add at least one parcel.");
+  if (list.length > 99) throw new Error("A DHL shipment can have at most 99 parcels.");
+  return list.map((p, i) => {
+    const weight = round(p?.weight, 3);
+    const dims = ["length", "width", "height"].map((k) => Math.ceil(Number(p?.[k])));
+    if (!(weight > 0) || weight > 1000) throw new Error(`Parcel ${i + 1}: enter a weight between 0.001 and 1000 kg.`);
+    if (dims.some((d) => !(d >= 1) || d > 1000)) throw new Error(`Parcel ${i + 1}: enter length, width and height between 1 and 1000 cm.`);
+    return { weight, length: dims[0], width: dims[1], height: dims[2] };
+  });
+}
+
+/**
+ * The customs lines for an order: one per order line still being shipped (quantity minus refunded), priced at what
+ * was paid per unit. With `declaredValue` the unit prices are scaled so the lines add up to exactly that amount
+ * (DHL checks that the declared value and the lines agree). Gross weight is shared out by quantity.
+ */
+export function buildCustomsLines(order, { totalWeight, declaredValue, hsCode, manufacturerCountry, fallbackDescription }) {
+  const lines = (order?.items || [])
+    .map((it) => ({
+      name: clip([it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || fallbackDescription || "Apparel", 512),
+      quantity: Math.max(0, (Number(it.quantity) || 0) - (Number(it.refundedQuantity) || 0)),
+      unitPrice: Math.max(0, Number(it.priceAtPurchase) || 0),
+    }))
+    .filter((l) => l.quantity > 0);
+  if (lines.length === 0) throw new Error("This order has nothing left to ship.");
+
+  const goodsValue = round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), 2);
+  const target = declaredValue != null && declaredValue !== "" ? round(declaredValue, 2) : goodsValue;
+  if (!(target > 0)) throw new Error("Enter the declared customs value: the items on this order add up to 0.");
+  if (goodsValue > 0 && target !== goodsValue) {
+    const factor = target / goodsValue;
+    lines.forEach((l) => { l.unitPrice = round(l.unitPrice * factor, 2); });
+  } else if (goodsValue === 0) {
+    const units = lines.reduce((s, l) => s + l.quantity, 0);
+    lines.forEach((l) => { l.unitPrice = round(target / units, 2); });
+  }
+  // Rounding: put the last few cents on the last line so the sum is exactly the declared value.
+  const sum = round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), 2);
+  const last = lines[lines.length - 1];
+  if (sum !== target) last.unitPrice = round(last.unitPrice + (target - sum) / last.quantity, 2);
+  // Equal 2-decimal unit prices can't always reach the exact total (100.01 over 3 units): then one unit of the last
+  // line becomes its own line carrying the remaining cents, so the declared value is exactly what was entered.
+  const lineSum = () => round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), 2);
+  if (lineSum() !== target && last.quantity > 1) {
+    last.quantity -= 1;
+    lines.push({ ...last, quantity: 1, unitPrice: round(target - lineSum(), 2) });
+  }
+  const finalValue = lineSum();
+
+  const units = lines.reduce((s, l) => s + l.quantity, 0);
+  const lineItems = lines.map((l, i) => {
+    const gross = Math.max(0.001, round((totalWeight * l.quantity) / units, 3));
+    return {
+      number: i + 1,
+      description: l.name,
+      price: l.unitPrice,
+      quantity: { value: l.quantity, unitOfMeasurement: "PCS" },
+      ...(hsCode ? { commodityCodes: [{ typeCode: "outbound", value: String(hsCode).replace(/\D/g, "").slice(0, 18) }] } : {}),
+      exportReasonType: "permanent",
+      manufacturerCountry: String(manufacturerCountry || "PK").toUpperCase(),
+      weight: { netValue: Math.max(0.001, round(gross * 0.9, 3)), grossValue: gross },
+    };
+  });
+  return { lineItems, declaredValue: finalValue };
+}
+
+function postalAddress({ addressLines, cityName, postalCode, countryCode, provinceName, countyName }) {
+  const [addressLine1, addressLine2, addressLine3] = addressLines;
+  return {
+    // DHL requires the key even where there are no postcodes (UAE, Qatar, Hong Kong…): send "" there.
+    postalCode: clip(postalCode, 12),
+    cityName: clip(cityName, 45),
+    countryCode: String(countryCode || "").toUpperCase(),
+    ...(provinceName ? { provinceName: clip(provinceName, 35) } : {}),
+    ...(countyName ? { countyName: clip(countyName, 45) } : {}),
+    addressLine1: addressLine1 || "",
+    ...(addressLine2 ? { addressLine2 } : {}),
+    ...(addressLine3 ? { addressLine3 } : {}),
+  };
+}
+
+/** The shipper (the store) as DHL's customer details, from Settings › Shipping › DHL Express. */
+export function shipperDetails(shipper = {}) {
+  return {
+    postalAddress: postalAddress({
+      addressLines: splitAddressLines([shipper.addressLine1, shipper.addressLine2].filter(Boolean).join(" ")),
+      cityName: shipper.cityName,
+      postalCode: shipper.postalCode,
+      countryCode: shipper.countryCode || "PK",
+    }),
+    contactInformation: {
+      // Optional for DHL, but an empty string is refused: leave the key out when the settings have no email.
+      ...(clip(shipper.email, 70) ? { email: clip(shipper.email, 70) } : {}),
+      phone: cleanPhone(shipper.phone),
+      companyName: clip(shipper.companyName || shipper.fullName, 100),
+      fullName: clip(shipper.fullName || shipper.companyName, 255),
+    },
+  };
+}
+
+/** The customer, from the order's shipping address. `countryCode` is the ISO code resolved from the country name. */
+export function receiverDetails(order, countryCode) {
+  const a = order?.shippingAddress || {};
+  const name = clip(a.fullName, 255) || "Customer";
+  return {
+    postalAddress: postalAddress({
+      addressLines: splitAddressLines(a.street),
+      cityName: a.city,
+      postalCode: a.zip,
+      countryCode,
+      provinceName: a.state,
+      countyName: a.county,
+    }),
+    contactInformation: {
+      ...(order?.customer?.email ? { email: clip(order.customer.email, 70) } : {}),
+      phone: cleanPhone(a.phone),
+      companyName: clip(name, 100),
+      fullName: name,
+    },
+    typeCode: "private",
+  };
+}
+
+/** What stops a shipment being created for this order with these settings, as sentences for the admin. */
+export function shipmentProblems(settings, order, receiverCountryCode) {
+  const problems = [];
+  const s = settings?.shipper || {};
+  if (!settings?.username || !settings?.password) problems.push("Add the DHL API username and password in Settings › Shipping › DHL Express.");
+  if (!settings?.accountNumber) problems.push("Add your DHL account number in Settings › Shipping › DHL Express.");
+  const missingShipper = [["companyName", "company name"], ["phone", "phone"], ["addressLine1", "address"], ["cityName", "city"], ["countryCode", "country"]]
+    .filter(([k]) => !String(s[k] || "").trim()).map(([, label]) => label);
+  if (missingShipper.length) problems.push(`Fill in your shipping-from details (${missingShipper.join(", ")}) in Settings › Shipping › DHL Express.`);
+  const a = order?.shippingAddress || {};
+  if (!String(a.street || "").trim() || !String(a.city || "").trim()) problems.push("The order's shipping address has no street or city.");
+  if (!receiverCountryCode) problems.push(`The order's country "${a.country || ""}" isn't a country DHL recognises. Edit the shipping address first.`);
+  if (!cleanPhone(a.phone)) problems.push("The order has no phone number: DHL needs one for the customer.");
+  return problems;
+}
+
+/**
+ * The POST /shipments body for an order.
+ * opts: { settings, order, receiverCountryCode, packages, plannedDate ("YYYY-MM-DD"), declaredValue (optional),
+ *         currency, productCode (optional; else the domestic / international default), now (tests) }
+ */
+export function buildShipmentRequest({ settings, order, receiverCountryCode, packages, plannedDate, declaredValue, currency = "USD", productCode, now = new Date() }) {
+  const shipperCountry = String(settings?.shipper?.countryCode || "PK").toUpperCase();
+  const domestic = isDomestic(shipperCountry, receiverCountryCode);
+  const parcels = normalizePackages(packages);
+  const totalWeight = round(parcels.reduce((s, p) => s + p.weight, 0), 3);
+  const reference = clip(order?.orderNumber || String(order?._id || ""), 35);
+  const description = clip(settings?.contentsDescription || "Apparel", 70);
+  const code = clip(productCode || (domestic ? settings?.productCodeDomestic || "N" : settings?.productCodeInternational || "P"), 1).toUpperCase();
+
+  const content = {
+    packages: parcels.map((p) => ({
+      weight: p.weight,
+      dimensions: { length: p.length, width: p.width, height: p.height },
+      ...(reference ? { customerReferences: [{ value: reference, typeCode: "CU" }] } : {}),
+    })),
+    isCustomsDeclarable: !domestic,
+    description,
+    incoterm: String(settings?.incoterm || "DAP").toUpperCase(),
+    unitOfMeasurement: "metric",
+  };
+
+  const imageOptions = [{ typeCode: "label" }];
+  if (!domestic) {
+    const customs = buildCustomsLines(order, {
+      totalWeight,
+      declaredValue,
+      hsCode: settings?.hsCode,
+      manufacturerCountry: settings?.manufacturerCountry,
+      fallbackDescription: description,
+    });
+    content.declaredValue = customs.declaredValue;
+    content.declaredValueCurrency = String(currency || "USD").toUpperCase();
+    const invoiceDate = plannedShippingTimestamp(plannedDate, shipperCountry, now).slice(0, 10);
+    content.exportDeclaration = {
+      lineItems: customs.lineItems,
+      invoice: { number: reference || "INVOICE", date: invoiceDate },
+      exportReason: "sale",
+    };
+    imageOptions.push({ typeCode: "invoice", isRequested: true, invoiceType: "commercial" });
+  }
+
+  return {
+    plannedShippingDateAndTime: plannedShippingTimestamp(plannedDate, shipperCountry, now),
+    pickup: { isRequested: false },
+    productCode: code,
+    accounts: [{ typeCode: "shipper", number: String(settings?.accountNumber || "").trim() }],
+    outputImageProperties: { encodingFormat: "pdf", imageOptions },
+    ...(reference ? { customerReferences: [{ value: reference, typeCode: "CU" }] } : {}),
+    customerDetails: {
+      shipperDetails: shipperDetails(settings?.shipper),
+      receiverDetails: receiverDetails(order, receiverCountryCode),
+    },
+    content,
+    estimatedDeliveryDate: { isRequested: true, typeCode: "QDDC" },
+  };
+}
+
+/**
+ * The POST /rates body: prices and delivery dates for parcels from the shipper to an address.
+ * receiver: { countryCode, cityName, postalCode }.
+ */
+export function buildRateRequest({ settings, receiver, packages, plannedDate, now = new Date() }) {
+  const shipper = settings?.shipper || {};
+  const shipperCountry = String(shipper.countryCode || "PK").toUpperCase();
+  const parcels = normalizePackages(packages);
+  const place = ({ countryCode, cityName, postalCode }) => ({
+    postalCode: clip(postalCode, 12), // required by DHL, "" where the country has no postcodes
+    cityName: clip(cityName, 45),
+    countryCode: String(countryCode || "").toUpperCase(),
+  });
+  return {
+    customerDetails: {
+      shipperDetails: place({ countryCode: shipperCountry, cityName: shipper.cityName, postalCode: shipper.postalCode }),
+      receiverDetails: place(receiver || {}),
+    },
+    accounts: [{ typeCode: "shipper", number: String(settings?.accountNumber || "").trim() }],
+    plannedShippingDateAndTime: plannedShippingTimestamp(plannedDate, shipperCountry, now),
+    unitOfMeasurement: "metric",
+    isCustomsDeclarable: !isDomestic(shipperCountry, receiver?.countryCode),
+    packages: parcels.map((p) => ({ weight: p.weight, dimensions: { length: p.length, width: p.width, height: p.height } })),
+  };
+}
+
+/** A DHL error response as one sentence for the admin. */
+export function dhlErrorMessage(status, body) {
+  if (status === 401) return "DHL refused the API username or password for this environment (test credentials only work in Test mode).";
+  if (status === 429) return "DHL is limiting requests right now. Try again in a minute.";
+  const extra = Array.isArray(body?.additionalDetails) ? body.additionalDetails.filter(Boolean).join("; ") : "";
+  let detail = body?.detail || body?.message || body?.title || (typeof body === "string" ? body : "");
+  // "Multiple problems found, see Additional Details": the details follow, so the pointer to them is noise.
+  if (extra && /see additional details/i.test(detail)) detail = "";
+  const reasons = Array.isArray(body?.reasons) ? body.reasons.map((r) => r?.msg).filter(Boolean).join("; ") : "";
+  const text = [detail, extra, reasons].filter(Boolean).join(": ");
+  return text ? `DHL: ${text}` : `DHL answered with an error (HTTP ${status}).`;
+}
+
+/** The useful parts of a POST /shipments response. Documents keep their base64 content for storing. */
+export function readShipmentResponse(resp) {
+  const number = resp?.shipmentTrackingNumber ? String(resp.shipmentTrackingNumber) : "";
+  return {
+    shipmentTrackingNumber: number,
+    trackingUrl: number ? `${DHL_TRACKING_URL}${encodeURIComponent(number)}` : "",
+    packages: (resp?.packages || []).map((p) => ({ trackingNumber: p?.trackingNumber ? String(p.trackingNumber) : "" })),
+    documents: (resp?.documents || [])
+      .filter((d) => d?.content)
+      .map((d) => ({ typeCode: String(d.typeCode || "label"), format: String(d.imageFormat || "PDF").toUpperCase(), content: d.content })),
+    estimatedDelivery: resp?.estimatedDeliveryDate?.estimatedDeliveryDate || null,
+  };
+}
+
+/** The products, prices and delivery dates of a /rates response, cheapest first. */
+export function readRatesResponse(resp) {
+  return (resp?.products || [])
+    .map((p) => {
+      const prices = Array.isArray(p?.totalPrice) ? p.totalPrice : [];
+      const billed = prices.find((x) => x?.currencyType === "BILLC" && x?.price > 0) || prices.find((x) => x?.price > 0) || {};
+      return {
+        productCode: p?.productCode || "",
+        productName: p?.productName || p?.productCode || "",
+        price: typeof billed.price === "number" ? billed.price : null,
+        currency: billed.priceCurrency || "",
+        estimatedDelivery: p?.deliveryCapabilities?.estimatedDeliveryDateAndTime || null,
+        transitDays: p?.deliveryCapabilities?.totalTransitDays ?? null,
+      };
+    })
+    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+}
+
+/** A tracking response as { status, delivered, events (newest first) }. */
+export function readTrackingResponse(resp) {
+  const shipment = resp?.shipments?.[0] || {};
+  const events = (shipment.events || [])
+    .map((e) => ({
+      at: e?.date ? `${e.date}${e.time ? ` ${e.time}` : ""}` : "",
+      timestamp: e?.date ? Date.parse(`${e.date}T${e.time || "00:00:00"}${e.GMTOffset ? e.GMTOffset : "Z"}`) || 0 : 0,
+      code: e?.typeCode || "",
+      description: e?.description || "",
+      location: (e?.serviceArea || []).map((a) => a?.description).filter(Boolean).join(", "),
+      signedBy: e?.signedBy || "",
+    }))
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const delivered = events.some((e) => e.code === "OK");
+  return {
+    trackingNumber: shipment.shipmentTrackingNumber ? String(shipment.shipmentTrackingNumber) : "",
+    // Not shipment.status: that is the outcome of the lookup ("Success"), not where the parcel is.
+    status: delivered ? "Delivered" : events[0]?.description || "",
+    delivered,
+    estimatedDelivery: shipment.estimatedDeliveryDate || shipment.estimatedTimeOfDelivery || null,
+    events,
+  };
+}

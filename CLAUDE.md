@@ -55,6 +55,12 @@ Buy X Get Y rules live in one pure module, `src/lib/bogo.js` (`computeBogo`, plu
 ### Shipping & tax
 `src/services/shipping/` implements zone-based shipping: `ZoneMatcher` finds the matching `ShippingZone`, `MethodEligibility` filters `ShippingMethod`s, provider strategies (`FlatRateProvider`, `FreeShippingProvider`, `LocalPickupProvider`, registered in `ProviderRegistry`) compute rates via `RateCalculator`/`ShippingService`. `src/services/tax/TaxService.js` is the analogous tax calculator. Both read config seeded by admin UI (`src/app/admin/settings/shipping`, `src/app/admin/settings/tax`).
 
+### Blocked countries
+Countries checkout refuses are `SiteConfig.commerce.blockedCountries` (ISO codes; `undefined` = never saved → the default list in `src/lib/restrictedCountries.js`), edited in Settings › Shipping › Blocked countries. Enforced server-side in `checkoutFulfillment.js` (COD + Stripe webhook) and before the card is charged in `create-payment-intent`; the checkout page only mirrors it.
+
+### DHL Express (MyDHL API)
+`src/lib/dhl/payload.js` (pure request builders / response readers) and `src/lib/dhl/client.js` (server: settings from `SiteConfig.commerce.dhl` with the password encrypted via `AFFILIATE_ENCRYPTION_KEY`, `DHL_*` env vars as fallback). Settings › Shipping › DHL Express configures it; the Edit order screen's DHL box creates the shipment (`/api/admin/orders/[id]/dhl`), stores label/invoice PDFs in `ShipmentDocument`, and tracks it. Test-environment labels never touch `order.tracking` (not a real parcel); live ones fill it, and emailing the customer stays in the Shipment tracking box.
+
 ### Route layout conventions
 - `src/app/api/**` mirrors `src/app/**` admin/affiliate/customer areas 1:1 — an admin UI page under `src/app/admin/X` almost always has a matching `src/app/api/admin/X` route.
 - `src/app/[slug]/[productSlug]/` is the product detail route nested under a resolved category/collection slug; `src/app/product/[id]/` is a separate direct-by-id product route.
