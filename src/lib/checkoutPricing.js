@@ -6,7 +6,7 @@ import Affiliate from "@/models/Affiliate";
 import Product from "@/models/Product";
 import { hashFingerprint } from "@/lib/couponValidator";
 import { resolveCartDiscounts, customerKeyFor, orderPromoCodeFor } from "@/lib/cartDiscounts";
-import { skippedOfferMessage } from "@/lib/discountStacking";
+import { skippedOfferMessage, codeUnavailableMessage } from "@/lib/discountStacking";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
 import { shippingService } from "@/services/shipping/ShippingService";
 
@@ -130,7 +130,7 @@ export class PriceChangedError extends Error {
 async function commitDiscountUsage({ discounts, authoritativeSubtotal, orderUserId, checkoutEmail, ipAddress, mongoSession, honourDiscounts }) {
   const honourIds = new Set((honourDiscounts?.promotionIds || []).map(String));
   const honourCoupon = honourDiscounts?.couponCode ? String(honourDiscounts.couponCode).toUpperCase() : null;
-  const lost = (key, title, reason) => new PriceChangedError({ notices: [{ key, message: skippedOfferMessage(title, reason) }] });
+  const lost = (key, title, reason) => new PriceChangedError({ notices: [{ key, message: reason === "code_unavailable" ? codeUnavailableMessage(title) : skippedOfferMessage(title, reason) }] });
 
   const coupon = discounts.coupon;
   if (coupon?.applied) {
@@ -141,7 +141,7 @@ async function commitDiscountUsage({ discounts, authoritativeSubtotal, orderUser
       : {};
     const filter = (d.usageLimit && !honoured) ? { _id: d._id, usageCount: { $lt: d.usageLimit } } : { _id: d._id };
     const updated = await Discount.findOneAndUpdate(filter, { $inc: { usageCount: 1 }, ...fingerprintUpdate }, { session: mongoSession, new: true });
-    if (!updated) throw lost(`coupon:${d._id}`, coupon.isAuto ? coupon.label : `code ${d.code}`, coupon.isAuto ? "limit_reached" : "unavailable");
+    if (!updated) throw lost(`coupon:${d._id}`, coupon.isAuto ? coupon.label : d.code, coupon.isAuto ? "limit_reached" : "code_unavailable");
   }
 
   const customerKey = customerKeyFor(orderUserId, checkoutEmail);

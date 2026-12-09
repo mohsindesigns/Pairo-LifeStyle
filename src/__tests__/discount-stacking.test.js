@@ -199,6 +199,18 @@ describe("validate, checkout and display agree", () => {
     expect(onlyJackets.data.error).toMatch(/can.t be combined/);
   });
 
+  it("a typed code used up before checkout: refused when applied, left out at checkout (the sale still applies)", async () => {
+    const typed = await Discount.create({ code: `${TAG}-GONE`.toUpperCase(), type: "percentage", value: 50, isActive: true, usagePerUserLimit: null, usageLimit: 1, usageCount: 1 });
+    await makeCoupon();
+    const v = await validate({ code: typed.code, items: [line(cap, 1)] });
+    expect(v.status).toBe(400);
+    expect(v.data.error).toMatch(/usage limit/);
+    const co = await price([line(cap, 1)], { financials: { promoCode: typed.code } });
+    expect(co.finalDiscountTotal).toBe(30); // the automatic 30% instead
+    expect(co.discountNotices.map((n) => n.message)).toEqual([`The code ${typed.code} is no longer available, so it isn’t applied to this order.`]);
+    expect(co.appliedPromoCode).not.toBe(typed.code);
+  });
+
   it("the storefront shows the stacked price when both apply unconditionally, and checkout charges it", async () => {
     const c = await makeCoupon({ combineWithPromotions: true });
     const p = await Promotion.create({ title: "Outerwear 20%", isAutomatic: true, adminStatus: "Active", combineWithCoupons: true, actions: [{ type: "percentage_discount", target: "category", targetIds: [String(CAT)], value: 20 }], usageLimits: { maxTotalUses: null, maxUsesPerCustomer: null } });

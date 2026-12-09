@@ -15,7 +15,7 @@ import Discount from "@/models/Discount";
 import Engine from "@/lib/promotionEngine/Engine";
 import { validateLegacyDiscount, buildStackingLines } from "@/lib/couponValidator";
 import { getActiveAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
-import { stackDiscounts, toCouponRules, skippedOfferMessage, couponReasonMessage, round2 } from "@/lib/discountStacking";
+import { stackDiscounts, toCouponRules, skippedOfferMessage, codeUnavailableMessage, couponReasonMessage, round2 } from "@/lib/discountStacking";
 
 const withSession = (query, session) => (session ? query.session(session) : query);
 const USAGE_REASONS = { limit_reached: "limit_reached", already_used: "already_used", device_used: "device_used" };
@@ -148,7 +148,7 @@ export async function resolveCartDiscounts({
 
   // 2. The coupon: the typed coupon code, or else the site-wide automatic coupon.
   let couponDoc = null;
-  let couponTyped = false;
+  let couponTyped = false; // a coupon code the shopper typed (not the automatic coupon's own code)
   if (typed && typedCodeKind !== "promotion") {
     couponDoc = await withSession(Discount.findOne({ code: typed, isActive: true, isDeleted: false }), session);
     if (couponDoc) {
@@ -161,61 +161,64 @@ export async function resolveCartDiscounts({
   }
 
   const promotionTotalBefore = round2(applied.reduce((s, p) => s + (Number(p.discountAmount) || 0), 0));
-  let autoDoc = null;
-  if (!couponDoc || !couponTyped) {
-    autoDoc = couponDoc?.autoApply ? couponDoc : await getActiveAutoDiscount({ session, includeUsedUp: true });
-  }
-  if (!couponTyped) couponDoc = autoDoc;
-
-  let couponState = null;
-  if (couponDoc) {
-    const isAuto = !couponTyped;
-    const label = isAuto ? (couponDoc.autoApplyLabel?.trim() || "Site-wide sale") : couponDoc.code;
-    const ignoreUsageLimits = !!honourCoupon && honourCoupon === String(couponDoc.code).toUpperCase();
-    // Minimum spend is measured after promotions (what the shopper pays for the goods).
-    const validation = await validateLegacyDiscount(couponDoc, {
-      cartSubtotal: Math.max(0, round2(subtotal - promotionTotalBefore)), items, userId, email, ip, ignoreUsageLimits,
-    });
-    couponState = { discount: couponDoc, rules: toCouponRules(couponDoc), isAuto, typed: couponTyped, label, applied: false, amount: 0, reason: null, message: null };
-    if (!validation.valid) {
-      couponState.reason = validation.reason || "invalid";
-      couponState.message = validation.error;
-      if (USAGE_REASONS[validation.reason]) {
-        if (isAuto) addNotice(`coupon:${couponDoc._id}`, skippedOfferMessage(label, validation.reason));
-        else if (strictCode && !codeError) codeError = { status: 400, error: validation.error };
-        else if (!strictCode) addNotice(`coupon:${couponDoc._id}`, skippedOfferMessage(`code ${couponDoc.code}`, validation.reason === "limit_reached" ? "unavailable" : validation.reason));
-      } else if (!isAuto) {
-        if (strictCode && !codeError) codeError = { status: 400, error: validation.error };
-        else if (!strictCode) addNotice(`coupon:${couponDoc._id}`, `The code ${couponDoc.code} can’t be used for this order: ${validation.error}`);
-      }
-    }
-  }
-
-  // 3. Combine.
   const promotionsForStack = applied.map((p) => ({
     id: String(p.promotionId), title: p.title, discountAmount: p.discountAmount, lineDiscounts: p.lineDiscounts, combineWithCoupons: !!p.combineWithCoupons,
   }));
-  const usableCoupon = couponState && !couponState.reason ? couponState.rules : null;
-  const stack = stackDiscounts({ lines, promotions: promotionsForStack, coupon: usableCoupon });
 
-  if (couponState && !couponState.reason) {
+  // One coupon checked against this cart: its own conditions (minimum spend after promotions), then the stacking.
+  const evaluateCoupon = async (doc, isAuto) => {
+    const label = isAuto ? (doc.autoApplyLabel?.trim() || "Site-wide sale") : doc.code;
+    const ignoreUsageLimits = !!honourCoupon && honourCoupon === String(doc.code).toUpperCase();
+    const state = { discount: doc, rules: toCouponRules(doc), isAuto, typed: !isAuto, label, applied: false, amount: 0, reason: null, message: null };
+    const validation = await validateLegacyDiscount(doc, {
+      cartSubtotal: Math.max(0, round2(subtotal - promotionTotalBefore)), items, userId, email, ip, ignoreUsageLimits,
+    });
+    if (!validation.valid) {
+      state.reason = validation.reason || "invalid";
+      state.message = validation.error;
+      if (USAGE_REASONS[validation.reason]) {
+        if (isAuto) addNotice(`coupon:${doc._id}`, skippedOfferMessage(label, validation.reason));
+        else if (strictCode && !codeError) codeError = { status: 400, error: validation.error };
+        else if (!strictCode) addNotice(`coupon:${doc._id}`, validation.reason === "limit_reached" ? codeUnavailableMessage(doc.code) : skippedOfferMessage(`code ${doc.code}`, validation.reason));
+      } else if (!isAuto) {
+        if (strictCode && !codeError) codeError = { status: 400, error: validation.error };
+        else if (!strictCode) addNotice(`coupon:${doc._id}`, `The code ${doc.code} can’t be used for this order: ${validation.error}`);
+      }
+      return { state, stack: stackDiscounts({ lines, promotions: promotionsForStack, coupon: null }) };
+    }
+    const stack = stackDiscounts({ lines, promotions: promotionsForStack, coupon: state.rules });
     if (stack.coupon?.applied) {
-      couponState.applied = true;
-      couponState.amount = stack.coupon.amount;
+      state.applied = true;
+      state.amount = stack.coupon.amount;
     } else {
-      couponState.reason = stack.coupon?.reason || "zero";
-      couponState.message = couponReasonMessage(couponState.reason, couponState.rules);
-      if (couponState.typed) {
-        const msg = couponState.reason === "not_combinable"
+      state.reason = stack.coupon?.reason || "zero";
+      state.message = couponReasonMessage(state.reason, state.rules);
+      if (!isAuto) {
+        const msg = state.reason === "not_combinable"
           ? "This code can’t be combined with the promotions already applied to the items in your cart."
-          : couponState.reason === "min_purchase"
-            ? `Minimum purchase of $${Number(couponState.rules.minPurchase || 0).toFixed(2)} (after other discounts) is required for this promo code.`
+          : state.reason === "min_purchase"
+            ? `Minimum purchase of $${Number(state.rules.minPurchase || 0).toFixed(2)} (after other discounts) is required for this promo code.`
             : "No items in your cart qualify for this code.";
         if (strictCode && !codeError) codeError = { status: 400, error: msg };
-        else if (!strictCode) addNotice(`coupon:${couponDoc._id}`, `The code ${couponDoc.code} isn’t applied to this order: ${msg}`);
+        else if (!strictCode) addNotice(`coupon:${doc._id}`, `The code ${doc.code} isn’t applied to this order: ${msg}`);
       }
     }
+    return { state, stack };
+  };
+
+  // The typed coupon first. The automatic coupon when no coupon code is in play, or, at checkout, when the typed one
+  // can't be used any more (the shopper still gets the sale everyone gets).
+  let chosen = couponDoc && couponTyped ? await evaluateCoupon(couponDoc, false) : null;
+  let autoDoc = null;
+  if (!chosen || (!chosen.state.applied && !strictCode)) {
+    autoDoc = couponDoc?.autoApply ? couponDoc : await getActiveAutoDiscount({ session, includeUsedUp: true });
+    if (autoDoc) {
+      const auto = await evaluateCoupon(autoDoc, true);
+      if (!chosen || auto.state.applied) chosen = auto;
+    }
   }
+  const couponState = chosen?.state || null;
+  const stack = chosen?.stack || stackDiscounts({ lines, promotions: promotionsForStack, coupon: null });
 
   // 4. Results, in the shapes the callers already use.
   const amountById = new Map(stack.promotions.map((p) => [p.id, p]));

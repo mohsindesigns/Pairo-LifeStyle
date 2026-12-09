@@ -201,6 +201,11 @@ export function skippedOfferMessage(title, reason) {
   return `${q(title)} has reached its usage limit and isn’t applied to this order.`;
 }
 
+/** A coupon code the shopper entered that can't be used any more (limit reached since it was applied). */
+export function codeUnavailableMessage(code) {
+  return `The code ${String(code || "").trim()} is no longer available, so it isn\u2019t applied to this order.`;
+}
+
 /** Why the coupon doesn't apply to this cart (the cart-content reasons above). */
 export function couponReasonMessage(reason, rules) {
   if (reason === "not_combinable") return "It can’t be combined with the promotions already applied to the items in your cart.";

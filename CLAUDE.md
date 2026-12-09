@@ -45,6 +45,8 @@ Rendering a page (`src/lib/page-cache.js` → `resolvePageAndTemplate`, `src/lib
 ### Promotion/discount engine
 `src/lib/promotionEngine/` is a small rule pipeline: `Loader` → `ConditionEvaluator` → `ConflictResolver` → `ActionExecutor` → `Engine` (orchestrator), with `Validator`, `Debugger`, and `HistoryService` (writes `PromotionRevision`/`PromotionAuditLog`) alongside it. Admin promotion UI mirrors this structure under `src/components/admin/promotions/{RuleBuilder,ActionBuilder,History,Simulator}`.
 
+How promotions combine with a coupon (typed code or the site-wide automatic coupon) is one pure, per-line rule in `src/lib/discountStacking.js` (`Discount.combineWithPromotions` AND `Promotion.combineWithCoupons` to stack on a promoted line; min spend measured after promotions). `src/lib/cartDiscounts.js` `resolveCartDiscounts` is the one server path behind `/api/coupons/validate` and `computeAuthoritativeCheckout`; the storefront display (`displayPricing.js`) runs the same function. Used-up promotions/coupons are skipped with a shopper notice, never an error; a lower discount than the shopper was shown returns a `PriceChangedError` ("confirm the new total") instead of charging silently.
+
 ### Affiliate program
 `src/lib/affiliate/` holds `ClickQueue`, `CommissionEngine`, `rateLimiter`, and `encryption` (for sensitive affiliate data at rest). Affiliates are a distinct auth'd role (see auth section above) with their own dashboard (`src/app/affiliate/dashboard`) and API namespace (`src/app/api/affiliate/*`), separate from the admin-facing `src/app/api/admin/affiliates/*`.
 
