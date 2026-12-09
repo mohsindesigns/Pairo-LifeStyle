@@ -8,6 +8,7 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { hashRecoveryToken, isWellFormedRecoveryToken, RECOVERY_TOKEN_TTL_MS } from "@/lib/abandonedCartRecovery";
 import { resolveCartDiscounts } from "@/lib/cartDiscounts";
 import { getClientIp } from "@/lib/rateLimit";
+import { buildBogoOffers } from "@/lib/bogoOffers";
 
 // Resolves the email an abandoned-cart recovery link belongs to, server-side only: the token (sent only in that
 // shopper's own email) is the proof, so their personal, email-locked voucher can apply the moment the link opens —
@@ -84,6 +85,14 @@ export async function POST(req) {
       ? result.appliedPromotions.find((p) => !p.isLegacy && p.code && String(p.code).toUpperCase() === String(code).toUpperCase().trim())
       : null;
 
+    // Buy X Get Y notices: free lines, "Add 1 more jacket to get the cheapest one free", the free gift to add.
+    let bogoOffers = [];
+    try {
+      bogoOffers = await buildBogoOffers(result.appliedPromotions);
+    } catch (err) {
+      console.error("BOGO offers lookup failed:", err);
+    }
+
     return NextResponse.json({
       success: true,
       code: responseCode,
@@ -98,6 +107,7 @@ export async function POST(req) {
       lineBreakdown: result.lineBreakdown,
       // Offers left out of this cart and why ("... has reached its usage limit and isn't applied to this order.").
       notices: result.notices,
+      bogoOffers,
       ...(result.autoDiscount ? { autoDiscount: result.autoDiscount } : {}),
     });
   } catch (error) {

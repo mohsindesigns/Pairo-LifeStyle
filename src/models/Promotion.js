@@ -52,7 +52,17 @@ const PromotionSchema = new mongoose.Schema({
       discountType: { type: String, enum: ['percentage', 'fixed', 'free'], default: 'free' },
       discountValue: { type: Number, default: 100 },
       mustBeSameProduct: { type: Boolean, default: false },
-      useCheapest: { type: Boolean, default: true }
+      useCheapest: { type: Boolean, default: true },
+      // What is free (src/lib/bogo.js): 'any' = any unit from the get pool (getType/getTargetIds); 'gift' = the gift
+      // product(s) in getTargetIds, which the cart offers to add once the buy requirement is met. Promotions saved
+      // before this field read as 'any' (their meaning in the engine).
+      getMode: { type: String, enum: ['any', 'gift'], default: 'any' },
+      // "Free item worth up to $X": the most taken off one free unit (null = no cap).
+      maxFreeValue: { type: Number, default: null },
+      // Repeat for every buy+get set (true, the old behaviour) or apply once per order (false).
+      repeat: { type: Boolean, default: true },
+      // Most free units in one order (null = no limit).
+      maxFreeItems: { type: Number, default: null }
     },
     quantityTiers: [{
       quantity: Number,

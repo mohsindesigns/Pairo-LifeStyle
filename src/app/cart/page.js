@@ -13,6 +13,7 @@ import { useState, useEffect, useRef } from "react";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import BogoOffers from "@/components/common/BogoOffers";
 import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 import { useBagShippingRates, BagShipping } from "./CartShipping";
 
@@ -245,6 +246,13 @@ export default function CartPage() {
                           )}
                         </div>
 
+                        {/* Free gift (BOGO): added by the offer, taken out again if the cart stops qualifying */}
+                        {item.giftOf && (
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-black text-white rounded text-[9px] font-bold uppercase tracking-wide w-fit">
+                            Free gift
+                          </div>
+                        )}
+
                         {/* Made to Measure Label */}
                         {item.madeToMeasure?.enabled && (
                           <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 border border-amber-200 text-amber-700 rounded text-[9px] font-bold uppercase tracking-wide w-fit">
@@ -270,6 +278,9 @@ export default function CartPage() {
 
                     {/* Quantity Controls (Col span 3) */}
                     <div className="col-span-1 md:col-span-3 flex justify-start md:justify-center">
+                      {item.giftOf ? (
+                        <span className="font-bold text-[13px] text-black font-mono" aria-label={`Quantity ${item.quantity}`}>{item.quantity}</span>
+                      ) : (
                       <div className="flex items-center gap-4 bg-white border border-neutral-300 rounded-[4px] px-3 py-1.5 w-fit">
                         <button 
                           onClick={() => updateQuantity(uniqueKey, -1)}
@@ -285,6 +296,7 @@ export default function CartPage() {
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      )}
                     </div>
 
                     {/* Total (Col span 2) */}
@@ -326,6 +338,7 @@ export default function CartPage() {
           <div className="lg:col-span-4 bg-[#FAF9F6] border border-black/[0.04] rounded-[4px] p-6 md:p-8 space-y-6 lg:sticky lg:top-28 self-start">
             <h2 className="text-xs font-bold uppercase tracking-wider text-black">Order Summary</h2>
             <SitewideSaleNotice />
+            <BogoOffers />
             
             <div className="space-y-4">
               <div className="flex justify-between items-center text-[12px] font-bold uppercase tracking-wider">
@@ -398,7 +411,7 @@ export default function CartPage() {
                 </button>
               </div>
               {promoError && <p className="text-[10px] text-red-600 font-bold ml-1 uppercase tracking-wider">{promoError}</p>}
-              {appliedPromo && (
+              {appliedPromo && (discountTotal > 0 || appliedPromo.isAutomatic === false) && (
                 <div className="flex items-center justify-between px-3 py-2 bg-[#FAF9F6] rounded border border-neutral-200">
                    <span className="text-[9px] font-bold text-black uppercase tracking-wider">{appliedPromo.appliedPromotions?.find((p) => p.isSitewide) ? `${appliedPromo.appliedPromotions.find((p) => p.isSitewide).title} applied automatically` : `Discount ${appliedPromo.code || appliedPromo.appliedPromotions?.[0]?.title || ""} Applied`}</span>
                    {/* The site-wide sale has nothing to remove: removing it would only re-apply it. */}

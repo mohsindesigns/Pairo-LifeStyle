@@ -164,6 +164,8 @@ export default class Engine {
         combineWithCoupons: !!promotion.combineWithCoupons,
         // Which cart lines (aligned with cart.items) the discount came off, in cents.
         lineDiscounts: execution.lineDiscounts || [],
+        // BOGO details (free units per line, gifts still to add, the next step): src/lib/bogoOffers.js words them.
+        ...(execution.bogo?.length ? { bogo: execution.bogo } : {}),
         isAutomatic: promotion.isAutomatic,
         usageLimits: promotion.usageLimits || {},
         rulesSnapshot: {

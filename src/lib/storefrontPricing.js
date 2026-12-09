@@ -15,6 +15,8 @@ import dbConnect from "@/lib/db";
 import Promotion from "@/models/Promotion";
 import { getActiveAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
 import { offText } from "@/lib/displayPricing";
+import { bogoBadge, normalizeBogoConfig } from "@/lib/bogo";
+import { loadBogoNames } from "@/lib/bogoOffers";
 
 const PRICE_ACTIONS = ["percentage_discount", "fixed_discount", "fixed_product_price"];
 
@@ -30,15 +32,6 @@ export function isUnconditional(conditions) {
 }
 
 const strIds = (list) => (Array.isArray(list) ? list.map((x) => String(x)).filter(Boolean) : []);
-
-function bxgyBadge(c = {}) {
-  const buy = c.buyQty || 1;
-  const get = c.getQty || 1;
-  const type = c.discountType || "free";
-  if (type === "free" || (type === "percentage" && Number(c.discountValue) >= 100)) return `Buy ${buy}, get ${get} free`;
-  if (type === "percentage") return `Buy ${buy}, get ${get} at ${c.discountValue}% off`;
-  return `Buy ${buy}, get ${get} for $${c.discountValue} off`;
-}
 
 function tierBadge(tiers = []) {
   const t = [...tiers].filter((x) => x?.quantity > 0).sort((a, b) => a.quantity - b.quantity)[0];
@@ -57,7 +50,7 @@ function tierBadge(tiers = []) {
  *   "badge"  BOGO / quantity tier / bundle: a badge on the products it concerns, never a changed price;
  *   "note"   an order-level fixed amount or free shipping: a note, never a changed price.
  */
-export function publicPromotion(p) {
+export function publicPromotion(p, names = null) {
   const actions = Array.isArray(p.actions) ? p.actions : [];
   const a = actions[0] || {};
   const unconditional = isUnconditional(p.conditions);
@@ -98,9 +91,11 @@ export function publicPromotion(p) {
   }
 
   if (actions.length === 1 && a.type === "bxgy") {
-    const c = a.bxgyConfig || {};
-    const pool = (type, ids, legacy) => (type === "all" ? { type: "all" } : { type: type || "product", ids: strIds(ids?.length ? ids : legacy ? [legacy] : []) });
-    return { ...base, kind: "badge", badge: bxgyBadge(c), targets: [pool(c.buyType, c.buyTargetIds, c.buyX), pool(c.getType, c.getTargetIds, c.getY)] };
+    // The badge is worded from the rule (src/lib/bogo.js): "Buy 2, get 1 free", "Buy 2 jackets, get a free Cap". It is
+    // shown on the products of both pools (so the gift product says what it comes free with).
+    const c = normalizeBogoConfig(a.bxgyConfig || {});
+    const pool = (type, ids) => (type === "all" ? { type: "all" } : { type, ids: strIds(ids) });
+    return { ...base, kind: "badge", badge: bogoBadge(c, names), targets: [pool(c.buyType, c.buyIds), pool(c.getType, c.getIds)] };
   }
   if (actions.length === 1 && a.type === "quantity_tier") {
     return { ...base, kind: "badge", badge: tierBadge(a.quantityTiers), targets: [target === "cart" ? { type: "all" } : { type: target, ids: targetIds }] };
@@ -129,13 +124,13 @@ export function markGuaranteed(promos) {
 }
 
 /** Builds the snapshot from already-loaded documents (pure; used by getStorefrontPricing and the tests). */
-export function buildStorefrontPricing({ autoDiscount = null, promotions = [], now = new Date() } = {}) {
+export function buildStorefrontPricing({ autoDiscount = null, promotions = [], now = new Date(), names = null } = {}) {
   const live = (promotions || []).filter((p) => {
     const max = p.usageLimits?.maxTotalUses;
     // At its total limit: checkout refuses it ("no longer available"), so the storefront doesn't advertise it.
     return !(max !== null && max !== undefined && (p.usageLimits?.currentTotalUses || 0) >= max);
   });
-  const promos = markGuaranteed(live.map(publicPromotion).filter(Boolean));
+  const promos = markGuaranteed(live.map((p) => publicPromotion(p, names)).filter(Boolean));
 
   // How the coupon combines with each promotion is decided per product by the display (getDisplayPricing).
   const ad = publicAutoDiscount(autoDiscount);
@@ -162,7 +157,10 @@ export const getStorefrontPricing = cache(async () => {
         .maxTimeMS(4000)
         .lean(),
     ]);
-    return buildStorefrontPricing({ autoDiscount, promotions, now });
+    // Names for the BOGO badges ("Buy 2 jackets, get a free Cap"); without them the badge just says "items".
+    const bogoConfigs = promotions.flatMap((p) => (p.actions || []).filter((a) => a.type === "bxgy").map((a) => normalizeBogoConfig(a.bxgyConfig || {})));
+    const names = bogoConfigs.length ? await loadBogoNames(bogoConfigs).catch(() => null) : null;
+    return buildStorefrontPricing({ autoDiscount, promotions, now, names });
   } catch (err) {
     console.error("[storefrontPricing] lookup failed:", err.message);
     return null;

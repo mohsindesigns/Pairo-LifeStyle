@@ -1,4 +1,5 @@
 import { allocateCents } from '../discountStacking.js';
+import { computeBogo, normalizeBogoConfig } from '../bogo.js';
 
 /**
  * Executes the actions of a promotion to calculate discount amounts.
@@ -8,6 +9,20 @@ import { allocateCents } from '../discountStacking.js';
  * cents, adding up to discountAmount): src/lib/discountStacking.js needs it to decide, line by line, whether a coupon
  * may also apply. Each calculator adds its raw per-line amounts into `alloc`; the final split is proportional to them.
  */
+/** The parts of a computeBogo result the cart needs (plain data, safe to send to the browser). */
+function summarizeBogo(r) {
+  return {
+    freeUnits: r.freeUnits.length,
+    freeByLine: r.freeByLine,
+    sets: r.sets,
+    giftsMissing: r.giftsMissing,
+    limitReached: r.limitReached,
+    nudge: r.nudge,
+    buyUnits: r.buyUnits,
+    getUnits: r.getUnits,
+  };
+}
+
 export default class ActionExecutor {
   /**
    * @param {Object} promotion - The promotion model instance
@@ -21,9 +36,11 @@ export default class ActionExecutor {
     const appliedActions = [];
     const items = cart.items || [];
     const lineRaw = items.map(() => 0);
+    // BOGO actions' details (free units per line, gifts still to add, the next step), for the cart's notices.
+    const bogo = [];
 
     if (!promotion.actions || !Array.isArray(promotion.actions)) {
-      return { discountAmount, isFreeShipping, appliedActions, lineDiscounts: lineRaw };
+      return { discountAmount, isFreeShipping, appliedActions, lineDiscounts: lineRaw, bogo };
     }
 
     const lineTotals = items.map(item => (Number(item.price) || 0) * (Number(item.quantity) || 0));
@@ -66,9 +83,12 @@ export default class ActionExecutor {
           isFreeShipping = true;
           break;
 
-        case 'bxgy':
-          currentActionDiscount = this.calculateBXGY(cart, action, alloc);
+        case 'bxgy': {
+          const info = {};
+          currentActionDiscount = this.calculateBXGY(cart, action, alloc, info);
+          if (info.result) bogo.push({ config: info.config, ...summarizeBogo(info.result) });
           break;
+        }
 
         case 'fixed_product_price':
           currentActionDiscount = this.calculateFixedProductPrice(cart, action, alloc);
@@ -111,7 +131,8 @@ export default class ActionExecutor {
       discountAmount: finalAmount,
       isFreeShipping,
       appliedActions,
-      lineDiscounts: allocateCents(finalAmount, lineRaw)
+      lineDiscounts: allocateCents(finalAmount, lineRaw),
+      bogo
     };
   }
 
@@ -306,148 +327,17 @@ export default class ActionExecutor {
   }
 
   /**
-   * Calculates Buy X Get Y (BXGY) discount.
+   * Calculates Buy X Get Y (BXGY) discount: the rules live in src/lib/bogo.js (computeBogo), shared with the admin
+   * preview and the storefront texts. `info` (optional) receives the result, for the cart's nudges and gift prompt.
    */
-  static calculateBXGY(cart, action, alloc = []) {
-    const config = action.bxgyConfig || {};
-    const buyType = config.buyType || 'product';
-    const buyTargetIds = (config.buyTargetIds && config.buyTargetIds.length > 0) 
-      ? config.buyTargetIds.map(id => id.toString())
-      : (config.buyX ? [config.buyX.toString()] : []);
-    const buyQty = config.buyQty || 1;
-
-    const getType = config.getType || 'product';
-    const getTargetIds = (config.getTargetIds && config.getTargetIds.length > 0)
-      ? config.getTargetIds.map(id => id.toString())
-      : (config.getY ? [config.getY.toString()] : []);
-    const getQty = config.getQty || 1;
-
-    const discountType = config.discountType || 'free';
-    const discountValue = config.discountValue !== undefined ? config.discountValue : 100;
-    const mustBeSameProduct = !!config.mustBeSameProduct;
-    const useCheapest = config.useCheapest !== undefined ? config.useCheapest : true;
-
-    if (
-      (buyType !== 'all' && buyTargetIds.length === 0) ||
-      (getType !== 'all' && getTargetIds.length === 0)
-    ) {
-      return 0;
+  static calculateBXGY(cart, action, alloc = [], info = null) {
+    const config = normalizeBogoConfig(action.bxgyConfig || {});
+    const result = computeBogo(cart.items || [], config);
+    result.lineDiscounts.forEach((d, i) => { if (d > 0) alloc[i] = (alloc[i] || 0) + d; });
+    if (info) {
+      info.config = config;
+      info.result = result;
     }
-
-    const isItemMatch = (item, type, targetIds) => {
-      const productId = item.productId?.toString() || item.id?.toString();
-      if (type === 'product' && targetIds.includes(productId)) {
-        return true;
-      } else if (type === 'category') {
-        const itemCategories = item.categories?.map(c => c.toString()) || [];
-        if (itemCategories.some(c => targetIds.includes(c))) {
-          return true;
-        }
-      } else if (type === 'collection') {
-        const itemCollections = item.collections?.map(c => c.toString()) || [];
-        if (itemCollections.some(c => targetIds.includes(c))) {
-          return true;
-        }
-      } else if (type === 'all') {
-        return true;
-      }
-      return false;
-    };
-
-    if (mustBeSameProduct) {
-      let totalDiscount = 0;
-      const processedProductIds = new Set();
-
-      for (const item of cart.items || []) {
-        const productId = item.productId?.toString() || item.id?.toString();
-        if (processedProductIds.has(productId)) continue;
-        processedProductIds.add(productId);
-
-        const matchesBuy = isItemMatch(item, buyType, buyTargetIds);
-        const matchesGet = isItemMatch(item, getType, getTargetIds);
-
-        if (matchesBuy && matchesGet) {
-          const itemsOfProduct = cart.items.filter(i => (i.productId?.toString() || i.id?.toString()) === productId);
-          const qty = itemsOfProduct.reduce((sum, i) => sum + i.quantity, 0);
-
-          const step = buyQty + getQty;
-          const sets = Math.floor(qty / step);
-          if (sets > 0) {
-            const discountQty = sets * getQty;
-            const price = item.price;
-            let productDiscount = 0;
-            if (discountType === 'free') {
-              productDiscount = price * discountQty;
-            } else if (discountType === 'percentage') {
-              productDiscount = (price * discountQty * discountValue) / 100;
-            } else if (discountType === 'fixed') {
-              productDiscount = discountValue * discountQty;
-            }
-            totalDiscount += productDiscount;
-            // Lines of this product share its discount by quantity (the free units can come from any of them).
-            cart.items.forEach((i, index) => {
-              if ((i.productId?.toString() || i.id?.toString()) === productId) {
-                alloc[index] = (alloc[index] || 0) + productDiscount * (i.quantity / qty);
-              }
-            });
-          }
-        }
-      }
-      return totalDiscount;
-    } else {
-      const buyPool = [];
-      const getPool = [];
-      const getPoolLines = []; // cart line index of each getPool entry
-
-      for (const [index, item] of (cart.items || []).entries()) {
-        if (isItemMatch(item, buyType, buyTargetIds)) {
-          buyPool.push(item);
-        }
-        if (isItemMatch(item, getType, getTargetIds)) {
-          getPool.push(item);
-          getPoolLines.push(index);
-        }
-      }
-
-      const totalBuyQty = buyPool.reduce((sum, item) => sum + item.quantity, 0);
-      if (totalBuyQty < buyQty) return 0;
-
-      const sets = Math.floor(totalBuyQty / buyQty);
-      const totalGetQtyAllowed = sets * getQty;
-
-      const expandedGetPool = [];
-      getPool.forEach((item, k) => {
-        for (let i = 0; i < item.quantity; i++) {
-          expandedGetPool.push({ price: item.price, lineIndex: getPoolLines[k] });
-        }
-      });
-
-      if (expandedGetPool.length === 0) return 0;
-
-      if (useCheapest) {
-        expandedGetPool.sort((a, b) => a.price - b.price);
-      } else {
-        expandedGetPool.sort((a, b) => b.price - a.price);
-      }
-
-      const itemsToDiscount = expandedGetPool.slice(0, totalGetQtyAllowed);
-      let totalDiscount = 0;
-
-      for (const item of itemsToDiscount) {
-        let unitDiscount = 0;
-        if (discountType === 'free') {
-          unitDiscount = item.price;
-        } else if (discountType === 'percentage') {
-          unitDiscount = (item.price * discountValue) / 100;
-        } else if (discountType === 'fixed') {
-          unitDiscount = discountValue;
-        }
-        totalDiscount += unitDiscount;
-        // The discounted unit's own line (the whole line then counts as promoted for coupons).
-        if (unitDiscount > 0) alloc[item.lineIndex] = (alloc[item.lineIndex] || 0) + unitDiscount;
-      }
-
-      return totalDiscount;
-    }
+    return result.discount;
   }
 }

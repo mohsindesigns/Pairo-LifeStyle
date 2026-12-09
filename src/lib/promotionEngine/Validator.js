@@ -1,3 +1,5 @@
+import { normalizeBogoConfig } from "../bogo.js";
+
 /**
  * Safety and validation layer for Promotions.
  * Detects contradictions, circular logic, and structural errors.
@@ -87,20 +89,6 @@ export default class Validator {
       });
     }
 
-    // 4. BXGY Specific Checks
-    const bxgyActions = promotion.actions?.filter(a => a.type === 'bxgy') || [];
-    bxgyActions.forEach((action, index) => {
-      const config = action.bxgyConfig || {};
-      const buyX = config.buyX || (config.buyTargetIds && config.buyTargetIds[0]);
-      const getY = config.getY || (config.getTargetIds && config.getTargetIds[0]);
-      if (buyX && getY && buyX === getY) {
-        warnings.push({ 
-          field: `actions.${index}.bxgyConfig`, 
-          message: 'Buy item and Get item are the same. Ensure this is not an infinite loop scenario.' 
-        });
-      }
-    });
-
     return {
       isValid: errors.length === 0,
       errors,
@@ -176,6 +164,33 @@ export default class Validator {
 
     if ((action.type === 'percentage_discount' || action.type === 'fixed_discount' || action.type === 'quantity_tier') && action.target === 'shipping') {
       errors.push({ field: `actions.${index}.target`, message: '"Shipping Fee" is not a valid target for this action type — use the "Free Shipping" action instead.' });
+    }
+
+    if (action.type === 'bxgy') {
+      const raw = action.bxgyConfig || {};
+      const cfg = normalizeBogoConfig(raw);
+      const field = `actions.${index}.bxgyConfig`;
+      // Missing pools are warnings (an older promotion can still be paused / archived); the engine gives nothing.
+      if (cfg.buyType !== 'all' && cfg.buyIds.length === 0) {
+        warnings.push({ field, message: 'Choose what the customer must buy, or this offer will never apply.' });
+      }
+      if (cfg.mode === 'gift' && cfg.getIds.length === 0) {
+        warnings.push({ field, message: 'Choose the gift product, or this offer will never apply.' });
+      } else if (cfg.mode === 'any' && cfg.getType !== 'all' && cfg.getIds.length === 0) {
+        warnings.push({ field, message: 'Choose which items can be free, or this offer will never apply.' });
+      }
+      if (raw.discountType === 'percentage' && (Number(raw.discountValue) < 0 || Number(raw.discountValue) > 100)) {
+        errors.push({ field, message: 'The percentage off the free item must be between 0 and 100.' });
+      }
+      if (raw.discountType === 'fixed' && Number(raw.discountValue) < 0) {
+        errors.push({ field, message: 'The amount off the free item cannot be negative.' });
+      }
+      if (raw.maxFreeValue !== null && raw.maxFreeValue !== undefined && raw.maxFreeValue !== '' && Number(raw.maxFreeValue) < 0) {
+        errors.push({ field, message: '"Free item worth up to" cannot be negative.' });
+      }
+      if (raw.maxFreeItems !== null && raw.maxFreeItems !== undefined && raw.maxFreeItems !== '' && !(Number(raw.maxFreeItems) >= 1)) {
+        errors.push({ field, message: '"Max free items per order" must be 1 or more (or left empty).' });
+      }
     }
 
     if (action.type === 'quantity_tier') {
