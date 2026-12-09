@@ -4,9 +4,9 @@ import Promotion from "@/models/Promotion";
 import PromotionCustomerUsage from "@/models/PromotionCustomerUsage";
 import Affiliate from "@/models/Affiliate";
 import Product from "@/models/Product";
-import Engine from "@/lib/promotionEngine/Engine";
-import { validateLegacyDiscount, calculateEligibleSubtotal, hashFingerprint, applyDiscountCap } from "@/lib/couponValidator";
-import { evaluateAutoDiscount } from "@/lib/autoDiscount";
+import { hashFingerprint } from "@/lib/couponValidator";
+import { resolveCartDiscounts, customerKeyFor, orderPromoCodeFor } from "@/lib/cartDiscounts";
+import { skippedOfferMessage, codeUnavailableMessage } from "@/lib/discountStacking";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
 import { shippingService } from "@/services/shipping/ShippingService";
 
@@ -103,6 +103,106 @@ export async function resolveAuthoritativeShippingCost({ shippingAddress, shippi
   return matchedRate.cost;
 }
 
+/**
+ * The order's total changed since the shopper saw it, because a discount they were shown can't be used any more
+ * (reached its usage limit, or already used by this customer, in the meantime). Checkout stops with this instead of
+ * charging a different amount: the shopper sees the message and the new total, and places the order again to confirm.
+ * `total` / `discountTotal` are the new numbers when known (the caller re-prices the cart when they aren't).
+ */
+export class PriceChangedError extends Error {
+  constructor({ notices = [], total = null, discountTotal = null } = {}) {
+    const why = notices.map((n) => n.message).join(" ");
+    super(`Your order total has changed. ${why ? `${why} ` : ""}Please review the new total and place your order again to confirm.`.replace(/\s+/g, " ").trim());
+    this.name = "PriceChangedError";
+    this.priceChanged = true;
+    this.notices = notices;
+    this.total = total;
+    this.discountTotal = discountTotal;
+  }
+}
+
+/**
+ * Counts this order's use of each applied promotion and coupon, atomically, inside the order's transaction. A limit
+ * that was hit by another order since this cart was priced (a race) is never oversold: the update matches nothing and
+ * a PriceChangedError stops the order, so the shopper confirms the new price. Discounts in `honourDiscounts` (a card
+ * payment that already went through with them) are counted without the limit check: that order must not change.
+ */
+async function commitDiscountUsage({ discounts, authoritativeSubtotal, orderUserId, checkoutEmail, ipAddress, mongoSession, honourDiscounts }) {
+  const honourIds = new Set((honourDiscounts?.promotionIds || []).map(String));
+  const honourCoupon = honourDiscounts?.couponCode ? String(honourDiscounts.couponCode).toUpperCase() : null;
+  const lost = (key, title, reason) => new PriceChangedError({ notices: [{ key, message: reason === "code_unavailable" ? codeUnavailableMessage(title) : skippedOfferMessage(title, reason) }] });
+
+  const coupon = discounts.coupon;
+  if (coupon?.applied) {
+    const d = coupon.discount;
+    const honoured = honourCoupon === String(d.code).toUpperCase();
+    const fingerprintUpdate = (d.oneRedemptionPerDevice && ipAddress)
+      ? { $addToSet: { redeemedFingerprints: hashFingerprint(ipAddress) } }
+      : {};
+    const filter = (d.usageLimit && !honoured) ? { _id: d._id, usageCount: { $lt: d.usageLimit } } : { _id: d._id };
+    const updated = await Discount.findOneAndUpdate(filter, { $inc: { usageCount: 1 }, ...fingerprintUpdate }, { session: mongoSession, new: true });
+    if (!updated) throw lost(`coupon:${d._id}`, coupon.isAuto ? coupon.label : d.code, coupon.isAuto ? "limit_reached" : "code_unavailable");
+  }
+
+  const customerKey = customerKeyFor(orderUserId, checkoutEmail);
+  for (const applied of discounts.appliedPromotions) {
+    if (applied.isLegacy) continue;
+    const honoured = honourIds.has(String(applied.promotionId));
+    const title = applied.title || applied.code;
+
+    const maxPerCustomer = applied.usageLimits?.maxUsesPerCustomer;
+    if (maxPerCustomer && customerKey) {
+      let usageRes;
+      try {
+        usageRes = await PromotionCustomerUsage.findOneAndUpdate(
+          honoured
+            ? { promotionId: applied.promotionId, customerKey }
+            : { promotionId: applied.promotionId, customerKey, usageCount: { $lt: maxPerCustomer } },
+          { $inc: { usageCount: 1 } },
+          { session: mongoSession, new: true, upsert: true }
+        );
+      } catch (e) {
+        // A usage doc already exists at/over the limit: the { usageCount: $lt } filter misses, so the upsert tries to
+        // INSERT a duplicate and hits the unique index (E11000). That's the over-limit case.
+        if (e?.code === 11000) throw lost(`promo:${applied.promotionId}`, title, "already_used");
+        throw e;
+      }
+      if (!usageRes) throw lost(`promo:${applied.promotionId}`, title, "already_used");
+    }
+
+    const promoRes = await Promotion.findOneAndUpdate(
+      honoured
+        ? { _id: applied.promotionId }
+        : {
+            _id: applied.promotionId,
+            adminStatus: 'Active',
+            $or: [
+              { 'usageLimits.maxTotalUses': null },
+              { $expr: { $lt: ['$usageLimits.currentTotalUses', '$usageLimits.maxTotalUses'] } }
+            ]
+          },
+      {
+        $inc: {
+          'usageLimits.currentTotalUses': 1,
+          'analytics.timesUsed': 1,
+          'analytics.discountDistributed': applied.discountAmount,
+          'analytics.revenueGenerated': authoritativeSubtotal
+        }
+      },
+      { session: mongoSession, new: true }
+    );
+    if (!promoRes) throw lost(`promo:${applied.promotionId}`, title, "limit_reached");
+  }
+}
+
+/** The discounts a priced checkout included, kept with a card payment so fulfilment honours exactly those. */
+export function pricedDiscountsOf(pricing) {
+  return {
+    promotionIds: (pricing?.finalAppliedPromotions || []).filter((p) => !p.isLegacy).map((p) => String(p.promotionId)),
+    couponCode: (pricing?.finalAppliedPromotions || []).find((p) => p.isLegacy)?.code || null,
+  };
+}
+
 export async function computeAuthoritativeCheckout({
   items,
   financials,
@@ -115,6 +215,12 @@ export async function computeAuthoritativeCheckout({
   dryRun = false,
   log = null,
   ipAddress = null,
+  // Stop with a PriceChangedError when the discount comes out lower than the one the shopper was shown
+  // (financials.discountTotal). Set by the order-placing requests, not by background re-pricing.
+  priceCheck = false,
+  // { promotionIds, couponCode }: discounts a card payment was already taken with; fulfilment keeps them even if their
+  // limit was reached in the meantime (see pricedDiscountsOf). null everywhere else.
+  honourDiscounts = null,
 }) {
   assertValidCartItems(items);
 
@@ -135,184 +241,25 @@ export async function computeAuthoritativeCheckout({
 
   const authoritativeSubtotal = await resolveAuthoritativeSubtotal({ items, mongoSession });
 
-  const engineResults = await Engine.evaluate(
-    { subtotal: authoritativeSubtotal, items },
-    {
-      couponCodes: financials.promoCode ? [financials.promoCode] : [],
-      userId: orderUserId,
-      email: checkoutEmail,
-      customerType
-    }
-  );
+  // Every discount on the cart (promotions + at most one coupon, combined line by line), through the same code as the
+  // cart's price check (/api/coupons/validate), so the total shown is the total charged. A promotion or coupon that
+  // can't be used any more (usage limit, already used by this customer) is left out with a notice, never an error.
+  const discounts = await resolveCartDiscounts({
+    items,
+    code: financials.promoCode || null,
+    userId: orderUserId,
+    email: checkoutEmail,
+    ip: ipAddress,
+    customerType,
+    session: mongoSession,
+    strictCode: false,
+    honour: honourDiscounts,
+  });
 
-  let finalAppliedPromotions = engineResults.appliedPromotions || [];
-  let finalDiscountTotal = engineResults.discountTotal || 0;
-
-  // Fast pre-check so an over-limit customer (or a dry run pricing preview) fails
-  // early with a friendly error. This plain count is not race-safe on its own —
-  // see the atomic reservation increment near the promotion usage write below,
-  // which is what actually closes the race for concurrent checkout attempts.
-  if (checkoutOrConditions.length > 0) {
-    for (const applied of finalAppliedPromotions) {
-      if (applied.isLegacy) continue;
-      const maxPerCustomer = applied.usageLimits?.maxUsesPerCustomer;
-      if (!maxPerCustomer) continue;
-
-      const priorUses = await withSession(Order.countDocuments({
-        $or: checkoutOrConditions,
-        status: { $nin: ['Cancelled', 'Refunded'] },
-        "financials.appliedPromotions.promotionId": applied.promotionId
-      }), mongoSession);
-
-      if (priorUses >= maxPerCustomer) {
-        throw new Error(`You've already used the code "${applied.code}" the maximum number of times allowed.`);
-      }
-    }
-  }
-
-  // No code on the order and no automatic promotion: the site-wide automatic coupon (if one is live and this cart
-  // qualifies) applies on its own, through the same validation + usage counting below as a typed code. Picked up
-  // here so the charge always includes it, even if the checkout page sent no code.
-  let promoCodeToUse = financials.promoCode;
-  let autoApplied = false;
-  if (!promoCodeToUse && finalAppliedPromotions.length === 0) {
-    const auto = await evaluateAutoDiscount({
-      cartSubtotal: authoritativeSubtotal, items, userId: orderUserId, email: checkoutEmail, ip: ipAddress, session: mongoSession,
-    });
-    if (auto?.applied) { promoCodeToUse = auto.discount.code; autoApplied = true; }
-  }
-
-  if (finalAppliedPromotions.length === 0 && promoCodeToUse) {
-    const legacyDiscount = await withSession(Discount.findOne({
-      code: promoCodeToUse.toUpperCase().trim(),
-      isActive: true,
-      isDeleted: false
-    }), mongoSession);
-
-    if (!legacyDiscount) {
-      throw new Error("Promo code is invalid or no longer available.");
-    }
-
-    const validation = await validateLegacyDiscount(legacyDiscount, {
-      cartSubtotal: authoritativeSubtotal,
-      items,
-      userId: orderUserId,
-      email: checkoutEmail,
-      ip: ipAddress
-    });
-
-    if (!validation.valid) {
-      throw new Error(validation.error);
-    }
-
-    const eligibleSubtotal = await calculateEligibleSubtotal(legacyDiscount, items);
-    const amount = legacyDiscount.type === 'percentage'
-      ? (eligibleSubtotal * legacyDiscount.value) / 100
-      : legacyDiscount.value;
-
-    finalDiscountTotal = applyDiscountCap(legacyDiscount, Math.min(amount, eligibleSubtotal));
-
-    if (!dryRun) {
-      const fingerprintUpdate = (legacyDiscount.oneRedemptionPerDevice && ipAddress)
-        ? { $addToSet: { redeemedFingerprints: hashFingerprint(ipAddress) } }
-        : {};
-
-      if (legacyDiscount.usageLimit) {
-        const updatedDiscount = await Discount.findOneAndUpdate(
-          {
-            _id: legacyDiscount._id,
-            usageCount: { $lt: legacyDiscount.usageLimit }
-          },
-          { $inc: { usageCount: 1 }, ...fingerprintUpdate },
-          { session: mongoSession, new: true }
-        );
-        if (!updatedDiscount) {
-          // Never charge full price silently after the cart showed the sale: stop with a clear message instead.
-          throw new Error(legacyDiscount.autoApply
-            ? `The ${legacyDiscount.autoApplyLabel?.trim() || "site-wide sale"} has just reached its limit. Please review your total and try again.`
-            : "Promo code usage limit has been reached.");
-        }
-      } else {
-        await Discount.updateOne(
-          { _id: legacyDiscount._id },
-          { $inc: { usageCount: 1 }, ...fingerprintUpdate },
-          { session: mongoSession }
-        );
-      }
-    }
-
-    finalAppliedPromotions = [{
-      promotionId: legacyDiscount._id,
-      code: legacyDiscount.code,
-      title: legacyDiscount.autoApply ? (legacyDiscount.autoApplyLabel?.trim() || "Site-wide sale") : `Discount Code: ${legacyDiscount.code}`,
-      type: legacyDiscount.type,
-      value: legacyDiscount.value,
-      discountAmount: finalDiscountTotal,
-      explanation: legacyDiscount.autoApply
-        ? `Site-wide sale ${legacyDiscount.code} applied${autoApplied ? " automatically" : ""}`
-        : `Legacy discount code ${legacyDiscount.code} applied`,
-      isLegacy: true
-    }];
-  }
-
-  if (!dryRun) {
-    for (const applied of finalAppliedPromotions) {
-      if (applied.isLegacy) continue;
-
-      const maxPerCustomer = applied.usageLimits?.maxUsesPerCustomer;
-      if (maxPerCustomer && checkoutOrConditions.length > 0) {
-        const customerKey = orderUserId ? `user:${orderUserId}` : `email:${checkoutEmail.toLowerCase().trim()}`;
-        const limitError = `You've already used the code "${applied.code}" the maximum number of times allowed.`;
-        let usageRes;
-        try {
-          usageRes = await PromotionCustomerUsage.findOneAndUpdate(
-            {
-              promotionId: applied.promotionId,
-              customerKey,
-              usageCount: { $lt: maxPerCustomer }
-            },
-            { $inc: { usageCount: 1 } },
-            { session: mongoSession, new: true, upsert: true }
-          );
-        } catch (e) {
-          // A usage doc already exists at/over the limit: the { usageCount: $lt } filter
-          // misses, so upsert tries to INSERT a duplicate and hits the unique index (E11000).
-          // That's the over-limit case — surface the friendly message, not a raw Mongo error.
-          if (e?.code === 11000) {
-            throw new Error(limitError);
-          }
-          throw e;
-        }
-
-        if (!usageRes) {
-          throw new Error(limitError);
-        }
-      }
-
-      const promoRes = await Promotion.findOneAndUpdate(
-        {
-          _id: applied.promotionId,
-          adminStatus: 'Active',
-          $or: [
-            { 'usageLimits.maxTotalUses': null },
-            { $expr: { $lt: ['$usageLimits.currentTotalUses', '$usageLimits.maxTotalUses'] } }
-          ]
-        },
-        {
-          $inc: {
-            'usageLimits.currentTotalUses': 1,
-            'analytics.timesUsed': 1,
-            'analytics.discountDistributed': applied.discountAmount,
-            'analytics.revenueGenerated': authoritativeSubtotal
-          }
-        },
-        { session: mongoSession, new: true }
-      );
-
-      if (!promoRes) throw new Error(`Promotion "${applied.title}" is no longer available.`);
-    }
-  }
-
+  const finalAppliedPromotions = discounts.appliedPromotions;
+  const finalDiscountTotal = discounts.discountTotal;
+  const notices = [...discounts.notices];
+  const engineResults = { freeShipping: discounts.freeShipping };
   let affiliateId = null;
   let affiliateReferralCode = null;
   let activeAffiliate = null;
@@ -408,6 +355,24 @@ export async function computeAuthoritativeCheckout({
     authoritativeShippingCost + authoritativeTax
   );
 
+  // The shopper confirmed a total that included discounts we can no longer give (a promotion / coupon reached its
+  // limit, or this customer already used it, since the cart was priced): never charge a different amount silently.
+  // Stop with the new total so they can review and confirm it by placing the order again.
+  const shownDiscount = Number(financials?.discountTotal);
+  if (priceCheck && !honourDiscounts && Number.isFinite(shownDiscount) && finalDiscountTotal < shownDiscount - 0.005) {
+    throw new PriceChangedError({
+      notices,
+      total: authoritativeTotal,
+      discountTotal: finalDiscountTotal,
+    });
+  }
+
+  if (!dryRun) {
+    await commitDiscountUsage({
+      discounts, authoritativeSubtotal, orderUserId, checkoutEmail, ipAddress, mongoSession, honourDiscounts,
+    });
+  }
+
   return {
     customerType,
     authoritativeSubtotal,
@@ -423,7 +388,10 @@ export async function computeAuthoritativeCheckout({
     freeShipping,
     authoritativeTax,
     authoritativeTotal,
-    // The coupon code actually applied: the one sent, or the site-wide automatic coupon picked up above.
-    appliedPromoCode: finalAppliedPromotions.find((p) => p.isLegacy)?.code || financials.promoCode || null
+    // The code to record on the order: the coupon actually used (typed, or the site-wide automatic coupon), or the
+    // promotion code typed. A typed coupon left out of this order is not recorded (it wasn't used).
+    appliedPromoCode: orderPromoCodeFor(discounts, financials.promoCode),
+    // Why a discount the shopper may have expected isn't in this order (usage limit reached, already used...).
+    discountNotices: notices,
   };
 }

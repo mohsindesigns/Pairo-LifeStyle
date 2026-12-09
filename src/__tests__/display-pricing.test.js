@@ -271,19 +271,45 @@ describe("automatic promotions in the snapshot", () => {
     usageLimits: { maxTotalUses: null, currentTotalUses: 0, maxUsesPerCustomer: null }, ...over,
   });
 
-  it("an unconditional automatic promotion: checkout never reaches the coupon, so the coupon isn't shown", () => {
+  it("an unconditional automatic promotion that doesn't combine: the coupon is left off its products only", () => {
     const s = buildStorefrontPricing({ autoDiscount: coupon(), promotions: [promo()] });
-    expect(s.autoDiscount).toBeNull();
+    expect(s.autoDiscount).toEqual(expect.objectContaining({ code: "NEWYEAR", combineWithPromotions: false }));
     expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), s)).toMatchObject({ final: 80, discountLabel: "Outerwear week −20%" });
-    expect(getDisplayPricing(product(2, 100, null, [ACCESSORIES]), s)).toMatchObject({ final: 100, promoApplied: false });
+    // A product the promotion doesn't touch still gets the coupon (checkout applies it line by line).
+    expect(getDisplayPricing(product(2, 100, null, [ACCESSORIES]), s)).toMatchObject({ final: 70, discountLabel: "New Year sale −30%" });
   });
 
-  it("a conditional automatic promotion: the coupon becomes a note, the promotion a note", () => {
+  it("both sides allow combining: the stacked price (coupon on what is left after the promotion)", () => {
+    const s = buildStorefrontPricing({ autoDiscount: coupon({ combineWithPromotions: true }), promotions: [promo({ combineWithCoupons: true })] });
+    expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), s)).toMatchObject({ final: 56, discountLabel: "Outerwear week −20% + New Year sale −30%" });
+    // Only one side allowing it is not enough.
+    const coupOnly = buildStorefrontPricing({ autoDiscount: coupon({ combineWithPromotions: true }), promotions: [promo()] });
+    expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), coupOnly).final).toBe(80);
+    const promoOnly = buildStorefrontPricing({ autoDiscount: coupon(), promotions: [promo({ combineWithCoupons: true })] });
+    expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), promoOnly).final).toBe(80);
+  });
+
+  it("a conditional automatic promotion: the coupon becomes a note on its products, the promotion a note", () => {
     const s = buildStorefrontPricing({ autoDiscount: coupon(), promotions: [promo({ conditions: { operator: "AND", rules: [{ field: "subtotal", op: ">=", value: 500 }] } })] });
-    expect(s.autoDiscount.mayBeReplaced).toBe(true);
     const p = getDisplayPricing(product(1, 100, null, [OUTERWEAR]), s);
     expect(p.final).toBe(100);
-    expect(p.notes).toEqual(["Outerwear week: 20% off on qualifying orders", "New Year sale: 30% off (unless another offer applies)"]);
+    expect(p.notes).toEqual(["Outerwear week: 20% off on qualifying orders", "New Year sale: 30% off (unless another offer on this item applies)"]);
+    expect(getDisplayPricing(product(2, 100, null, [ACCESSORIES]), s).final).toBe(70);
+    // When the two combine, whether the promotion applies or not, the coupon is sure: its price is shown.
+    const both = buildStorefrontPricing({ autoDiscount: coupon({ combineWithPromotions: true }), promotions: [promo({ combineWithCoupons: true, conditions: { operator: "AND", rules: [{ field: "subtotal", op: ">=", value: 500 }] } })] });
+    expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), both).final).toBe(70);
+  });
+
+  it("a BOGO promotion that doesn't combine makes the coupon a note on its products", () => {
+    const s = buildStorefrontPricing({ autoDiscount: coupon(), promotions: [promo({ actions: [{ type: "bxgy", bxgyConfig: { buyType: "category", buyTargetIds: [OUTERWEAR], buyQty: 2, getType: "category", getTargetIds: [OUTERWEAR], getQty: 1, discountType: "free" } }] })] });
+    const p = getDisplayPricing(product(1, 100, null, [OUTERWEAR]), s);
+    expect(p).toMatchObject({ final: 100, badges: ["Buy 2, get 1 free"] });
+    expect(p.notes).toEqual(["New Year sale: 30% off (unless another offer on this item applies)"]);
+  });
+
+  it("free shipping never stops the coupon", () => {
+    const s = buildStorefrontPricing({ autoDiscount: coupon(), promotions: [promo({ actions: [{ type: "free_shipping", target: "shipping" }] })] });
+    expect(getDisplayPricing(product(1, 100, null, [OUTERWEAR]), s).final).toBe(70);
   });
 
   it("BOGO / tier / bundle rules give a badge only, never a changed price", () => {

@@ -14,7 +14,7 @@ vi.mock("@/lib/promotionEngine/Engine", () => ({
   default: { evaluate: vi.fn(async () => stub.engine) },
 }));
 // No database in this suite: no site-wide automatic coupon is live (see src/lib/autoDiscount.js).
-vi.mock("@/lib/autoDiscount", () => ({ evaluateAutoDiscount: async () => null }));
+vi.mock("@/lib/autoDiscount", () => ({ evaluateAutoDiscount: async () => null, getActiveAutoDiscount: async () => null, publicAutoDiscount: () => null }));
 vi.mock("@/services/shipping/ShippingService", () => ({
   shippingService: { getRatesForAddress: vi.fn(async () => stub.shipping) },
 }));

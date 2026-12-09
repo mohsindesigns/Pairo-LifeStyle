@@ -1,17 +1,23 @@
 // Site-wide automatic discount (a coupon with autoApply: true), server only.
 //
 // It is an ordinary coupon underneath: same code, same validation (dates, minimum spend, usage limits, per-customer
-// limits...), same usage counting at checkout. The difference is that nobody has to type it: /api/coupons/validate
-// returns it for every cart that has no code of its own, and computeAuthoritativeCheckout applies it when an order
-// arrives without a code. The homepage "New Year sale" section reads it to show the live percentage and end date.
+// limits...), same usage counting at checkout. The difference is that nobody has to type it: every cart with no coupon
+// code of its own gets it, through src/lib/cartDiscounts.js (used by /api/coupons/validate and checkout), which also
+// decides how it combines with promotions (src/lib/discountStacking.js). The homepage "New Year sale" section reads it
+// to show the live percentage and end date.
 import Discount from "@/models/Discount";
-import { validateLegacyDiscount, calculateEligibleSubtotal, applyDiscountCap } from "@/lib/couponValidator";
+import { validateLegacyDiscount, buildStackingLines } from "@/lib/couponValidator";
+import { stackDiscounts, toCouponRules, couponReasonMessage } from "@/lib/discountStacking";
 import { SALE_COLOR_RE, DEFAULT_SALE_COLOR } from "@/lib/displayPricing";
 
 const DEFAULT_LABEL = "Site-wide sale";
 
-/** The live automatic coupon (inside its dates, under its usage limit), the biggest one if several are switched on. */
-export async function getActiveAutoDiscount({ session = null } = {}) {
+/**
+ * The live automatic coupon (inside its dates, under its usage limit), the biggest one if several are switched on.
+ * includeUsedUp: also consider one at its total usage limit (when it is the only one), so checkout can tell the shopper
+ * it isn't applied any more instead of the sale silently vanishing.
+ */
+export async function getActiveAutoDiscount({ session = null, includeUsedUp = false } = {}) {
   const now = new Date();
   let query = Discount.find({
     autoApply: true,
@@ -24,14 +30,15 @@ export async function getActiveAutoDiscount({ session = null } = {}) {
   });
   if (session) query = query.session(session);
   const candidates = await query.lean();
-  const usable = candidates.filter((d) => !d.usageLimit || (d.usageCount || 0) < d.usageLimit);
   // Percentages first (they scale with the cart), then the largest value, then the newest.
-  usable.sort((a, b) =>
+  const rank = (list) => [...list].sort((a, b) =>
     (a.type === "percentage" ? 0 : 1) - (b.type === "percentage" ? 0 : 1) ||
     (b.value || 0) - (a.value || 0) ||
     new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
   );
-  return usable[0] || null;
+  const usable = candidates.filter((d) => !d.usageLimit || (d.usageCount || 0) < d.usageLimit);
+  if (usable.length || !includeUsedUp) return rank(usable)[0] || null;
+  return rank(candidates)[0] || null;
 }
 
 /**
@@ -56,6 +63,8 @@ export function publicAutoDiscount(d) {
     productIds: ids(d.specificProducts),
     categoryIds: ids(d.specificCategories),
     excludeSaleItems: !!d.excludeSaleItems,
+    // Whether it may also apply to items that already got a promotion (src/lib/discountStacking.js). Flag only.
+    combineWithPromotions: !!d.combineWithPromotions,
     firstOrderOnly: !!d.firstOrderOnly,
     userRegistrationRequired: !!d.userRegistrationRequired,
     newsletterSubscribedOnly: !!d.newsletterSubscribedOnly,
@@ -73,7 +82,8 @@ export function autoDiscountHeadline(d) {
 }
 
 /**
- * Checks the automatic coupon against one cart.
+ * Checks the automatic coupon alone against one cart (no promotions): the stacking rules with nothing to stack on.
+ * Carts are priced with promotions through src/lib/cartDiscounts.js; this is the coupon-only view.
  * @returns {Promise<null | { discount, info, applied: true, amount } | { discount, info, applied: false, reason }>}
  */
 export async function evaluateAutoDiscount({ cartSubtotal, items = [], userId = null, email = null, ip = null, session = null }) {
@@ -84,9 +94,8 @@ export async function evaluateAutoDiscount({ cartSubtotal, items = [], userId = 
   const validation = await validateLegacyDiscount(discount, { cartSubtotal, items, userId, email, ip });
   if (!validation.valid) return { discount, info, applied: false, reason: validation.error || "" };
 
-  const eligibleSubtotal = await calculateEligibleSubtotal(discount, items);
-  const raw = discount.type === "percentage" ? (eligibleSubtotal * discount.value) / 100 : discount.value;
-  const amount = Math.round(applyDiscountCap(discount, Math.min(raw, eligibleSubtotal)) * 100) / 100;
-  if (!(amount > 0)) return { discount, info, applied: false, reason: "No items in your cart qualify for this sale." };
-  return { discount, info, applied: true, amount };
+  const rules = toCouponRules(discount);
+  const stack = stackDiscounts({ lines: await buildStackingLines(items), promotions: [], coupon: rules });
+  if (!stack.coupon?.applied) return { discount, info, applied: false, reason: couponReasonMessage(stack.coupon?.reason, rules) };
+  return { discount, info, applied: true, amount: stack.coupon.amount };
 }

@@ -49,6 +49,7 @@ export function buildDuplicatePayload(d) {
     maxDiscountAmount: d.maxDiscountAmount ?? "",
     minQuantity: d.minQuantity ?? "",
     excludeSaleItems: !!d.excludeSaleItems,
+    combineWithPromotions: !!d.combineWithPromotions,
     // A duplicate carries over who it's restricted to, but not who's already been notified.
     specificCustomerEmails: deriveCustomerEmailsString(d),
     oneRedemptionPerDevice: !!d.oneRedemptionPerDevice,

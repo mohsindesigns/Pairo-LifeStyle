@@ -464,7 +464,9 @@ export default function CheckoutPage() {
     removeFromCart,
     isCartLoaded,
     recovering,
-    quickAdding
+    quickAdding,
+    setCheckoutEmail,
+    refreshPromotions
   } = useCart();
   const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
   const { data: session } = useSession();
@@ -863,6 +865,27 @@ export default function CheckoutPage() {
     return () => clearTimeout(t);
   }, [fetchRates, shippingEnabled, isFreeOrder]);
 
+  // The cart's discounts are re-priced for the email typed here (once it looks complete), so a promotion this shopper
+  // has already used up is left out, with a notice, before the order is placed rather than at submit.
+  useEffect(() => {
+    const email = (formData.email || "").trim().toLowerCase();
+    const complete = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) && email.length <= 100;
+    const t = setTimeout(() => setCheckoutEmail(complete ? email : ""), 500);
+    return () => clearTimeout(t);
+  }, [formData.email, setCheckoutEmail]);
+
+  // Checkout said the total changed (an offer was used up since the cart was priced): show why and the new total, and
+  // re-price the cart so the summary shows it. The shopper confirms by placing the order again.
+  const showPriceChanged = useCallback((data) => {
+    refreshPromotions();
+    const total = Number(data?.total);
+    showPopup({
+      title: "Your total has changed",
+      message: `${data?.error || "One of your discounts is no longer available."}${Number.isFinite(total) ? ` New total: $${total.toFixed(2)}.` : ""}`,
+      type: "error",
+    });
+  }, [refreshPromotions, showPopup]);
+
   // Debounced email-change promo code validation
   useEffect(() => {
     // Only a code the customer typed is re-checked against their email, and only once the email looks complete (not on
@@ -1159,7 +1182,7 @@ export default function CheckoutPage() {
         setClientSecret((prev) => (prev === data.clientSecret ? prev : data.clientSecret));
         // Same secret already on screen: the amount may have changed, so ask the mounted element to re-read it.
         if (hadSecret && clientSecretRef.current === data.clientSecret) setIntentVersion((v) => v + 1);
-      } else if (res.status === 409 && !clientSecretRef.current) {
+      } else if (res.status === 409 && !data.priceChanged && !clientSecretRef.current) {
         // This key already belongs to a placed order (e.g. a restored draft): start over with a fresh key.
         setIdempotencyKey(newIdempotencyKey());
       } else {
@@ -1188,7 +1211,7 @@ export default function CheckoutPage() {
       fetchClientSecret(buildCheckoutPayloadRef.current());
     }, 600);
     return () => clearTimeout(t);
-  }, [paymentMethod, isFreeOrder, idempotencyKey, cartItems, cartSubtotal, shippingCost, appliedPromo?.code, selectedShipping, fetchClientSecret, isRestricted, formValid]);
+  }, [paymentMethod, isFreeOrder, idempotencyKey, cartItems, cartSubtotal, shippingCost, appliedPromo?.code, discountTotal, selectedShipping, fetchClientSecret, isRestricted, formValid]);
 
   const retryPaymentIntent = () => {
     if (!formValid) {
@@ -1254,9 +1277,14 @@ export default function CheckoutPage() {
       const res = await fetch("/api/checkout/create-payment-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildCheckoutPayloadRef.current())
+        // priceCheck: stop (nothing charged) if a discount on screen can't be used any more.
+        body: JSON.stringify({ ...buildCheckoutPayloadRef.current(), priceCheck: true })
       });
       const data = await res.json();
+      if (data.priceChanged) {
+        showPriceChanged(data);
+        return false;
+      }
       if (!data.success) {
         showPopup({
           title: "Order Details Changed",
@@ -1297,7 +1325,12 @@ export default function CheckoutPage() {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (data.priceChanged) {
+        // Nothing was placed or charged: the shopper reviews the new total and places the order again to confirm.
+        turnstileRef.current?.reset();
+        setTurnstileToken("");
+        showPriceChanged(data);
+      } else if (data.success) {
         orderPlaced = true; // keep the button disabled while the thank-you page loads, so a second tap cannot send a second request
         discardCheckoutDraft();
         setIsSuccess(true);

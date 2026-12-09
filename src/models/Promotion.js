@@ -13,6 +13,10 @@ const PromotionSchema = new mongoose.Schema({
   priority: { type: Number, default: 0 },
   stackable: { type: Boolean, default: false },
   exclusive: { type: Boolean, default: false },
+  // Whether a coupon (a typed code or the site-wide automatic coupon) may also apply to the cart lines this promotion
+  // discounts. Stacking on a line needs this AND the coupon's own combineWithPromotions (src/lib/discountStacking.js);
+  // otherwise the coupon skips those lines and still applies to the rest of the cart.
+  combineWithCoupons: { type: Boolean, default: false },
   
   // Date Ranges
   startDate: Date,

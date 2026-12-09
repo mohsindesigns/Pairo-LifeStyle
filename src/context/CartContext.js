@@ -63,6 +63,12 @@ export function CartProvider({ children }) {
   const [autoDiscount, setAutoDiscount] = useState(null);
   // Bumped to re-run the promotion check right away (e.g. after removing a code, so a site-wide sale takes over).
   const [promoRefresh, setPromoRefresh] = useState(0);
+  // Offers left out of this cart and why, as /api/coupons/validate last reported them: [{ key, message }], e.g.
+  // "'Buy 2 get 1 free' has reached its usage limit and isn't applied to this order."
+  const [promoNotices, setPromoNotices] = useState([]);
+  // The email typed at checkout (a guest's), so per-customer limits are checked for the right shopper before the
+  // order is placed and the total shown is the total charged. Set by the checkout page once the email is valid.
+  const [checkoutEmail, setCheckoutEmail] = useState("");
   const [selectedShipping, setSelectedShipping] = useState(null);
   const [affiliateDiscount, setAffiliateDiscount] = useState({ type: 'None', value: 0, code: null });
 
@@ -259,7 +265,8 @@ export function CartProvider({ children }) {
   // Re-validate coupon code and evaluate automatic promotions automatically when cart items or subtotal changes
   useEffect(() => {
     if (cartItems.length > 0) {
-      const hasManualCode = appliedPromo && !appliedPromo.isAutomatic && !appliedPromo.appliedPromotions?.[0]?.isAutomatic;
+      // The shopper's own code (not the automatic sale): the server marks it with isAutomatic: false.
+      const hasManualCode = !!(appliedPromo?.code && appliedPromo.isAutomatic === false);
       // A recovery voucher takes over from `pendingPromoCode` once known: this keeps the request this effect fires
       // (e.g. right after an abandoned-cart restore adds items, racing the recovery flow's own apply call) asking
       // for the SAME code+token the recovery flow is applying, so whichever of the two finishes last still lands on
@@ -275,12 +282,13 @@ export function CartProvider({ children }) {
               code: codeToTry,
               cartSubtotal,
               items: cartItems,
-              email: session?.user?.email || null,
+              email: checkoutEmail || session?.user?.email || null,
               recoveryToken: activeRecoveryVoucher?.token || null
             })
           });
           const data = await res.json();
           setAutoDiscount(data.autoDiscount || null);
+          setPromoNotices(Array.isArray(data.notices) ? data.notices : []);
           if (data.success) {
             if (data.appliedPromotions && data.appliedPromotions.length > 0) {
               setAppliedPromo(data);
@@ -304,9 +312,10 @@ export function CartProvider({ children }) {
     } else {
       setAppliedPromo(null);
       setAutoDiscount(null);
+      setPromoNotices([]);
       setActiveRecoveryVoucher(null);
     }
-  }, [cartItems, cartSubtotal, session, pendingPromoCode, activeRecoveryVoucher, promoRefresh]);
+  }, [cartItems, cartSubtotal, session, pendingPromoCode, activeRecoveryVoucher, promoRefresh, checkoutEmail]);
 
   // Dynamic promo discount calculation
   const discountTotal = (() => {
@@ -344,12 +353,13 @@ export function CartProvider({ children }) {
       const res = await fetch("/api/coupons/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, cartSubtotal, items: cartItems, email, recoveryToken })
+        body: JSON.stringify({ code, cartSubtotal, items: cartItems, email: email || checkoutEmail || null, recoveryToken })
       });
       const data = await res.json();
       if (data.success) {
         setAppliedPromo(data);
         if (data.autoDiscount) setAutoDiscount(data.autoDiscount);
+        setPromoNotices(Array.isArray(data.notices) ? data.notices : []);
         return { success: true };
       } else {
         return { success: false, error: data.error };
@@ -357,7 +367,10 @@ export function CartProvider({ children }) {
     } catch (err) {
       return { success: false, error: "Connection error" };
     }
-  }, [cartSubtotal, cartItems]);
+  }, [cartSubtotal, cartItems, checkoutEmail]);
+
+  // Re-prices the cart's discounts now (e.g. after checkout reported that an offer can't be used any more).
+  const refreshPromotions = useCallback(() => setPromoRefresh((n) => n + 1), []);
 
   // Cart recovery from an abandoned-cart email link, on whatever page the shopper lands on (?recover=<token> —
   // today that is /checkout or /shop, but this works anywhere the param shows up, since CartProvider wraps every
@@ -514,6 +527,10 @@ export function CartProvider({ children }) {
         clearCart,
         appliedPromo,
         autoDiscount,
+        promoNotices,
+        refreshPromotions,
+        checkoutEmail,
+        setCheckoutEmail,
         discountTotal,
         applyPromoCode,
         removePromoCode,

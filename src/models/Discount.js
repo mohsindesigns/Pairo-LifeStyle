@@ -55,6 +55,10 @@ const DiscountSchema = new mongoose.Schema({
   minQuantity: { type: Number, default: 0 },
   // Only discounts items that are NOT already marked down (price < compareAtPrice)
   excludeSaleItems: { type: Boolean, default: false },
+  // "Combine with Promotions & BOGO": whether this coupon may also apply to cart lines that already got a promotion
+  // discount (on what is left of the line after it). Needs the promotion's own combineWithCoupons too. When off, the
+  // coupon skips those lines and still applies to the rest of the cart. See src/lib/discountStacking.js.
+  combineWithPromotions: { type: Boolean, default: false },
   // Restricts the coupon to a hand-picked list of customers. `specificCustomers` links the
   // ones that happen to have a registered account (used for fast ID-based matching at
   // checkout); `specificCustomerEmails` is the real source of truth — every targeted email,

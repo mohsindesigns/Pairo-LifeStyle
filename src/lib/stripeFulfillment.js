@@ -73,6 +73,8 @@ export async function fulfillSucceededPaymentIntent(paymentIntent, log) {
       isGuestSession: context.isGuestSession,
       ipAddress: context.ipAddress,
       paymentInfo,
+      // The discounts this payment was priced with: kept even if one reached its limit after the payment.
+      pricedDiscounts: context.pricedDiscounts || null,
     });
   } catch (error) {
     // If the order for THIS checkout already exists, this call lost a race with another one (the Stripe webhook and the

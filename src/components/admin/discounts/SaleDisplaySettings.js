@@ -3,6 +3,8 @@
 // Coupon form pieces about how a sale looks to shoppers:
 //   - SaleColorField: Discount.saleColor (the discounted price and sale badge colour on the storefront);
 //   - ExcludeSaleItemsField: the excludeSaleItems checkbox, worded so its effect is obvious, with a live example;
+//   - CombineWithPromotionsField: "Combine with Promotions & BOGO" (Discount.combineWithPromotions), with a live
+//     example worked out by the same stacking rules checkout uses (src/lib/discountStacking.js);
 //   - SalePreview: "How shoppers will see it", computed with the storefront's own price helper
 //     (src/lib/displayPricing.js) on a sample product, so it shows exactly what cards and the product page will.
 import ColorPicker from "@/components/ui/ColorPicker";
@@ -17,6 +19,13 @@ const PRESETS = [
 const PALETTE = [DEFAULT_SALE_COLOR, "#111111", "#2B1A12", "#B45309", "#15803D", "#1D4ED8", "#7C3AED", "#DB2777"];
 
 const SAMPLE = { _id: "sample", price: 250, compareAtPrice: 300, categories: [] };
+// A live automatic promotion for the examples: 20% off, sure to apply, and allowing coupons on its items (a promotion
+// has its own "Combine with coupons" setting; stacking needs both).
+const SAMPLE_PROMO = {
+  id: "sample-promo", title: "Promotion", kind: "price", guaranteed: true, unconditional: true, discountsLines: true,
+  combineWithCoupons: true, action: { type: "percentage_discount", target: "cart", value: 20 }, targets: [{ type: "all" }],
+};
+const SAMPLE_PROMO_ITEM = { _id: "sample-promo-item", price: 250, compareAtPrice: null, categories: [] };
 const money = (n) => `$${formatMoney(n)}`;
 
 /** The coupon form's values as the public coupon shape the storefront gets (src/lib/autoDiscount.js publicAutoDiscount). */
@@ -36,6 +45,7 @@ export function couponFormToPublic(formData) {
     productIds: [],
     categoryIds: [],
     excludeSaleItems: !!formData.excludeSaleItems,
+    combineWithPromotions: !!formData.combineWithPromotions,
     firstOrderOnly: !!formData.firstOrderOnly,
     userRegistrationRequired: !!formData.userRegistrationRequired,
     newsletterSubscribedOnly: !!formData.newsletterSubscribedOnly,
@@ -119,6 +129,45 @@ export function ExcludeSaleItemsField({ formData, onChange }) {
   );
 }
 
+/** The coupon's per-item math only (the sample is priced as if every condition were met). */
+function unconditional(pub) {
+  return { ...pub, minPurchase: 0, minQuantity: 0, firstOrderOnly: false, userRegistrationRequired: false, newsletterSubscribedOnly: false, customersOnly: false, maxDiscountAmount: null };
+}
+
+export function CombineWithPromotionsField({ formData, onChange }) {
+  const pub = couponFormToPublic(formData);
+  const off = pub.value > 0 ? offText(pub.type, pub.value) : (pub.type === "fixed" ? "$X off" : "X% off");
+  const on = !!formData.combineWithPromotions;
+  let example;
+  if (pub.type === "percentage" && pub.value > 0) {
+    // Worked out with the storefront's own price helper, i.e. checkout's stacking rules.
+    const stacked = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: true }, promotions: [SAMPLE_PROMO] }).final;
+    const alone = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: false }, promotions: [SAMPLE_PROMO] }).final;
+    example = on
+      ? `a $250 item in a 20%-off promotion is $200 after the promotion, then ${off} of that: shoppers pay ${money(stacked)}. With “Buy 2, get 1 free”, the ${off} comes off what those items cost after the free one.`
+      : `a $250 item in a 20%-off promotion stays ${money(alone)} (the promotion only); items without a promotion still get ${off}. Items in a “Buy 2, get 1 free” offer don’t get the coupon.`;
+  } else {
+    example = on
+      ? `the ${off} comes off what the cart costs after promotions, items with a promotion included.`
+      : `the ${off} comes off only the items that didn’t get a promotion (promotions and “Buy X, get Y” offers included).`;
+  }
+  return (
+    <div className="wp-frow">
+      <span className="wp-flabel">Promotions &amp; BOGO</span>
+      <label className="wp-check">
+        <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+        <span>Combine with Promotions &amp; BOGO: also apply this coupon to items that already got a promotion</span>
+      </label>
+      <span className="wp-hint">
+        Promotions come off first; the coupon then works on what is left. When this is off, the coupon skips items that got
+        a promotion discount (a whole “Buy 2, get 1 free” line counts) and still applies to the rest of the cart. The
+        promotion must also allow it (its “Combine with coupons” setting). Minimum spend counts what the cart costs
+        after promotions. Example: {example}
+      </span>
+    </div>
+  );
+}
+
 /** Read-only preview of the sample product card / product page price with the form's current settings. */
 export function SalePreview({ formData }) {
   const pub = couponFormToPublic(formData);
@@ -126,6 +175,7 @@ export function SalePreview({ formData }) {
   const p = getDisplayPricing(SAMPLE, { autoDiscount: pub, promotions: [] });
   const struck = [...(p.regular !== null ? [p.regular] : []), ...(p.promoApplied ? [p.sale] : [])];
   const fullPriceItem = getDisplayPricing({ ...SAMPLE, compareAtPrice: null, price: 300 }, { autoDiscount: pub, promotions: [] });
+  const promoItem = getDisplayPricing({ ...SAMPLE_PROMO_ITEM, price: 300 }, { autoDiscount: pub, promotions: [SAMPLE_PROMO] });
 
   return (
     <div className="wp-frow">
@@ -134,13 +184,15 @@ export function SalePreview({ formData }) {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <PreviewCard tone={tone} title="Item on sale: regular $300, sale $250" data={p} struckList={struck} />
           <PreviewCard tone={tone} title="Full-price item: $300" data={fullPriceItem} struckList={fullPriceItem.promoApplied ? [fullPriceItem.sale] : []} />
+          <PreviewCard tone={tone} title="$300 item in a 20%-off promotion that allows coupons" data={promoItem} struckList={promoItem.promoApplied ? [promoItem.sale] : []} />
         </div>
         <span className="wp-hint" style={{ display: "block", marginTop: 6 }}>
           Product cards and the product page show this. A reduced price is shown only when checkout is sure to apply it;
           a minimum spend or quantity, first order only, signed-in or newsletter-only customers, chosen customers, or a cap
           one item already reaches turn it into a note instead. Fixed-amount sales are always shown as a note. If a
-          product/category list is set, only those products show the sale. If an automatic promotion is also live,
-          checkout uses it instead of this coupon, and the storefront says so.
+          product/category list is set, only those products show the sale. On items that get an automatic promotion,
+          the coupon is added on top only when both this coupon and the promotion allow combining; otherwise those items
+          show the promotion&rsquo;s price, and the rest of the store shows the coupon.
         </span>
       </div>
     </div>

@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
-import Discount from "@/models/Discount";
 import Order from "@/models/Order";
 import AbandonedCart from "@/models/AbandonedCart";
-import Engine from "@/lib/promotionEngine/Engine";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import { validateLegacyDiscount, calculateEligibleSubtotal, applyDiscountCap } from "@/lib/couponValidator";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { hashRecoveryToken, isWellFormedRecoveryToken, RECOVERY_TOKEN_TTL_MS } from "@/lib/abandonedCartRecovery";
-import { evaluateAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
+import { resolveCartDiscounts } from "@/lib/cartDiscounts";
 import { getClientIp } from "@/lib/rateLimit";
 
 // Resolves the email an abandoned-cart recovery link belongs to, server-side only: the token (sent only in that
@@ -31,13 +28,14 @@ async function emailFromRecoveryToken(req, recoveryToken) {
 export async function POST(req) {
   try {
     await dbConnect();
-    const { code, cartSubtotal, items = [], email: requestEmail, recoveryToken } = await req.json();
+    const { code, items = [], email: requestEmail, recoveryToken } = await req.json();
     const ipAddress = getClientIp(req) || null;
 
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id || null;
     let email = requestEmail || session?.user?.email || null;
     if (!email && recoveryToken) email = await emailFromRecoveryToken(req, recoveryToken);
+    email = email ? String(email).trim().toLowerCase() : null; // as checkout reads it
 
     // Resolve customerType (guest vs logged_in vs new vs returning)
     let customerType = 'guest';
@@ -62,153 +60,46 @@ export async function POST(req) {
       }
     }
 
-    // 1. Try the new Enterprise Promotion Engine first
-    const engineResults = await Engine.evaluate(
-      { subtotal: cartSubtotal, items }, 
-      { 
-        couponCodes: code ? [code] : [],
-        userId,
-        email,
-        customerType
-      }
-    );
-    
-    // If a coupon code was provided, check if it was successfully applied
-    if (code) {
-      const couponApplied = engineResults.appliedPromotions.find(
-        p => p.code && p.code.toUpperCase() === code.toUpperCase()
+    // Promotions + at most one coupon (the typed code, or else the site-wide automatic coupon), combined line by line by
+    // the same code checkout charges with (src/lib/cartDiscounts.js). A typed code that can't be used is an error here
+    // (the shopper is applying it); an automatic offer that can't be used any more is left out with a notice.
+    const result = await resolveCartDiscounts({
+      items, code: code || null, userId, email, ip: ipAddress, customerType, strictCode: true,
+    });
+
+    if (code && result.codeError) {
+      return NextResponse.json(
+        { error: result.codeError.error, ...(result.codeError.eligibilityPending ? { eligibilityPending: true } : {}) },
+        { status: result.codeError.status }
       );
-
-      if (couponApplied) {
-        const maxPerCustomer = couponApplied.usageLimits?.maxUsesPerCustomer;
-        if (maxPerCustomer && orConditions.length > 0) {
-          const priorUses = await Order.countDocuments({
-            $or: orConditions,
-            status: { $nin: ['Cancelled', 'Refunded'] },
-            "financials.appliedPromotions.promotionId": couponApplied.promotionId
-          });
-          if (priorUses >= maxPerCustomer) {
-            return NextResponse.json(
-              { error: `You've already used the code "${couponApplied.code}" the maximum number of times allowed.` },
-              { status: 400 }
-            );
-          }
-        }
-
-        return NextResponse.json({
-          success: true,
-          code: couponApplied.code,
-          isAutomatic: false,
-          appliedPromotions: engineResults.appliedPromotions,
-          discountAmount: engineResults.discountTotal,
-          freeShipping: engineResults.freeShipping,
-          isEnterprise: true
-        });
-      }
-
-      // 2. Fallback to Legacy Discount model for backward compatibility
-      const discount = await Discount.findOne({ 
-        code: code.toUpperCase(), 
-        isActive: true,
-        isDeleted: false 
-      });
-
-      if (discount) {
-          const validation = await validateLegacyDiscount(discount, {
-            cartSubtotal,
-            items,
-            userId,
-            email,
-            ip: ipAddress
-          });
-
-          if (!validation.valid) {
-            return NextResponse.json({ error: validation.error }, { status: 400 });
-          }
-
-          const eligibleSubtotal = await calculateEligibleSubtotal(discount, items);
-          let discountAmount = discount.type === 'percentage'
-            ? (eligibleSubtotal * discount.value) / 100
-            : discount.value;
-          discountAmount = applyDiscountCap(discount, Math.min(discountAmount, eligibleSubtotal));
-
-          // The site-wide automatic coupon sent back as a code (checkout re-checks it once an email is typed):
-          // keep it labelled as the sale so the cart / checkout notice stays.
-          const sitewide = discount.autoApply ? publicAutoDiscount(discount) : null;
-          return NextResponse.json({
-            success: true,
-            code: discount.code,
-            isAutomatic: false,
-            appliedPromotions: [{
-              code: discount.code,
-              title: sitewide ? sitewide.label : `Discount Code: ${discount.code}`,
-              type: discount.type,
-              value: discount.value,
-              discountAmount,
-              ...(sitewide ? { isSitewide: true } : {})
-            }],
-            discountAmount,
-            isLegacy: true,
-            ...(sitewide ? { autoDiscount: { ...sitewide, applied: true, amount: discountAmount } } : {})
-          });
-      }
-
-      // 3. The engine found a promotion for this exact code but its conditions weren't met
-      // (e.g. minimum spend not reached yet) — tell the shopper why instead of claiming the
-      // code is invalid, and flag it as still-pending so the UI can keep it around.
-      const rejectedMatch = engineResults.rejectedCodeMatches?.find(
-        r => r.code && r.code.toUpperCase() === code.toUpperCase()
-      );
-      if (rejectedMatch) {
-        return NextResponse.json(
-          {
-            error: rejectedMatch.explanation || "This code isn't eligible for your current cart yet.",
-            eligibilityPending: true
-          },
-          { status: 400 }
-        );
-      }
-
-      return NextResponse.json({ error: "Invalid or expired promo code" }, { status: 404 });
     }
 
-    // No code entered: the site-wide automatic coupon (Admin → Coupons → "Apply automatically site-wide") applies on
-    // its own when it saves more than the engine's automatic promotions. Either way the response says whether it
-    // applied, and why not (e.g. minimum spend), so the cart and checkout can tell the shopper.
-    const auto = await evaluateAutoDiscount({ cartSubtotal, items, userId, email, ip: ipAddress });
-    const engineTotal = engineResults.discountTotal || 0;
-    if (auto?.applied && auto.amount > engineTotal) {
-      return NextResponse.json({
-        success: true,
-        code: auto.discount.code,
-        isAutomatic: true,
-        appliedPromotions: [{
-          code: auto.discount.code,
-          title: auto.info.label,
-          type: auto.discount.type,
-          value: auto.discount.value,
-          discountAmount: auto.amount,
-          isAutomatic: true,
-          isSitewide: true
-        }],
-        discountAmount: auto.amount,
-        freeShipping: false,
-        isLegacy: true,
-        autoDiscount: { ...auto.info, applied: true, amount: auto.amount }
-      });
-    }
+    const coupon = result.coupon;
+    const typedApplied = !!code && (result.typedCodeKind === "promotion" || coupon?.applied);
+    // The code the cart keeps: the typed one, or the automatic coupon's while it applies (checkout re-checks it).
+    const responseCode = typedApplied
+      ? (result.typedCodeKind === "promotion" ? String(code).toUpperCase().trim() : coupon.discount.code)
+      : (coupon?.isAuto && coupon.applied ? coupon.discount.code : null);
+    const typedPromotion = result.typedCodeKind === "promotion"
+      ? result.appliedPromotions.find((p) => !p.isLegacy && p.code && String(p.code).toUpperCase() === String(code).toUpperCase().trim())
+      : null;
 
     return NextResponse.json({
       success: true,
-      code: null,
-      isAutomatic: true,
-      appliedPromotions: engineResults.appliedPromotions,
-      discountAmount: engineResults.discountTotal,
-      freeShipping: engineResults.freeShipping,
-      isEnterprise: true,
-      ...(auto ? { autoDiscount: { ...auto.info, applied: false, reason: auto.applied ? "" : auto.reason } } : {})
+      code: responseCode,
+      // false only when the shopper's own code is in effect (the cart keeps re-checking it as the cart changes).
+      isAutomatic: !(typedPromotion || (typedApplied && !coupon?.isAuto)),
+      appliedPromotions: result.appliedPromotions,
+      discountAmount: result.discountTotal,
+      freeShipping: result.freeShipping,
+      ...(coupon?.applied ? { isLegacy: true } : {}),
+      ...(result.appliedPromotions.some((p) => !p.isLegacy) ? { isEnterprise: true } : {}),
+      // Each cart line's share of the discount (aligned with `items`), for the "With ...: $x" note under a line.
+      lineBreakdown: result.lineBreakdown,
+      // Offers left out of this cart and why ("... has reached its usage limit and isn't applied to this order.").
+      notices: result.notices,
+      ...(result.autoDiscount ? { autoDiscount: result.autoDiscount } : {}),
     });
-
   } catch (error) {
     console.error("Coupon Validation Error:", error);
     return NextResponse.json({ error: "Failed to validate promo code" }, { status: 500 });

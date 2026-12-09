@@ -38,6 +38,7 @@ export default class Engine {
                 total: cart.subtotal,
                 appliedPromotions: [],
                 rejectedCodeMatches: [],
+                skippedPromotions: [],
                 items: cart.items.map(item => ({ ...item, discountAmount: 0, finalPrice: item.price }))
             };
         }
@@ -97,10 +98,20 @@ export default class Engine {
     const rejectedCodeMatches = [];
     const requestedCodes = (couponCodes || []).map(c => c.toUpperCase());
     const evaluationCache = new Map(); // Memoization cache for this evaluation cycle
+    // Promotions the cart qualifies for but that can't be used for this order: at their total usage limit, or left out
+    // by the caller (context.excludePromotionIds, e.g. already used by this customer up to their limit). They are
+    // skipped (never an error), so the order goes ahead without them, and reported so the shopper can be told why.
+    const skippedPromotions = [];
+    const excluded = new Map((context.excludePromotionIds || []).map(e => (typeof e === 'object' ? [String(e.id), e.reason] : [String(e), 'excluded'])));
+    const honoured = new Set((context.honourPromotionIds || []).map(String));
 
     for (const promo of promotions) {
       let evaluation;
       const promoKey = (promo._id || promo.title || Math.random()).toString();
+      const promoId = String(promo._id || '');
+      const max = promo.usageLimits?.maxTotalUses;
+      const atTotalLimit = max !== null && max !== undefined && (promo.usageLimits?.currentTotalUses || 0) >= max;
+      const skipReason = excluded.get(promoId) || (atTotalLimit && !honoured.has(promoId) ? 'limit_reached' : null);
 
       if (evaluationCache.has(promoKey)) {
         console.log(`[Engine:Main] Memoization HIT for: ${promo.title}`);
@@ -110,7 +121,9 @@ export default class Engine {
         evaluationCache.set(promoKey, evaluation);
       }
 
-      if (evaluation.isEligible) {
+      if (evaluation.isEligible && skipReason) {
+        skippedPromotions.push({ promotionId: promo._id, code: promo.code, title: promo.title, isAutomatic: !!promo.isAutomatic, reason: skipReason });
+      } else if (evaluation.isEligible) {
         const execution = ActionExecutor.execute(promo, enrichedCart);
         eligiblePromotions.push({
           promotion: promo,
@@ -129,6 +142,7 @@ export default class Engine {
     const results = {
       appliedPromotions: [],
       rejectedCodeMatches,
+      skippedPromotions,
       discountTotal: 0,
       freeShipping: false,
       cartTotal: enrichedCart.subtotal,
@@ -146,6 +160,10 @@ export default class Engine {
         explanation: evaluation.explanation,
         stackable: promotion.stackable,
         exclusive: promotion.exclusive,
+        // Whether a coupon may also apply to the lines this promotion discounted (src/lib/discountStacking.js).
+        combineWithCoupons: !!promotion.combineWithCoupons,
+        // Which cart lines (aligned with cart.items) the discount came off, in cents.
+        lineDiscounts: execution.lineDiscounts || [],
         isAutomatic: promotion.isAutomatic,
         usageLimits: promotion.usageLimits || {},
         rulesSnapshot: {

@@ -12,6 +12,7 @@ export default function usePromotionEditor(initialData) {
     priority: 0,
     exclusive: false,
     stackable: false,
+    combineWithCoupons: false,
     startDate: null,
     endDate: null,
     usageLimits: { maxTotalUses: null, maxUsesPerCustomer: 1 },

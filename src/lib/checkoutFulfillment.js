@@ -31,6 +31,9 @@ export async function createOrderFromCheckoutPayload(payload, {
   ipAddress = "unknown",
   paymentInfo = null,
   clientUserAgent = null,
+  // { promotionIds, couponCode } the card payment was priced with (create-payment-intent): kept even if one of them
+  // reached its limit between the payment and this order (see checkoutPricing's honourDiscounts).
+  pricedDiscounts = null,
 } = {}) {
   const { items, shippingAddress, financials, customerEmail, customerNote, idempotencyKey, shippingSnapshot, referralCode, expectedFree } = payload;
   // The checkout's "email me offers" box: only an explicit true counts as a marketing opt-in.
@@ -76,6 +79,10 @@ export async function createOrderFromCheckoutPayload(payload, {
         mongoSession,
         dryRun: false,
         ipAddress,
+        // A Cash on Delivery / free order is checked against the total the shopper confirmed; a card order was already
+        // checked before the payment and is then honoured as paid.
+        priceCheck: !paymentInfo,
+        honourDiscounts: paymentInfo ? (pricedDiscounts || { promotionIds: [], couponCode: null }) : null,
       });
 
       const {
@@ -204,7 +211,7 @@ export async function createOrderFromCheckoutPayload(payload, {
           affiliateDiscountAmount,
           total:                 authoritativeTotal,
           currency:              financials.currency || 'USD',
-          promoCode:             financials.promoCode || pricing.appliedPromoCode || null,
+          promoCode:             pricing.appliedPromoCode || null,
           appliedPromotions:     finalAppliedPromotions
         },
         customer: {
@@ -326,6 +333,22 @@ export async function createOrderFromCheckoutPayload(payload, {
         await CommissionEngine.calculateCommission(checkoutResult, activeAffiliate, mongoSession);
       }
     });
+  } catch (error) {
+    // A discount the shopper was shown can't be used any more: tell them the new total (priced again now, outside the
+    // aborted transaction) so they can confirm it, instead of charging a different amount.
+    if (error?.priceChanged && error.total === null) {
+      try {
+        const repriced = await computeAuthoritativeCheckout({
+          items, financials, referralCode, checkoutEmail, orderUserId, shippingAddress, shippingSnapshot,
+          mongoSession: null, dryRun: true, ipAddress,
+        });
+        error.total = repriced.authoritativeTotal;
+        error.discountTotal = repriced.finalDiscountTotal;
+      } catch {
+        // the message alone still tells the shopper what happened
+      }
+    }
+    throw error;
   } finally {
     await mongoSession.endSession();
   }
