@@ -4,7 +4,33 @@ import crypto from "crypto";
 import dbConnect from "@/lib/db";
 import SiteConfig from "@/models/SiteConfig";
 import { encrypt, decrypt } from "@/lib/affiliate/encryption";
-import { DHL_BASE_URLS, dhlErrorMessage, buildRateRequest, readRatesResponse } from "./payload";
+import {
+  DHL_BASE_URLS,
+  dhlErrorMessage,
+  buildRateRequest,
+  readRatesResponse,
+  laterPickupTimes,
+  withPlannedTime,
+  isPickupDateUnavailable,
+} from "./payload";
+
+// DHL refuses a pickup date it doesn't collect on with error 996 (after the day's cut-off, a Sunday, a holiday), and
+// nothing is created then. Each request is tried again for the following collection days, at most this many more times.
+const LATER_PICKUP_TRIES = 3;
+
+/** POSTs `body`, moving its planned time to the next collection days while DHL answers 996. Returns { data, body }. */
+async function postWithLaterPickup(settings, path, body, timeoutMs) {
+  const later = laterPickupTimes(body.plannedShippingDateAndTime, LATER_PICKUP_TRIES);
+  let attempt = body;
+  for (let i = 0; ; i++) {
+    try {
+      return { data: await dhlRequest(settings, { method: "POST", path, body: attempt, timeoutMs }), body: attempt };
+    } catch (e) {
+      if (!(e instanceof DhlError) || !isPickupDateUnavailable(e.body) || i >= later.length) throw e;
+      attempt = withPlannedTime(body, later[i]);
+    }
+  }
+}
 
 export class DhlError extends Error {
   constructor(message, { status = 0, body = null } = {}) {
@@ -148,7 +174,7 @@ export async function testDhlConnection(settings) {
       receiver: { countryCode: "GB", cityName: "London", postalCode: "SW1A 1AA" },
       packages: [settings.defaultPackage],
     });
-    products = readRatesResponse(await dhlRequest(settings, { method: "POST", path: "/rates", body }));
+    products = readRatesResponse((await postWithLaterPickup(settings, "/rates", body)).data);
     steps.push({ name: "account", ok: true, message: products.length ? `Account ${settings.accountNumber} works: ${products.length} DHL service${products.length === 1 ? "" : "s"} available to London.` : `Account ${settings.accountNumber} accepted, but DHL offered no service to London.` });
   } catch (e) {
     steps.push({ name: "account", ok: false, message: e.message });
@@ -159,12 +185,17 @@ export async function testDhlConnection(settings) {
 
 export async function getDhlRates(settings, { receiver, packages, plannedDate }) {
   const body = buildRateRequest({ settings, receiver, packages, plannedDate });
-  return readRatesResponse(await dhlRequest(settings, { method: "POST", path: "/rates", body }));
+  return readRatesResponse((await postWithLaterPickup(settings, "/rates", body)).data);
 }
 
-/** Sends a body built by buildShipmentRequest(). Returns DHL's raw response (read it with readShipmentResponse). */
+/**
+ * Sends a body built by buildShipmentRequest(). Returns { response: DHL's raw response (read it with
+ * readShipmentResponse), plannedShippingDateAndTime: the time actually booked (later than requested when DHL doesn't
+ * collect on the requested day) }.
+ */
 export async function createDhlShipment(settings, request) {
-  return dhlRequest(settings, { method: "POST", path: "/shipments", body: request, timeoutMs: 60000 });
+  const { data, body } = await postWithLaterPickup(settings, "/shipments", request, 60000);
+  return { response: data, plannedShippingDateAndTime: body.plannedShippingDateAndTime };
 }
 
 export async function trackDhlShipment(settings, trackingNumber) {

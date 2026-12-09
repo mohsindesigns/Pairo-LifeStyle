@@ -12,6 +12,9 @@ import {
   readShipmentResponse,
   readRatesResponse,
   readTrackingResponse,
+  laterPickupTimes,
+  withPlannedTime,
+  isPickupDateUnavailable,
 } from "@/lib/dhl/payload";
 
 // Shapes checked against the DHL sandbox (MyDHL API): bodies built here reached DHL's account check.
@@ -155,5 +158,49 @@ describe("DHL responses", () => {
     expect(tracked.events[0].code).toBe("OK");
     expect(tracked.delivered).toBe(true);
     expect(tracked.status).toBe("Delivered");
+  });
+});
+
+// DHL error 996 "The requested product(s) not available for the requested pickup date": asked after the day's pickup
+// cut-off (the dashboard's test at 8 PM Karachi time), on a Sunday or a holiday.
+describe("pickup date DHL doesn't collect on (996)", () => {
+  it("asks DHL to quote the next collection day instead of failing", () => {
+    const body = buildRateRequest({ settings, receiver: { countryCode: "GB", cityName: "London", postalCode: "SW1A 1AA" }, packages: [parcel], now: NOW });
+    expect(body.nextBusinessDay).toBe(true);
+  });
+
+  it("lists the following collection days at 10:00 shipper time, skipping Sundays", () => {
+    // Saturday 12 Dec 2026, 8:28 PM in Karachi: Sunday is skipped.
+    expect(laterPickupTimes("2026-12-12T20:28:00 GMT+05:00", 3)).toEqual([
+      "2026-12-14T10:00:00 GMT+05:00",
+      "2026-12-15T10:00:00 GMT+05:00",
+      "2026-12-16T10:00:00 GMT+05:00",
+    ]);
+    // Across the new year (Sunday 3 Jan 2027 skipped).
+    expect(laterPickupTimes("2026-12-31T18:00:00 GMT+05:00", 3)).toEqual([
+      "2027-01-01T10:00:00 GMT+05:00",
+      "2027-01-02T10:00:00 GMT+05:00",
+      "2027-01-04T10:00:00 GMT+05:00",
+    ]);
+    expect(laterPickupTimes("not a time")).toEqual([]);
+  });
+
+  it("moves a shipment to another day with its commercial invoice dated the same day, leaving the original alone", () => {
+    const body = buildShipmentRequest({ settings, order: order(), receiverCountryCode: "GB", packages: [parcel], plannedDate: "2026-12-09", now: NOW });
+    const moved = withPlannedTime(body, "2026-12-10T10:00:00 GMT+05:00");
+    expect(moved.plannedShippingDateAndTime).toBe("2026-12-10T10:00:00 GMT+05:00");
+    expect(moved.content.exportDeclaration.invoice.date).toBe("2026-12-10");
+    expect(moved.content.exportDeclaration.lineItems).toEqual(body.content.exportDeclaration.lineItems);
+    expect(body.plannedShippingDateAndTime.startsWith("2026-12-09T")).toBe(true);
+    expect(body.content.exportDeclaration.invoice.date).toBe("2026-12-09");
+  });
+
+  it("recognises only DHL's 996 answer", () => {
+    const text = "996: The requested product(s) not available for the requested pickup date. Process ID associated for this transaction ('6b19')";
+    expect(isPickupDateUnavailable({ detail: text })).toBe(true);
+    expect(isPickupDateUnavailable({ detail: "Multiple problems found, see Additional Details", additionalDetails: [text] })).toBe(true);
+    expect(isPickupDateUnavailable({ detail: "8003: Account not allowed" })).toBe(false);
+    expect(isPickupDateUnavailable({ detail: "Process 1996: failed" })).toBe(false);
+    expect(isPickupDateUnavailable(null)).toBe(false);
   });
 });

@@ -231,14 +231,18 @@ async function createShipment(id, body, session) {
   let saved = false;
   try {
     let response;
+    let bookedFor = request.plannedShippingDateAndTime;
     try {
-      response = await createDhlShipment(settings, request);
+      ({ response, plannedShippingDateAndTime: bookedFor } = await createDhlShipment(settings, request));
     } catch (e) {
       if (e instanceof DhlError) return json({ error: e.message }, 502);
       throw e;
     }
     const result = readShipmentResponse(response);
     number = result.shipmentTrackingNumber;
+    // The day DHL accepted: later than the chosen one when it doesn't collect that day (e.g. after today's cut-off).
+    const pickupDate = String(bookedFor || "").slice(0, 10);
+    const pickupMoved = pickupDate !== String(request.plannedShippingDateAndTime || "").slice(0, 10);
     if (!number) return json({ error: "DHL answered without a tracking number. Check MyDHL before trying again." }, 502);
 
     // The PDFs live in their own collection. One that can't be stored must not lose the shipment it belongs to.
@@ -286,7 +290,7 @@ async function createShipment(id, body, session) {
         carrier: "DHL",
         url: carrierTrackingUrl("DHL", number),
         updatedAt: now,
-        shippedAt: fresh.tracking?.shippedAt || dateInputToDate(plannedDate) || now,
+        shippedAt: fresh.tracking?.shippedAt || dateInputToDate(pickupDate) || now,
         estimatedDelivery: (result.estimatedDelivery
           ? dateInputToDate(String(result.estimatedDelivery).slice(0, 10))
           : fresh.tracking?.estimatedDelivery) || undefined,
@@ -296,7 +300,7 @@ async function createShipment(id, body, session) {
     const count = parcels.length;
     fresh.timeline.push({
       status: fresh.status,
-      message: `DHL shipment created: ${number} (${count} parcel${count === 1 ? "" : "s"}, ${live ? "Live" : "Test"} environment).`,
+      message: `DHL shipment created: ${number} (${count} parcel${count === 1 ? "" : "s"}, ${live ? "Live" : "Test"} environment, pickup date ${pickupDate}).`,
       source: "Admin",
       adminUser: session.user.id,
       staffOnly: true,
@@ -313,7 +317,7 @@ async function createShipment(id, body, session) {
       }
     }
 
-    return json({ success: true, testMode: !live, shipment: shipmentOf(fresh), order: await adminOrder(id) });
+    return json({ success: true, testMode: !live, pickupDate, pickupMoved, shipment: shipmentOf(fresh), order: await adminOrder(id) });
   } catch (error) {
     console.error(
       "[DHL Create Error]",

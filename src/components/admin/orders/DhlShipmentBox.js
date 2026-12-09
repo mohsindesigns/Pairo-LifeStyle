@@ -329,11 +329,15 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
       if (!ok) return setError(data.error || "The DHL shipment could not be created.");
       onCreated(data.shipment || null);
       onSaved?.(data.order);
+      // DHL doesn't collect on the chosen day (after today's cut-off, a Sunday): the server booked the next day it does.
+      const moved = data.pickupMoved && data.pickupDate
+        ? ` DHL wasn't collecting on the chosen day, so the pickup date is ${new Date(`${data.pickupDate}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}.`
+        : "";
       onNotice?.({
         type: "success",
-        text: data.testMode
+        text: (data.testMode
           ? "Test DHL label created (sample only)."
-          : `DHL shipment ${data.shipment?.shipmentTrackingNumber || ""} created. Print the label, then use Shipment tracking to email the customer.`,
+          : `DHL shipment ${data.shipment?.shipmentTrackingNumber || ""} created. Print the label, then use Shipment tracking to email the customer.`) + moved,
       });
     } catch {
       setError("The DHL shipment could not be created. Please try again.");

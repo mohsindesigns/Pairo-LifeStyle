@@ -307,10 +307,50 @@ export function buildRateRequest({ settings, receiver, packages, plannedDate, no
     },
     accounts: [{ typeCode: "shipper", number: String(settings?.accountNumber || "").trim() }],
     plannedShippingDateAndTime: plannedShippingTimestamp(plannedDate, shipperCountry, now),
+    // After today's pickup cut-off (or on a day DHL doesn't collect) DHL answers 996 "product not available for the
+    // requested pickup date"; with this it quotes the next day it does collect instead.
+    nextBusinessDay: true,
     unitOfMeasurement: "metric",
     isCustomsDeclarable: !isDomestic(shipperCountry, receiver?.countryCode),
     packages: parcels.map((p) => ({ weight: p.weight, dimensions: { length: p.length, width: p.width, height: p.height } })),
   };
+}
+
+/**
+ * The next `count` collection days after the date of a planned timestamp ("2026-12-09T20:28:00 GMT+05:00"), each at
+ * 10:00 in the same time zone. Sundays are skipped (DHL doesn't collect then); other closed days come back as a 996
+ * error and are skipped by trying the next one.
+ */
+export function laterPickupTimes(timestamp, count = 3) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2})? (GMT[+-]\d{2}:\d{2})$/.exec(String(timestamp || ""));
+  if (!m) return [];
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const out = [];
+  while (out.length < count) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (day.getUTCDay() === 0) continue;
+    out.push(`${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}T10:00:00 ${m[4]}`);
+  }
+  return out;
+}
+
+/** A copy of a shipment or rate request planned for another time; a commercial invoice is dated the same day. */
+export function withPlannedTime(request, timestamp) {
+  const next = { ...request, plannedShippingDateAndTime: timestamp };
+  const invoice = request?.content?.exportDeclaration?.invoice;
+  if (invoice) {
+    next.content = {
+      ...request.content,
+      exportDeclaration: { ...request.content.exportDeclaration, invoice: { ...invoice, date: String(timestamp).slice(0, 10) } },
+    };
+  }
+  return next;
+}
+
+/** True for DHL's 996 "The requested product(s) not available for the requested pickup date" (nothing was created). */
+export function isPickupDateUnavailable(body) {
+  const texts = [body?.detail, body?.title, body?.message, ...(Array.isArray(body?.additionalDetails) ? body.additionalDetails : [])];
+  return texts.some((t) => typeof t === "string" && (/(^|\D)996\s*:/.test(t) || /not available for the requested pickup date/i.test(t)));
 }
 
 /** A DHL error response as one sentence for the admin. */
