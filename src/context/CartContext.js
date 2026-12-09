@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "react-hot-toast";
 import { trackAddToCart, trackRemoveFromCart } from "@/lib/analytics";
+import { giftAutoOptions, buildGiftCartItem } from "@/lib/bogoGift";
 
 const CartContext = createContext();
+
+const GIFT_DISMISSED_KEY = "pairo-gift-dismissed";
 
 // Stable per-line key for a cart item. Unique lines (made-to-measure / Corporate Gifting)
 // each carry their own `lineId` (stamped on add, since two such lines for the same
@@ -66,6 +69,26 @@ export function CartProvider({ children }) {
   // Offers left out of this cart and why, as /api/coupons/validate last reported them: [{ key, message }], e.g.
   // "'Buy 2 get 1 free' has reached its usage limit and isn't applied to this order."
   const [promoNotices, setPromoNotices] = useState([]);
+  // Buy X Get Y offers on this cart, as /api/coupons/validate last reported them (src/lib/bogoOffers.js): free lines,
+  // the "Add 1 more jacket..." nudge and the free gift still to add.
+  const [bogoOffers, setBogoOffers] = useState([]);
+  // Promotions whose free gift is not added automatically any more: it was added once already, the shopper removed
+  // it, or it was taken out when the cart stopped qualifying. Cleared when the cart empties. The "Add your free gift"
+  // prompt still shows while a gift is earned.
+  const giftDismissedRef = useRef(null);
+  const giftDismissed = useCallback(() => {
+    if (giftDismissedRef.current === null) {
+      try { giftDismissedRef.current = JSON.parse(localStorage.getItem(GIFT_DISMISSED_KEY) || "{}") || {}; } catch (e) { giftDismissedRef.current = {}; }
+    }
+    return giftDismissedRef.current;
+  }, []);
+  const dismissGift = useCallback((promotionId) => {
+    const map = { ...giftDismissed(), [promotionId]: true };
+    giftDismissedRef.current = map;
+    try { localStorage.setItem(GIFT_DISMISSED_KEY, JSON.stringify(map)); } catch (e) {}
+  }, [giftDismissed]);
+  // Only the latest cart price check may change the cart (adding / removing gift lines).
+  const promoSeqRef = useRef(0);
   // The email typed at checkout (a guest's), so per-customer limits are checked for the right shopper before the
   // order is placed and the total shown is the total charged. Set by the checkout page once the email is valid.
   const [checkoutEmail, setCheckoutEmail] = useState("");
@@ -187,8 +210,13 @@ export function CartProvider({ children }) {
   useEffect(() => {
     if (cartItems.length === 0) {
       setAppliedPromo(null);
+      setBogoOffers([]);
+      if (isCartLoaded) {
+        giftDismissedRef.current = {};
+        try { localStorage.removeItem(GIFT_DISMISSED_KEY); } catch (e) {}
+      }
     }
-  }, [cartItems]);
+  }, [cartItems, isCartLoaded]);
 
   const addToCart = useCallback((product, openDrawer = true) => {
     const normalizedProduct = {
@@ -200,8 +228,9 @@ export function CartProvider({ children }) {
     };
 
     // Items with madeToMeasure or Corporate Gifting selections are always unique (never merged) —
-    // each line can carry a different set of selected items/uploaded logos.
-    const isUniqueLine = !!normalizedProduct.madeToMeasure?.enabled || !!normalizedProduct.corporateGifting?.enabled;
+    // each line can carry a different set of selected items/uploaded logos. A free gift (giftOf: the BOGO promotion)
+    // is its own line too, so it can be taken out again if the cart stops qualifying without touching a bought one.
+    const isUniqueLine = !!normalizedProduct.madeToMeasure?.enabled || !!normalizedProduct.corporateGifting?.enabled || !!normalizedProduct.giftOf;
 
     setCartItems((prevItems) => {
       if (!isUniqueLine) {
@@ -210,7 +239,8 @@ export function CartProvider({ children }) {
           item.selectedSize === normalizedProduct.selectedSize &&
           item.selectedColor === normalizedProduct.selectedColor &&
           !item.madeToMeasure?.enabled &&
-          !item.corporateGifting?.enabled;
+          !item.corporateGifting?.enabled &&
+          !item.giftOf;
 
         const existingItem = prevItems.find(isMergeable);
         if (existingItem) {
@@ -241,9 +271,11 @@ export function CartProvider({ children }) {
     // GA4 Event: remove_from_cart — fire with the removed line's details before it's gone.
     const removed = cartItems.find((item) => getCartItemKey(item) === uniqueKey);
     if (removed) trackRemoveFromCart(removed);
+    // A free gift the shopper took out is not added back automatically.
+    if (removed?.giftOf) dismissGift(removed.giftOf);
 
     setCartItems((prevItems) => prevItems.filter((item) => getCartItemKey(item) !== uniqueKey));
-  }, [cartItems]);
+  }, [cartItems, dismissGift]);
 
   const updateQuantity = useCallback((uniqueKey, delta) => {
     setCartItems((prevItems) =>
@@ -262,6 +294,60 @@ export function CartProvider({ children }) {
   const cartSubtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
   const shippingCost = (selectedShipping && !appliedPromo?.freeShipping) ? (selectedShipping.cost ?? 0) : 0;
 
+  /**
+   * Keeps free-gift lines (giftOf) in step with the latest price check, for the exact cart it priced:
+   *  - a gift line no longer free (the buy requirement isn't met any more) is taken out (or reduced to the units that
+   *    are still free), with a message: it was only ever added as a gift;
+   *  - an earned gift with nothing to choose (no sizes) is added automatically once per promotion, with a message;
+   *    a gift with sizes waits for the shopper in the "Add your free gift" prompt.
+   * The price is never decided here: the server re-prices every line and the engine discounts the gift.
+   */
+  const reconcileGifts = useCallback((pricedItems, offers) => {
+    const byPromo = new Map(offers.map((o) => [String(o.promotionId), o]));
+    const changes = new Map(); // gift line key -> quantity to keep
+    pricedItems.forEach((item, i) => {
+      if (!item.giftOf) return;
+      const offer = byPromo.get(String(item.giftOf));
+      const free = Number(offer?.freeByLine?.[i]) || 0;
+      if (free < item.quantity) changes.set(getCartItemKey(item), free);
+    });
+    const toAdd = [];
+    for (const offer of offers) {
+      if (offer.mode !== "gift" || !(offer.giftsMissing > 0) || offer.gifts?.length !== 1) continue;
+      if (giftDismissed()[offer.promotionId]) continue;
+      const gift = offer.gifts[0];
+      const options = giftAutoOptions(gift);
+      if (!options) continue; // sizes to choose: the prompt asks
+      toAdd.push({ offer, item: buildGiftCartItem(gift, options, offer.promotionId, offer.giftsMissing) });
+    }
+    if (!changes.size && !toAdd.length) return;
+
+    if (changes.size) {
+      const removedNames = [];
+      pricedItems.forEach((item) => {
+        if (!changes.has(getCartItemKey(item))) return;
+        dismissGift(item.giftOf);
+        if (changes.get(getCartItemKey(item)) === 0) removedNames.push(item.name);
+      });
+      setCartItems((prev) => prev
+        .map((item) => (changes.has(getCartItemKey(item)) ? { ...item, quantity: changes.get(getCartItemKey(item)) } : item))
+        .filter((item) => item.quantity > 0));
+      if (removedNames.length) {
+        toast(`Your free ${removedNames.join(", ")} was removed: the cart no longer qualifies for the offer.`, { icon: "\u2139\ufe0f", duration: 6000 });
+      }
+    }
+    for (const { offer, item } of toAdd) {
+      dismissGift(offer.promotionId); // added once; if the shopper takes it out, it stays out
+      addToCart(item, false);
+      toast.success(`Free gift added: ${item.name} (${offer.title}). You can remove it if you don't want it.`, { duration: 6000 });
+    }
+  }, [addToCart, dismissGift, giftDismissed]);
+
+  /** Adds an earned free gift the shopper chose a size for (the "Add your free gift" prompt). */
+  const addGift = useCallback((offer, gift, selectedOptions) => {
+    addToCart(buildGiftCartItem(gift, selectedOptions || {}, offer.promotionId, 1), false);
+  }, [addToCart]);
+
   // Re-validate coupon code and evaluate automatic promotions automatically when cart items or subtotal changes
   useEffect(() => {
     if (cartItems.length > 0) {
@@ -273,6 +359,7 @@ export function CartProvider({ children }) {
       // the correct, discounted result instead of one silently overwriting the other with "no code".
       const codeToTry = hasManualCode ? appliedPromo.code : (pendingPromoCode || activeRecoveryVoucher?.code || "");
 
+      const seq = ++promoSeqRef.current;
       const evaluatePromotions = async () => {
         try {
           const res = await fetch("/api/coupons/validate", {
@@ -287,8 +374,12 @@ export function CartProvider({ children }) {
             })
           });
           const data = await res.json();
+          if (seq !== promoSeqRef.current) return; // the cart changed again since: a newer check is on its way
           setAutoDiscount(data.autoDiscount || null);
           setPromoNotices(Array.isArray(data.notices) ? data.notices : []);
+          const offers = Array.isArray(data.bogoOffers) ? data.bogoOffers : [];
+          setBogoOffers(offers);
+          if (data.success) reconcileGifts(cartItems, offers);
           if (data.success) {
             if (data.appliedPromotions && data.appliedPromotions.length > 0) {
               setAppliedPromo(data);
@@ -313,8 +404,11 @@ export function CartProvider({ children }) {
       setAppliedPromo(null);
       setAutoDiscount(null);
       setPromoNotices([]);
+      setBogoOffers([]);
       setActiveRecoveryVoucher(null);
     }
+    // reconcileGifts only changes when the cart helpers do (stable callbacks).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartItems, cartSubtotal, session, pendingPromoCode, activeRecoveryVoucher, promoRefresh, checkoutEmail]);
 
   // Dynamic promo discount calculation
@@ -360,6 +454,7 @@ export function CartProvider({ children }) {
         setAppliedPromo(data);
         if (data.autoDiscount) setAutoDiscount(data.autoDiscount);
         setPromoNotices(Array.isArray(data.notices) ? data.notices : []);
+        setBogoOffers(Array.isArray(data.bogoOffers) ? data.bogoOffers : []);
         return { success: true };
       } else {
         return { success: false, error: data.error };
@@ -528,6 +623,8 @@ export function CartProvider({ children }) {
         appliedPromo,
         autoDiscount,
         promoNotices,
+        bogoOffers,
+        addGift,
         refreshPromotions,
         checkoutEmail,
         setCheckoutEmail,

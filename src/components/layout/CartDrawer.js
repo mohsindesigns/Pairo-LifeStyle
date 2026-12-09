@@ -12,6 +12,7 @@ import Link from "next/link";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout } from "@/lib/analytics";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import BogoOffers from "@/components/common/BogoOffers";
 import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 
 export default function CartDrawer() {
@@ -146,6 +147,9 @@ export default function CartDrawer() {
                               <span className="text-black/10">•</span>
                             )}
 
+                            {item.giftOf && (
+                              <span className="px-1.5 py-px bg-black text-white rounded-sm">Free gift</span>
+                            )}
                             {item.selectedColor && item.selectedColor !== "Standard" && item.selectedColor !== "" && (
                               <div className="flex items-center gap-1">
                                 <span>Color: {item.selectedColor}</span>
@@ -156,6 +160,9 @@ export default function CartDrawer() {
                         </div>
 
                         <div className="flex items-center justify-between mt-2">
+                          {item.giftOf ? (
+                            <span className="text-xs font-bold" aria-label={`Quantity ${item.quantity}`}>Qty {item.quantity}</span>
+                          ) : (
                           <div className="flex items-center gap-3 bg-[#F9F9F9] border border-black/[0.05] rounded-md px-2 py-1">
                             <button
                               onClick={() => updateQuantity(uniqueKey, -1)}
@@ -171,6 +178,7 @@ export default function CartDrawer() {
                               <Plus className="w-2 h-2" />
                             </button>
                           </div>
+                          )}
                           <CartLinePrice item={item} line={priceLines[idx]} tone={saleTone} amountClassName="font-bold text-xs sm:text-sm heading-font tracking-tight" />
                         </div>
                       </div>
@@ -184,6 +192,7 @@ export default function CartDrawer() {
             {cartItems.length > 0 && (
               <div className="p-6 space-y-4 bg-white border-t border-black/[0.03]">
                 <SitewideSaleNotice compact />
+                <BogoOffers compact />
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Subtotal</span>

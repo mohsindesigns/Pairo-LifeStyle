@@ -1486,7 +1486,7 @@ export default function CheckoutPage() {
         </button>
       </div>
       {promoError && <p className="text-xs text-red-600 font-bold ml-1 uppercase tracking-wider">{promoError}</p>}
-      {appliedPromo && (
+      {appliedPromo && (discountTotal > 0 || appliedPromo.isAutomatic === false) && (
         <div className="flex items-center justify-between px-3 py-2 bg-[#FAF9F6] border border-neutral-200 rounded-[3px]">
           <span className="text-xs font-bold text-black uppercase tracking-wider">
             {appliedPromo.appliedPromotions?.find((p) => p.isSitewide)

@@ -29,6 +29,24 @@ export function CartLinePrice({ item, line, tone, className = "", amountClassNam
   const total = (Number(item.price) || 0) * qty;
   const compare = Number(item.compareAtPrice);
   const regularTotal = Number.isFinite(compare) && compare > Number(item.price) ? compare * qty : null;
+  // A line the discount takes entirely (a BOGO free item or free gift): its price struck, "Free — Buy 2 get 1 free".
+  if (line?.final === 0 && line.discount > 0) {
+    return (
+      <div className={`flex flex-col ${align === "right" ? "items-end text-right" : "items-start text-left"} ${className}`}>
+        <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>
+          <span className="text-[11px] font-medium text-black/40 line-through font-mono">
+            <span className="sr-only">Regular price </span>${formatMoney(regularTotal ?? total)}
+          </span>
+          <span className={amountClassName} style={{ color: tone?.text }}>Free</span>
+        </div>
+        {line.labels.length > 0 && (
+          <span className="text-[10px] font-bold tracking-wide mt-0.5" style={{ color: tone?.text }}>
+            Free {"—"} {line.labels.join(" + ")}
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col ${align === "right" ? "items-end text-right" : "items-start text-left"} ${className}`}>
       <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>

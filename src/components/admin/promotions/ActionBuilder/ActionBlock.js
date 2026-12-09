@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Trash2, X } from 'lucide-react';
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { normalizeBogoConfig, bogoSummary, bogoExample, isBogoConfigured } from "@/lib/bogo";
 
 const MultiSelect = ({ selectedIds = [], options = [], onChange, placeholder = "Select item...", label }) => {
   const handleAdd = (id) => {
@@ -102,13 +103,6 @@ export default function ActionBlock({ action, index, onUpdate, onRemove, catalog
         { value: 'collection', label: 'Specific Collections' },
       ];
 
-  const bxgyTargetTypes = [
-    { value: 'product', label: 'Specific Products' },
-    { value: 'category', label: 'Specific Categories' },
-    { value: 'collection', label: 'Specific Collections' },
-    { value: 'all', label: 'Any Product' },
-  ];
-
   // Helper to add a new quantity break tier
   const handleAddTier = () => {
     const tiers = action.quantityTiers ? [...action.quantityTiers] : [];
@@ -191,124 +185,9 @@ export default function ActionBlock({ action, index, onUpdate, onRemove, catalog
           )}
         </div>
 
-        {/* BOGO (Buy X Get Y) UPGRADED BLOCK */}
+        {/* BOGO (Buy X Get Y): rules in src/lib/bogo.js, which also words the live summary below */}
         {action.type === 'bxgy' && (
-          <div className="flex flex-col gap-3">
-            {/* Buy X Section */}
-            <Group title="When the customer buys">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Field label="Quantity">
-                  <input
-                    type="number"
-                    value={action.bxgyConfig?.buyQty || 1}
-                    onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, buyQty: parseInt(e.target.value) || 1 })}
-                    className="wp-input wp-full"
-                  />
-                </Field>
-                <Field label="From" className="sm:col-span-2">
-                  <ThemedSelect
-                    value={action.bxgyConfig?.buyType || 'product'}
-                    onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, buyType: e.target.value, buyTargetIds: [] })}
-                    className="wp-select wp-full"
-                  >
-                    {bxgyTargetTypes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </ThemedSelect>
-                </Field>
-              </div>
-              {action.bxgyConfig?.buyType !== 'all' && (
-                <div className="min-w-0">
-                  <span className="wp-label">Qualifying buy targets</span>
-                  <MultiSelect
-                    selectedIds={action.bxgyConfig?.buyTargetIds || []}
-                    options={action.bxgyConfig?.buyType === 'product' ? products : action.bxgyConfig?.buyType === 'category' ? categories : collections}
-                    onChange={(vals) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, buyTargetIds: vals })}
-                    placeholder={`Choose Buy ${action.bxgyConfig?.buyType === 'product' ? 'Products' : action.bxgyConfig?.buyType === 'category' ? 'Categories' : 'Collections'}...`}
-                    label="Add a qualifying buy target"
-                  />
-                </div>
-              )}
-            </Group>
-
-            {/* Get Y Section */}
-            <Group title="They get">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Field label="Quantity">
-                  <input
-                    type="number"
-                    value={action.bxgyConfig?.getQty || 1}
-                    onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, getQty: parseInt(e.target.value) || 1 })}
-                    className="wp-input wp-full"
-                  />
-                </Field>
-                <Field label="From" className="sm:col-span-2">
-                  <ThemedSelect
-                    value={action.bxgyConfig?.getType || 'product'}
-                    onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, getType: e.target.value, getTargetIds: [] })}
-                    className="wp-select wp-full"
-                  >
-                    {bxgyTargetTypes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </ThemedSelect>
-                </Field>
-              </div>
-              {action.bxgyConfig?.getType !== 'all' && (
-                <div className="min-w-0">
-                  <span className="wp-label">Qualifying get targets</span>
-                  <MultiSelect
-                    selectedIds={action.bxgyConfig?.getTargetIds || []}
-                    options={action.bxgyConfig?.getType === 'product' ? products : action.bxgyConfig?.getType === 'category' ? categories : collections}
-                    onChange={(vals) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, getTargetIds: vals })}
-                    placeholder={`Choose Get ${action.bxgyConfig?.getType === 'product' ? 'Products' : action.bxgyConfig?.getType === 'category' ? 'Categories' : 'Collections'}...`}
-                    label="Add a qualifying get target"
-                  />
-                </div>
-              )}
-
-              {/* Discount Applied on Y */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Discount on the Y items">
-                  <ThemedSelect
-                    value={action.bxgyConfig?.discountType || 'free'}
-                    onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, discountType: e.target.value })}
-                    className="wp-select wp-full"
-                  >
-                    <option value="free">Free (100% off)</option>
-                    <option value="percentage">Percentage Discount</option>
-                    <option value="fixed">Fixed Price Discount</option>
-                  </ThemedSelect>
-                </Field>
-                {action.bxgyConfig?.discountType !== 'free' && (
-                  <Field label="Value">
-                    <input
-                      type="number"
-                      value={action.bxgyConfig?.discountValue || 0}
-                      onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, discountValue: parseFloat(e.target.value) || 0 })}
-                      className="wp-input wp-full"
-                    />
-                  </Field>
-                )}
-              </div>
-            </Group>
-
-            {/* Same Product & Cheapest Options */}
-            <div className="flex flex-col gap-1">
-              <label className="wp-check">
-                <input
-                  type="checkbox"
-                  checked={action.bxgyConfig?.mustBeSameProduct || false}
-                  onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, mustBeSameProduct: e.target.checked })}
-                />
-                <span>Must be same product (Buy X and Get Y of same product ID)</span>
-              </label>
-              <label className="wp-check">
-                <input
-                  type="checkbox"
-                  checked={action.bxgyConfig?.useCheapest !== false}
-                  onChange={(e) => onUpdate(index, 'bxgyConfig', { ...action.bxgyConfig, useCheapest: e.target.checked })}
-                />
-                <span>Cheapest item gets discounted first</span>
-              </label>
-            </div>
-          </div>
+          <BogoSettings action={action} index={index} onUpdate={onUpdate} products={products} categories={categories} collections={collections} />
         )}
 
         {/* QUANTITY TIER BLOCK */}
@@ -489,6 +368,257 @@ export default function ActionBlock({ action, index, onUpdate, onRemove, catalog
             )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Buy X Get Y
+
+const poolOptions = { product: 'products', category: 'categories', collection: 'collections' };
+const poolNouns = { product: 'products', category: 'categories', collection: 'collections' };
+const optionalNumber = (v) => (v === '' || v === null || v === undefined ? null : Math.max(0, Number(v) || 0));
+
+function BogoSettings({ action, index, onUpdate, products, categories, collections }) {
+  const raw = action.bxgyConfig || {};
+  const cfg = normalizeBogoConfig(raw);
+  const set = (patch) => onUpdate(index, 'bxgyConfig', { ...raw, ...patch });
+  const catalog = { products, categories, collections };
+  const listFor = (type) => catalog[poolOptions[type]] || [];
+  const names = useMemo(() => {
+    const byId = (list) => Object.fromEntries((list || []).map((x) => [String(x._id || x.id), x.name]));
+    return { products: byId(products), categories: byId(categories), collections: byId(collections) };
+  }, [products, categories, collections]);
+  const summary = bogoSummary(cfg, names);
+  const example = bogoExample(cfg, products, names);
+  const mode = cfg.mode;
+  const buyType = raw.buyType || 'product';
+  const getType = raw.getType || 'product';
+
+  const chooseMode = (next) => {
+    if (next === mode) return;
+    if (next === 'gift') set({ getMode: 'gift', getType: 'product', getTargetIds: [], mustBeSameProduct: false });
+    // "Any item from": start from the buy pool (the usual "buy 2 get the cheapest of 3 free").
+    else set({ getMode: 'any', getType: buyType, getTargetIds: [...(raw.buyTargetIds || [])] });
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Group title="When the customer buys">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Field label="Quantity">
+            <input
+              type="number"
+              min="1"
+              value={raw.buyQty || 1}
+              onChange={(e) => set({ buyQty: Math.max(1, parseInt(e.target.value) || 1) })}
+              className="wp-input wp-full"
+            />
+          </Field>
+          <Field label="From" className="sm:col-span-2">
+            <ThemedSelect
+              value={buyType}
+              onChange={(e) => set({ buyType: e.target.value, buyTargetIds: [] })}
+              className="wp-select wp-full"
+            >
+              <option value="product">Specific products</option>
+              <option value="category">Specific categories</option>
+              <option value="collection">Specific collections</option>
+              <option value="all">Any product (the whole store)</option>
+            </ThemedSelect>
+          </Field>
+        </div>
+        {buyType !== 'all' && (
+          <div className="min-w-0">
+            <span className="wp-label">Qualifying {poolNouns[buyType]}</span>
+            <MultiSelect
+              selectedIds={raw.buyTargetIds || []}
+              options={listFor(buyType)}
+              onChange={(vals) => set({ buyTargetIds: vals })}
+              placeholder={`Choose ${poolNouns[buyType]}...`}
+              label={`Add a qualifying ${buyType}`}
+            />
+          </div>
+        )}
+      </Group>
+
+      <Group title="What the customer gets">
+        <div className="flex flex-col gap-1" role="radiogroup" aria-label="What the customer gets">
+          <label className="wp-check">
+            <input type="radio" name={`bogo-mode-${index}`} checked={mode === 'any'} onChange={() => chooseMode('any')} />
+            <span>Any item from these products / categories / collections / the whole store</span>
+          </label>
+          <label className="wp-check">
+            <input type="radio" name={`bogo-mode-${index}`} checked={mode === 'gift'} onChange={() => chooseMode('gift')} />
+            <span>A specific gift product</span>
+          </label>
+        </div>
+
+        {mode === 'gift' ? (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Gifts per offer">
+                <input
+                  type="number"
+                  min="1"
+                  value={raw.getQty || 1}
+                  onChange={(e) => set({ getQty: Math.max(1, parseInt(e.target.value) || 1) })}
+                  className="wp-input wp-full"
+                />
+              </Field>
+              <div className="min-w-0 sm:col-span-2">
+                <span className="wp-label">Gift product</span>
+                <MultiSelect
+                  selectedIds={raw.getTargetIds || []}
+                  options={products}
+                  onChange={(vals) => set({ getTargetIds: vals })}
+                  placeholder="Choose the gift product..."
+                  label="Add a gift product"
+                />
+              </div>
+            </div>
+            <p className="wp-desc">
+              Once the cart meets the buy requirement, the cart and the cart drawer offer the gift and the shopper picks its size.
+              A gift with no sizes to choose is added automatically (the shopper can remove it). If the gift is already in the cart,
+              that item is the free one. If the cart stops qualifying, a gift the store added is taken out again; a gift the shopper
+              added themselves goes back to its normal price.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Quantity free">
+                <input
+                  type="number"
+                  min="1"
+                  value={raw.getQty || 1}
+                  onChange={(e) => set({ getQty: Math.max(1, parseInt(e.target.value) || 1) })}
+                  className="wp-input wp-full"
+                />
+              </Field>
+              <Field label="From" className="sm:col-span-2">
+                <ThemedSelect
+                  value={getType}
+                  onChange={(e) => set({ getType: e.target.value, getTargetIds: [] })}
+                  className="wp-select wp-full"
+                >
+                  <option value="product">Specific products</option>
+                  <option value="category">Specific categories</option>
+                  <option value="collection">Specific collections</option>
+                  <option value="all">Any product (the whole store)</option>
+                </ThemedSelect>
+              </Field>
+            </div>
+            {getType !== 'all' && (
+              <div className="min-w-0">
+                <span className="wp-label">Free item {poolNouns[getType]}</span>
+                <MultiSelect
+                  selectedIds={raw.getTargetIds || []}
+                  options={listFor(getType)}
+                  onChange={(vals) => set({ getTargetIds: vals })}
+                  placeholder={`Choose ${poolNouns[getType]}...`}
+                  label={`Add a free item ${getType}`}
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Which item is free">
+                <ThemedSelect
+                  value={cfg.pick}
+                  onChange={(e) => set({ useCheapest: e.target.value === 'cheapest' })}
+                  className="wp-select wp-full"
+                >
+                  <option value="cheapest">Cheapest item (recommended)</option>
+                  <option value="most_expensive">Most expensive item</option>
+                </ThemedSelect>
+              </Field>
+            </div>
+            <label className="wp-check">
+              <input
+                type="checkbox"
+                checked={!!raw.mustBeSameProduct}
+                onChange={(e) => set({ mustBeSameProduct: e.target.checked })}
+              />
+              <span>Must be the same product (buy 2 of Jacket A, get a 3rd Jacket A free; any size counts)</span>
+            </label>
+            <p className="wp-desc">
+              An item counts either towards the buy quantity or as the free one, never both: with &ldquo;buy 2, get 1&rdquo; the
+              customer needs 3 qualifying items in the cart.
+            </p>
+          </>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Field label="Discount on the free item">
+            <ThemedSelect
+              value={raw.discountType || 'free'}
+              onChange={(e) => set({ discountType: e.target.value, discountValue: e.target.value === 'percentage' ? 50 : e.target.value === 'fixed' ? 10 : 100 })}
+              className="wp-select wp-full"
+            >
+              <option value="free">Free (100% off)</option>
+              <option value="percentage">Percentage off</option>
+              <option value="fixed">Amount off ($)</option>
+            </ThemedSelect>
+          </Field>
+          {raw.discountType && raw.discountType !== 'free' && (
+            <Field label={raw.discountType === 'percentage' ? 'Percent off' : 'Amount off ($)'}>
+              <input
+                type="number"
+                min="0"
+                max={raw.discountType === 'percentage' ? 100 : undefined}
+                value={raw.discountValue ?? 0}
+                onChange={(e) => set({ discountValue: Math.max(0, parseFloat(e.target.value) || 0) })}
+                className="wp-input wp-full"
+              />
+            </Field>
+          )}
+          <Field label="Free item worth up to ($, optional)">
+            <input
+              type="number"
+              min="0"
+              placeholder="No limit"
+              value={raw.maxFreeValue ?? ''}
+              onChange={(e) => set({ maxFreeValue: optionalNumber(e.target.value) })}
+              className="wp-input wp-full"
+            />
+          </Field>
+        </div>
+        <p className="wp-desc" style={{ marginTop: -4 }}>If the free item costs more than this, only this amount is taken off.</p>
+      </Group>
+
+      <Group title="Repeat">
+        <div className="flex flex-col gap-1" role="radiogroup" aria-label="Repeat">
+          <label className="wp-check">
+            <input type="radio" name={`bogo-repeat-${index}`} checked={!cfg.repeat} onChange={() => set({ repeat: false })} />
+            <span>Apply once per order</span>
+          </label>
+          <label className="wp-check">
+            <input type="radio" name={`bogo-repeat-${index}`} checked={cfg.repeat} onChange={() => set({ repeat: true })} />
+            <span>Repeat for every {cfg.mode === 'gift' ? cfg.buyQty : cfg.buyQty + cfg.getQty} items (e.g. {cfg.mode === 'gift' ? `${cfg.buyQty * 2} bought → 2 gifts` : `${(cfg.buyQty + cfg.getQty) * 2} items → ${cfg.getQty * 2} free`})</span>
+          </label>
+        </div>
+        {cfg.repeat && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label="Max free items per order (optional)">
+              <input
+                type="number"
+                min="1"
+                placeholder="No limit"
+                value={raw.maxFreeItems ?? ''}
+                onChange={(e) => set({ maxFreeItems: e.target.value === '' ? null : Math.max(1, parseInt(e.target.value) || 1) })}
+                className="wp-input wp-full"
+              />
+            </Field>
+          </div>
+        )}
+      </Group>
+
+      <div className="wp-notice wp-notice-info" style={{ alignItems: 'flex-start', margin: 0 }} aria-live="polite">
+        <div className="flex flex-col gap-1 min-w-0">
+          <p className="wp-strong" style={{ color: 'var(--wp-text)' }}>{summary}</p>
+          <p>{example ? `Example — ${example}` : 'Choose the qualifying products to see a worked example with real prices.'}</p>
+          {isBogoConfigured(cfg) ? null : <p style={{ color: '#d63638' }}>Choose what the customer buys and what they get, or this offer will never apply.</p>}
+        </div>
       </div>
     </div>
   );
