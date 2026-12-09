@@ -2,7 +2,7 @@
 
 // Small form controls used by the builder's settings panels.
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { COLOR_SWATCHES, isHexColor } from "./blocks";
 import ColorPicker from "@/components/ui/ColorPicker";
@@ -55,11 +55,22 @@ export function Segmented({ options, value, onChange, label, block = true }) {
   );
 }
 
-/** Colour picker: native picker + hex field + brand swatches. `allowEmpty` adds a "default" state. */
+/**
+ * Colour picker: the app's picker + hex field + brand swatches. `allowEmpty` adds a "default" state.
+ * The hex field keeps what is typed locally and passes on complete colours only (#rrggbb as you
+ * type, #rgb when you leave the field), so a half-typed code is never stored or wiped.
+ */
 export function ColorField({ label, value, onChange, hint, emptyLabel = "Default", allowEmpty = false, fallback = "#4A2E1D" }) {
   const id = useId();
+  const [draft, setDraft] = useState(null);
   const current = isHexColor(value) ? value : "";
   const shown = current || fallback;
+  const withHash = (v) => (v.startsWith("#") ? v : `#${v}`);
+  const finish = () => {
+    const v = draft == null ? "" : draft.trim();
+    if (v && isHexColor(withHash(v)) && withHash(v).toLowerCase() !== current.toLowerCase()) onChange(withHash(v));
+    setDraft(null);
+  };
   return (
     <EbField label={label} hint={hint} htmlFor={id}>
       <div className="eb-color">
@@ -74,16 +85,23 @@ export function ColorField({ label, value, onChange, hint, emptyLabel = "Default
           id={id}
           className="eb-input eb-input--mono"
           style={{ textTransform: "none" }}
-          value={current}
+          value={draft ?? current}
           placeholder={allowEmpty ? `${emptyLabel} (${fallback})` : fallback}
           maxLength={7}
           spellCheck={false}
+          autoComplete="off"
           onChange={(e) => {
             const v = e.target.value.trim();
+            if (!/^#?[0-9a-f]{0,6}$/i.test(v)) return;
+            setDraft(v);
             if (!v && allowEmpty) onChange("");
-            else if (/^#?[0-9a-f]{0,6}$/i.test(v)) onChange(v.startsWith("#") ? v : `#${v}`);
+            else if (/^#?[0-9a-f]{6}$/i.test(v)) onChange(withHash(v));
           }}
-          aria-invalid={current === "" && value && !allowEmpty ? true : undefined}
+          onBlur={finish}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") finish();
+          }}
+          aria-invalid={draft == null && current === "" && value && !allowEmpty ? true : undefined}
         />
       </div>
       <div className="eb-swatches" role="group" aria-label={`${label} presets`}>

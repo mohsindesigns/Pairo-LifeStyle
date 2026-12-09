@@ -23,10 +23,11 @@ export default function LayoutWrapper({ children }) {
 
   return (
     <div className="relative w-full overflow-x-clip min-h-screen flex flex-col">
+      {/* First: a sign-up top bar sits in the page flow above the header (popups and slide-ins are fixed). */}
+      <SignupFormsHost />
       <SaleCountdownBar />
       <Navbar />
       <ReferralDiscountPopup />
-      <SignupFormsHost />
       <CartDrawer />
       <FloatingReviews />
       <main className="flex-1 flex flex-col">{children}</main>

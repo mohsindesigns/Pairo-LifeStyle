@@ -34,7 +34,8 @@
 @media (max-width: 640px) { .mkfo-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .mkfo-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .mkfo-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #1d2327; cursor: pointer; }
-.mkfo-check input { accent-color: #2271b1; width: 16px; height: 16px; margin: 0; }
+/* Only the tick boxes and radios: the number boxes inside a choice ("After [5] seconds") keep their width. */
+.mkfo-check input[type="checkbox"], .mkfo-check input[type="radio"] { accent-color: #2271b1; width: 16px; height: 16px; margin: 0; }
 .mkfo-check--locked { color: #646970; cursor: default; }
 .mkfo-radio-list { display: flex; flex-direction: column; gap: 8px; }
 .mkfo-inline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -88,7 +89,6 @@
 .mkfo-stage--slidein { align-items: flex-end; justify-content: flex-end; }
 .mkfo-frame { width: 100%; transition: max-width .2s ease; }
 .mkfo-frame--mobile { max-width: 360px; }
-.mkfo-frame--slidein { max-width: 360px; }
 .mkfo-frame--footer { background: #000; padding: 18px; }
 
 /* colour input */

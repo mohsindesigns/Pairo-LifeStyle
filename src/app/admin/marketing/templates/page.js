@@ -37,20 +37,25 @@ function pump(api) {
       body: { blocks: job.t.blocks, design: job.t.design, subject: job.t.subject, preheader: job.t.preheader, preview: true },
     })
       .then((d) => job.resolve(d.html || ""))
-      .catch(() => job.resolve(""))
+      .catch(() => {
+        // Not cached: the next look at this template tries again.
+        htmlCache.delete(job.key);
+        job.resolve("");
+      })
       .finally(() => {
         running -= 1;
         pump(api);
       });
   }
 }
+/** The template's preview HTML, or "" when it could not be rendered. */
 function renderThumb(api, t) {
   const key = `${t.id}:${t.updatedAt}`;
   if (!htmlCache.has(key)) {
     htmlCache.set(
       key,
       new Promise((resolve) => {
-        queue.push({ t, resolve });
+        queue.push({ t, key, resolve });
         pump(api);
       })
     );
@@ -61,7 +66,7 @@ function renderThumb(api, t) {
 function Thumb({ t, height = 300 }) {
   const api = useApi();
   const ref = useRef(null);
-  const [html, setHtml] = useState("");
+  const [html, setHtml] = useState(null); // null while loading, "" when the preview failed
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -85,7 +90,13 @@ function Thumb({ t, height = 300 }) {
   }, [api, t]);
   return (
     <div ref={ref} className="tpl-thumb" style={{ height }}>
-      {html ? <EmailPreviewFrame html={html} frameWidth={680} height={height} title={`${t.name} preview`} /> : <Skeleton height={height} radius={0} />}
+      {html ? (
+        <EmailPreviewFrame html={html} frameWidth={680} height={height} title={`${t.name} preview`} />
+      ) : html === "" ? (
+        <span className="tpl-thumb-empty">No preview</span>
+      ) : (
+        <Skeleton height={height} radius={0} />
+      )}
     </div>
   );
 }
@@ -103,7 +114,7 @@ export default function TemplatesPage() {
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [previewing, setPreviewing] = useState(null);
-  const [previewHtml, setPreviewHtml] = useState("");
+  const [previewHtml, setPreviewHtml] = useState(null); // null while loading, "" when it failed
   const [previewDevice, setPreviewDevice] = useState("desktop");
   const [creating, setCreating] = useState(false);
   const firstLoad = useRef(true);
@@ -191,11 +202,14 @@ export default function TemplatesPage() {
     }
   };
 
+  // The latest preview asked for wins (a slow render must not replace a newer one).
+  const previewFor = useRef(null);
   const openPreview = async (t) => {
+    previewFor.current = t.id;
     setPreviewing(t);
-    setPreviewHtml("");
+    setPreviewHtml(null);
     const html = await renderThumb(api, t);
-    setPreviewHtml(html);
+    if (previewFor.current === t.id) setPreviewHtml(html);
   };
 
   const columns = [
@@ -362,12 +376,15 @@ export default function TemplatesPage() {
 
       <Modal
         open={Boolean(previewing)}
-        onClose={() => setPreviewing(null)}
+        onClose={() => {
+          previewFor.current = null;
+          setPreviewing(null);
+        }}
         title={previewing ? previewing.name : ""}
         size="xl"
         footer={
           <>
-            <div className="eb-seg" role="group" aria-label="Preview size" style={{ marginRight: "auto" }}>
+            <div className="eb eb-seg" role="group" aria-label="Preview size" style={{ marginRight: "auto" }}>
               <button type="button" className="eb-seg-btn" aria-pressed={previewDevice === "desktop"} onClick={() => setPreviewDevice("desktop")}>
                 <Monitor aria-hidden="true" /> Desktop
               </button>
@@ -375,7 +392,14 @@ export default function TemplatesPage() {
                 <Smartphone aria-hidden="true" /> Mobile
               </button>
             </div>
-            <Button onClick={() => setPreviewing(null)}>Close</Button>
+            <Button
+              onClick={() => {
+                previewFor.current = null;
+                setPreviewing(null);
+              }}
+            >
+              Close
+            </Button>
             {previewing && (
               <Button variant="primary" loading={busyId === previewing.id} onClick={() => copyTemplate(previewing)}>
                 Use template
@@ -394,6 +418,10 @@ export default function TemplatesPage() {
             <div className="tpl-preview-frame" style={{ maxWidth: previewDevice === "mobile" ? 375 : 680 }}>
               {previewHtml ? (
                 <EmailPreviewFrame key={previewDevice} html={previewHtml} frameWidth={previewDevice === "mobile" ? 375 : 680} autoHeight title={`${previewing.name} preview`} />
+              ) : previewHtml === "" ? (
+                <Notice tone="danger" title="The preview could not be loaded." action={<Button size="sm" onClick={() => openPreview(previewing)}>Retry</Button>}>
+                  Check your connection and try again.
+                </Notice>
               ) : (
                 <Skeleton height={480} />
               )}

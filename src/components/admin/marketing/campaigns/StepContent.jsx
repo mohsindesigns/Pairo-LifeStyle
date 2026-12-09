@@ -50,7 +50,14 @@ function TemplateCard({ tpl, onPick, selected }) {
   return (
     <button type="button" className="mkc-tpl" onClick={() => onPick(tpl)} aria-pressed={selected || undefined}>
       <span className="mkc-tpl-thumb" aria-hidden="true">
-        {tpl.thumbnail ? <img src={tpl.thumbnail} alt="" loading="lazy" /> : tpl.blank ? <FilePlus2 /> : <LiveThumb tpl={tpl} />}
+        {tpl.thumbnail ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a saved thumbnail URL; image optimisation is off site-wide
+          <img src={tpl.thumbnail} alt="" loading="lazy" />
+        ) : tpl.blank ? (
+          <FilePlus2 />
+        ) : (
+          <LiveThumb tpl={tpl} />
+        )}
       </span>
       <span className="mkc-tpl-meta">
         <span className="mkc-tpl-name">{tpl.name}</span>

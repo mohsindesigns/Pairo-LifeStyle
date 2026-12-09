@@ -55,27 +55,42 @@ export async function ensureLegacyPopupMigrated(config) {
 
 // ── storefront shape ───────────────────────────────────────────────────────────────────────────
 
+/** Whether signing up can give a code: a chosen coupon, or a personal code worth something. */
+export function formHasReward(form) {
+  const r = form?.afterSignup?.reward || {};
+  if (r.mode === "coupon") return Boolean(r.couponId);
+  if (r.mode === "personal") return Number(r.personal?.amount) > 0;
+  return false;
+}
+
 /** What the shop may see of a form: no lists, tags, automations, team emails or coupon ids. */
 export function publicForm(doc) {
   if (!doc) return null;
   const a = doc.afterSignup || {};
+  const kind = doc.kind || "signup";
+  // An announcement always shows its visual content; the drag & drop / HTML content it keeps for
+  // when it is a sign-up form again is not sent.
+  const mode = kind === "announcement" ? "visual" : doc.contentMode || "visual";
+  const updated = doc.updatedAt ? new Date(doc.updatedAt) : null;
   return {
     _id: String(doc._id),
     name: doc.name,
     status: doc.status,
     type: doc.type,
-    kind: doc.kind || "signup",
-    contentMode: doc.contentMode || "visual",
+    kind,
+    contentMode: mode,
     visual: doc.visual || {},
     announcement: doc.announcement || {},
-    html: doc.contentMode === "html" ? sanitizeFormHtml(doc.html || "") : "",
-    blocks: doc.contentMode === "blocks" ? normalizeFormBlocks(doc.blocks) : null,
+    html: mode === "html" ? sanitizeFormHtml(doc.html || "") : "",
+    blocks: mode === "blocks" ? normalizeFormBlocks(doc.blocks) : null,
     rules: doc.rules || {},
     afterSignup: {
       success: a.success || {},
       doubleOptIn: Boolean(a.doubleOptIn),
-      hasReward: Boolean(a.reward && a.reward.mode && a.reward.mode !== "none"),
+      hasReward: formHasReward(doc),
     },
+    // Breaks priority ties on the storefront: the most recently saved form wins (rules.js).
+    updatedAt: updated && !Number.isNaN(updated.getTime()) ? updated.toISOString() : null,
   };
 }
 
@@ -177,6 +192,25 @@ export function readConfirmToken(token, now = Date.now()) {
   }
 }
 
+/**
+ * Where a confirmed double opt-in sign-up is sent when the form redirects: a page of this shop only
+ * ("/welcome", never "//other.site"), percent-encoded for the Location header, with the reward code
+ * as ?code= (as the form itself does after a sign-up). "" when the address is not a shop page.
+ */
+export function confirmRedirectPath(redirectUrl, code = "") {
+  const value = String(redirectUrl || "").trim();
+  if (!value.startsWith("/")) return "";
+  const BASE = "https://shop.invalid";
+  try {
+    const u = new URL(value, BASE);
+    if (u.origin !== BASE) return ""; // "//other.site", "/\other.site"
+    if (code) u.searchParams.set("code", code);
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return "";
+  }
+}
+
 export function storeBaseUrl() {
   return String(process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || "https://pairolifestyle.com").replace(/\/+$/, "");
 }
@@ -235,6 +269,8 @@ export async function rewardCodeFor(form, { email, firstName, previousCode } = {
     return c.code;
   }
   if (reward.mode === "personal") {
+    // A 0 % / 0 off code is worth nothing: none is made (the form then shows no code).
+    if (!(Number(reward.personal?.amount) > 0)) return "";
     if (previousCode) {
       const still = await Discount.exists({ code: previousCode, source: SIGNUP_CODE_SOURCE, isActive: true, isDeleted: { $ne: true } });
       if (still) return previousCode;

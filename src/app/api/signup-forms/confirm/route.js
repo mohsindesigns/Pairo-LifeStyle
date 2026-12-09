@@ -6,6 +6,7 @@ import {
   FormSignup,
   afterSignupTasks,
   bumpFormStat,
+  confirmRedirectPath,
   loadForm,
   readConfirmToken,
   rewardCodeFor,
@@ -43,9 +44,15 @@ export async function GET(req) {
 
     let done = signup;
     if (signup.status === "pending") {
+      // Someone who already subscribed through this form keeps the code they were given (no new
+      // personal code per confirmation) and is counted once, as without double opt-in.
+      const previous = await FormSignup.findOne({ formId: signup.formId, email: signup.email, status: "subscribed", _id: { $ne: signup._id } })
+        .sort({ createdAt: -1 })
+        .select("rewardCode")
+        .lean();
       let rewardCode = "";
       try {
-        rewardCode = await rewardCodeFor(form, { email: signup.email, firstName: signup.firstName });
+        rewardCode = await rewardCodeFor(form, { email: signup.email, firstName: signup.firstName, previousCode: previous?.rewardCode });
       } catch (err) {
         console.error("[signup-forms] reward code failed:", err?.message || err);
       }
@@ -53,11 +60,11 @@ export async function GET(req) {
       const updated = await FormSignup.findOneAndUpdate(
         { _id: signup._id, status: "pending" },
         { $set: { status: "subscribed", confirmedAt: new Date(), rewardCode } },
-        { new: true }
+        { returnDocument: "after" }
       ).lean();
       if (updated) {
         done = updated;
-        await bumpFormStat(form._id, "signups");
+        if (!previous) await bumpFormStat(form._id, "signups");
         const existing = await Submission.exists({ email: signup.email, sourceForm: "Email Subscriber", isDeleted: false });
         if (!existing) {
           await Submission.create({
@@ -78,8 +85,10 @@ export async function GET(req) {
     }
 
     const success = form.afterSignup?.success || {};
-    if (success.mode === "redirect" && success.redirectUrl && success.redirectUrl.startsWith("/")) {
-      return new Response(null, { status: 303, headers: { Location: success.redirectUrl, "Cache-Control": "no-store" } });
+    // A shop page only; the code goes along as ?code= (the visitor sees it nowhere else).
+    const target = success.mode === "redirect" ? confirmRedirectPath(success.redirectUrl, done.rewardCode) : "";
+    if (target) {
+      return new Response(null, { status: 303, headers: { Location: target, "Cache-Control": "no-store" } });
     }
     const title = String(success.title || "").trim() || "You're subscribed";
     const text = String(success.text || "").trim() || "Thanks for confirming. Watch your inbox for our next email.";

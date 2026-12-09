@@ -26,7 +26,8 @@ export default function FormBlockBuilder({ form, value, onChange }) {
   const builderValue = useMemo(() => ({ design, form: content.form, success: content.success }), [design, content.form, content.success]);
   const cleanDesign = useMemo(() => normalizeFormDesign(design), [design]);
   const validate = useCallback((blocks) => validateFormBlockList(blocks, state, cleanDesign), [state, cleanDesign]);
-  const remote = useMemo(() => ({ design: cleanDesign }), [cleanDesign]);
+  // What block settings read besides the block: the design (inherited colours) and the form type.
+  const remote = useMemo(() => ({ design: cleanDesign, formType: form.type || "popup" }), [cleanDesign, form.type]);
   // Only what the canvas renderer reads from the form (not its rules or name edits).
   const canvasForm = useMemo(
     () => ({ _id: form._id, name: form.name, type: form.type, kind: "signup", afterSignup: form.afterSignup }),

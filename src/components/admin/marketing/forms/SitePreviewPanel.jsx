@@ -14,7 +14,17 @@ export default function SitePreviewPanel({ form, onClose }) {
   const [src, setSrc] = useState(`${firstPath}?pf_preview=1`);
   const [device, setDevice] = useState("desktop");
   const frame = useRef(null);
+  const closeRef = useRef(null);
   const formRef = useRef(form);
+
+  // A dialog: focus moves into it, and back to what had it (the "Preview on site" button) after.
+  useEffect(() => {
+    const before = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (before && typeof before.focus === "function" && document.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     formRef.current = form;
   }, [form]);
@@ -69,7 +79,7 @@ export default function SitePreviewPanel({ form, onClose }) {
             ))}
           </span>
           <Button size="sm" onClick={send}>Show again</Button>
-          <button type="button" className="mk-iconbtn" aria-label="Close preview" onClick={onClose}>
+          <button ref={closeRef} type="button" className="mk-iconbtn" aria-label="Close preview" onClick={onClose}>
             <X aria-hidden="true" />
           </button>
         </div>

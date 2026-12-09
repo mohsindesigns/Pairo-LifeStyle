@@ -38,10 +38,11 @@ export async function PUT(req, { params }) {
     const body = await req.json().catch(() => null);
     const input = readFormInput(body, doc);
     const updated = await SignupForm.findOneAndUpdate(
-      { _id: doc._id },
+      { _id: doc._id, isDeleted: { $ne: true } },
       { $set: { ...input, updatedBy: auth.staffId || null } },
-      { new: true }
+      { returnDocument: "after" }
     ).lean();
+    if (!updated) return jsonError("This form was deleted while you were editing it.", 404);
     refreshStorefront();
     const stats = await statsByForm(30);
     return NextResponse.json({ success: true, form: shapeForm(updated, stats) });

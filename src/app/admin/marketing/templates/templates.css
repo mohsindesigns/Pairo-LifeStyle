@@ -7,6 +7,10 @@
 .tpl-thumb-btn--row { width: 90px; }
 .tpl-thumb-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px #2271b1; }
 .tpl-thumb { position: relative; overflow: hidden; }
+.tpl-thumb .tpl-thumb-empty.tpl-thumb-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 4px;
+  font-size: 11px; line-height: 1.3; color: #8c8f94; text-align: center;
+}
 .tpl-name-btn.tpl-name-btn { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #2271b1; cursor: pointer; text-align: left; }
 .tpl-name-btn.tpl-name-btn:hover { color: #135e96; }
 

@@ -21,6 +21,8 @@ const WEIGHTS = [
 ];
 
 const designOf = (remote) => ({ ...FORM_DESIGN_DEFAULTS, ...(remote?.design || {}) });
+// Form types without a close: the shop hides "Close the form" buttons there.
+const CANNOT_CLOSE = ["footer", "section"];
 
 function Align({ p, patch, fallback = "center" }) {
   return (
@@ -209,6 +211,9 @@ export default function FormBlockFields({ block, patch, issues, remote, nested =
             />
           </EbField>
           {(p.action || "link") === "link" && <LinkInput value={p.url} onChange={(v) => patch({ url: v }, "url")} issues={fieldIssues(issues, "url")} hint="A page such as /shop, or a full address." />}
+          {p.action === "close" && CANNOT_CLOSE.includes(remote?.formType) && (
+            <Callout icon={Info}>Footer and page-section forms can&apos;t be closed, so this button is hidden there.</Callout>
+          )}
           <EbField label="Style">
             <Segmented
               label="Button style"

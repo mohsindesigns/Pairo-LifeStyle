@@ -169,12 +169,15 @@ export function blankForm(type = "popup") {
 
 const str = (v, max = 500) => String(v ?? "").trim().slice(0, max);
 const bool = (v) => v === true || v === "true";
+/** A number from the editor, clamped. A cleared box ("") or null keeps `fallback` (the saved value): Number() would read them as 0. */
 const num = (v, min, max, fallback) => {
+  if (v === null || v === undefined || typeof v === "boolean" || typeof v === "object" || (typeof v === "string" && !v.trim())) return fallback;
   const n = Number(v);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
 };
 const pick = (v, allowed, fallback) => (allowed.includes(v) ? v : fallback);
+const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const color = (v, fallback) => (HEX.test(String(v || "").trim()) ? String(v).trim() : fallback);
 const date = (v) => {
@@ -224,13 +227,30 @@ export function parseUtmRule(raw) {
  */
 export function normalizeFormInput(input = {}, base = blankForm(input?.type)) {
   const i = input || {};
-  const type = pick(i.type, FORM_TYPE_IDS, base.type);
+  const b = obj(base);
+  const type = pick(i.type, FORM_TYPE_IDS, pick(b.type, FORM_TYPE_IDS, "popup"));
+  // Fallbacks come from `base` (on an update: the saved form), completed from a blank form so a
+  // saved form missing a section can still be saved (instead of failing on br.trigger.x).
+  const blank = blankForm(type);
   const v = i.visual || {};
-  const bv = base.visual;
+  const bv = { ...blank.visual, ...obj(b.visual) };
   const r = i.rules || {};
-  const br = base.rules;
+  const rb = obj(b.rules);
+  const br = {
+    ...blank.rules,
+    ...rb,
+    pages: { ...blank.rules.pages, ...obj(rb.pages) },
+    trigger: { ...blank.rules.trigger, ...obj(rb.trigger) },
+    audience: { ...blank.rules.audience, ...obj(rb.audience) },
+    frequency: { ...blank.rules.frequency, ...obj(rb.frequency) },
+  };
   const a = i.afterSignup || {};
-  const ba = base.afterSignup;
+  const ab = obj(b.afterSignup);
+  const ba = {
+    ...blank.afterSignup,
+    ...ab,
+    reward: { ...blank.afterSignup.reward, ...obj(ab.reward), personal: { ...blank.afterSignup.reward.personal, ...obj(obj(ab.reward).personal) } },
+  };
   const style = v.style || {};
   const aud = r.audience || {};
   const trig = r.trigger || {};
@@ -241,11 +261,13 @@ export function normalizeFormInput(input = {}, base = blankForm(input?.type)) {
   const kind = type === "popup" || type === "slidein" || type === "topbar" ? pick(i.kind, ["signup", "announcement"], "signup") : "signup";
 
   return {
-    name: str(i.name, 120) || base.name,
-    status: pick(i.status, ["live", "draft"], base.status),
+    name: str(i.name, 120) || str(b.name, 120),
+    status: pick(i.status, ["live", "draft"], pick(b.status, ["live", "draft"], "draft")),
     type,
     kind,
-    contentMode: kind === "announcement" ? "visual" : pick(i.contentMode, CONTENT_MODES, base.contentMode),
+    // Kept for announcements too (they always show the visual content): switching back to a sign-up
+    // form then reopens the drag & drop or HTML content the form had.
+    contentMode: pick(i.contentMode, CONTENT_MODES, pick(b.contentMode, CONTENT_MODES, blank.contentMode)),
     // Kept whichever mode is active, so switching modes never loses the other mode's content.
     blocks: i.blocks && typeof i.blocks === "object" ? normalizeFormBlocks(i.blocks) : null,
     visual: {
@@ -436,6 +458,7 @@ const TEMPLATE_CSS = `<style>
   .pf button[type=submit] { height: 44px; border: 0; border-radius: 10px; background: #000; color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; cursor: pointer; }
   .pf small { font-size: 11px; color: #737373; }
   @media (max-width: 640px) { .pf { flex-direction: column; } .pf-img { min-height: 160px; } }
+  @container (max-width: 640px) { .pf { flex-direction: column; } .pf-img { min-height: 160px; } }
 </style>`;
 
 export const HTML_TEMPLATES = [

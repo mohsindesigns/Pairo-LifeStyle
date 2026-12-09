@@ -199,7 +199,8 @@ export default function AfterTab({ form, set, options }) {
           </label>
           {a.doubleOptIn && (
             <p className="mk-field-hint" style={{ margin: "-8px 0 0 22px" }}>
-              The form then says “check your inbox”. Lists, tags, automation and the reward code happen when they confirm; the link works for 7 days.
+              The form then says “check your inbox”. Lists, tags, automation and the reward code happen when they confirm; the link works for 7 days. It needs email sending
+              (SMTP) set up, see Marketing › Settings: without it, visitors get an error message instead of the confirm email.
             </p>
           )}
           <div className="mk-field">

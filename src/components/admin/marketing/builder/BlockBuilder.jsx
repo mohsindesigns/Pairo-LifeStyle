@@ -49,6 +49,9 @@ function collision(args) {
   return pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id === "canvas") });
 }
 
+// Where the drag started, plus dnd-kit's delta. Only a fallback: the delta includes the scrolling
+// of the dragged element's own containers (the canvas, for a block dragged on it), so while a
+// drag runs the real pointer position is tracked instead.
 function pointerOf(event) {
   const a = event.activatorEvent;
   const x = (a?.clientX ?? a?.touches?.[0]?.clientX ?? 0) + (event.delta?.x || 0);
@@ -99,6 +102,7 @@ export default function BlockBuilder({
   const [leftTab, setLeftTab] = useState("blocks");
   const [rightTab, setRightTab] = useState("design");
   const [pane, setPane] = useState("canvas");
+  const [size, setSize] = useState("wide");
   const [drag, setDrag] = useState(null);
   const [dropIndex, setDropIndex] = useState(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
@@ -106,6 +110,11 @@ export default function BlockBuilder({
   const rootRef = useRef(null);
   const issuesRef = useRef(null);
   const dropRef = useRef(null);
+  // What is being dragged, as it was when the drag started (dnd-kit clears active.data when the
+  // dragged element unmounts), and the pointer's latest position.
+  const dragRef = useRef(null);
+  const pointerRef = useRef(null);
+  const handledKeys = useRef(typeof WeakSet === "undefined" ? null : new WeakSet());
 
   const movable = useMemo(() => blocks.filter((b) => !isPinned(b)), [blocks, isPinned]);
   const pinned = useMemo(() => blocks.filter((b) => isPinned(b)), [blocks, isPinned]);
@@ -205,7 +214,29 @@ export default function BlockBuilder({
   };
 
   // ── keyboard ──
+  // Where a key event comes from: the canvas (including the email iframe) and the layers list
+  // act on the selected block; the settings pane, top bar and library only get undo / redo; and
+  // dialogs or pickers opened from the builder (React portals, outside it in the page) get
+  // nothing, so Backspace in a picker or Escape closing it never deletes or deselects a block.
+  const zoneOf = (target) => {
+    const root = rootRef.current;
+    if (!target || !root) return "none";
+    if (target.ownerDocument && target.ownerDocument !== root.ownerDocument) return "canvas";
+    if (!root.contains(target)) return target === root.ownerDocument.body || target === root.ownerDocument.documentElement ? "page" : "outside";
+    if (target.closest(".eb-pane--center")) return "canvas";
+    if (target.closest(".eb-layers")) return "layers";
+    return "panel";
+  };
   const handleKey = (e) => {
+    // The same key press can arrive twice (a surface forwards it and it also bubbles here).
+    const native = e.nativeEvent || e;
+    if (handledKeys.current) {
+      if (handledKeys.current.has(native)) return;
+      handledKeys.current.add(native);
+    }
+    if (e.defaultPrevented) return;
+    const zone = zoneOf(e.target);
+    if (zone === "outside") return;
     const typing = isTyping(e.target);
     const mod = e.ctrlKey || e.metaKey;
     const key = String(e.key || "").toLowerCase();
@@ -222,7 +253,7 @@ export default function BlockBuilder({
       redo();
       return;
     }
-    if (typing || !selected) return;
+    if (typing || !selected || (zone !== "canvas" && zone !== "layers")) return;
     const locked = isPinned(selected);
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
@@ -270,6 +301,20 @@ export default function BlockBuilder({
     return () => document.removeEventListener("keydown", onDoc);
   }, []);
 
+  // The layout follows the builder's own width, not the window's (the admin menu and page padding
+  // take room): narrower than 900 px the panes become tabs, below 1180 px the side panes slim down.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0].contentRect.width;
+      const next = w < 900 ? "narrow" : w < 1180 ? "compact" : "wide";
+      setSize((s) => (s === next ? s : next));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   // Fill the viewport below the builder's top edge (unless a height is given).
   useEffect(() => {
     const el = rootRef.current;
@@ -295,24 +340,38 @@ export default function BlockBuilder({
 
   // ── drag and drop ──
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const updateDrop = (p) => {
+    const idx = p ? canvasApi.current?.dropIndexAt(p.x, p.y) : null;
+    const next = idx == null ? null : idx;
+    if (next !== dropRef.current) {
+      dropRef.current = next;
+      setDropIndex(next);
+    }
+  };
   const onDragStart = (e) => {
-    const d = e.active.data.current || {};
+    const d = { ...(e.active.data.current || {}) };
     const type = d.kind === "lib" ? d.type : blocks.find((b) => b.id === d.id)?.type;
+    dragRef.current = { ...d, type };
+    const a = e.activatorEvent;
+    pointerRef.current = a && typeof a.clientX === "number" ? { x: a.clientX, y: a.clientY } : null;
     setDrag({ ...d, type, label: kit.labels[type] || "Block" });
     dropRef.current = null;
     setDropIndex(null);
   };
   const onDragMove = (e) => {
-    const d = e.active.data.current || {};
+    const d = dragRef.current || e.active.data.current || {};
     if (d.kind === "lay") return;
-    const p = pointerOf(e);
-    canvasApi.current?.autoScroll(p.y);
-    const idx = canvasApi.current?.dropIndexAt(p.x, p.y);
-    dropRef.current = idx == null ? null : idx;
-    setDropIndex(dropRef.current);
+    updateDrop(pointerRef.current || pointerOf(e));
+  };
+  const endDrag = () => {
+    dragRef.current = null;
+    dropRef.current = null;
+    pointerRef.current = null;
+    setDrag(null);
+    setDropIndex(null);
   };
   const onDragEnd = (e) => {
-    const d = e.active.data.current || {};
+    const d = dragRef.current || e.active.data.current || {};
     if (d.kind === "lay") {
       const overId = e.over ? String(e.over.id) : "";
       if (overId.startsWith("lay:") && overId !== String(e.active.id)) {
@@ -320,18 +379,46 @@ export default function BlockBuilder({
         const from = movable.findIndex((b) => b.id === d.id);
         if (to >= 0 && from >= 0) moveTo(d.id, to > from ? to + 1 : to);
       }
-    } else if (dropRef.current != null) {
-      if (d.kind === "lib" && !blockedReason(d.type)) insertAt(kit.createBlock(d.type), dropRef.current);
-      else if (d.kind === "blk") moveTo(d.id, dropRef.current);
+    } else {
+      // Where the pointer is now (the last move event may be a few pixels behind).
+      if (pointerRef.current) updateDrop(pointerRef.current);
+      if (dropRef.current != null) {
+        if (d.kind === "lib" && !blockedReason(d.type)) insertAt(kit.createBlock(d.type), dropRef.current);
+        else if (d.kind === "blk") {
+          moveTo(d.id, dropRef.current);
+          select(d.id);
+        }
+      }
     }
-    dropRef.current = null;
-    setDrag(null);
-    setDropIndex(null);
+    endDrag();
   };
-  const onDragCancel = () => {
-    setDrag(null);
-    setDropIndex(null);
-  };
+  const onDragCancel = endDrag;
+
+  // While something is dragged towards the canvas: follow the real pointer, and keep scrolling
+  // the canvas while the pointer rests near its top or bottom edge.
+  const dragKind = drag ? drag.kind : null;
+  const updateDropRef = useRef(updateDrop);
+  useEffect(() => {
+    updateDropRef.current = updateDrop;
+  });
+  useEffect(() => {
+    if (!dragKind || dragKind === "lay") return undefined;
+    const onMove = (e) => {
+      pointerRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener("pointermove", onMove, true);
+    let raf = 0;
+    const tick = () => {
+      const p = pointerRef.current;
+      if (p && canvasApi.current?.autoScroll(p.x, p.y)) updateDropRef.current(p);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("pointermove", onMove, true);
+      cancelAnimationFrame(raf);
+    };
+  }, [dragKind]);
 
   const BlockIcon = kit.Icon;
 
@@ -341,6 +428,7 @@ export default function BlockBuilder({
         ref={rootRef}
         className={`eb eb-root${className ? ` ${className}` : ""}`}
         data-pane={pane}
+        data-size={size}
         style={height ? { "--eb-height": height } : undefined}
         onKeyDown={handleKey}
       >
@@ -367,7 +455,18 @@ export default function BlockBuilder({
           {topbarStart}
           <span className="eb-topbar-spacer" />
           {topbarEnd}
-          <div className="eb-rel" ref={issuesRef}>
+          <div
+            className="eb-rel"
+            ref={issuesRef}
+            onKeyDown={(e) => {
+              // Escape closes the open menu, whether focus is on the pill or inside the menu.
+              if (e.key !== "Escape" || !issuesOpen) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setIssuesOpen(false);
+              issuesRef.current?.querySelector("button")?.focus();
+            }}
+          >
             {issues.length === 0 ? (
               <span className="eb-pill eb-pill--ok" role="status" title="No problems found">
                 <CircleCheck aria-hidden="true" />

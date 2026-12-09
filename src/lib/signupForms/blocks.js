@@ -82,7 +82,7 @@ export const FORM_DESIGN_DEFAULTS = {
   buttonTextColor: "#ffffff",
   buttonRadius: 0,
   inputBackground: "#ffffff",
-  inputBorder: "#d4d4d4",
+  inputBorder: "#8c8c8c", // 3.4:1 on white: input borders need at least 3:1 to be seen (#d4d4d4 was 1.5:1)
   inputText: "#171717",
   inputRadius: 0,
   inputHeight: 48,
@@ -185,6 +185,8 @@ const color = (v, fallback = "") => (isHex(v) ? v.trim().toLowerCase() : fallbac
 const str = (v, max) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, max);
 const text = (v, max) => String(v ?? "").replace(/\u0000/g, "").replace(/\r\n/g, "\n").slice(0, max);
 const int = (v, min, max, fallback) => {
+  // null (a NaN sent as JSON), "" and booleans are not numbers: Number() would read them as 0 / 1.
+  if (v === null || typeof v === "boolean" || (typeof v === "string" && !v.trim())) return fallback;
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 };
@@ -204,9 +206,9 @@ export function cleanLink(raw) {
   return `/${v}`;
 }
 
-/** An image address: http(s) or a site path. "" otherwise (no data:, no javascript:). */
+/** An image address: http(s) or a site path. "" otherwise (no data:, no javascript:). Spaces are encoded, not dropped. */
 export function cleanImage(raw) {
-  const v = str(raw, 1000).replace(/[\u0000-\u001f\u007f\s]/g, "");
+  const v = str(raw, 1000).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s/g, "%20");
   if (!v) return "";
   if (/^https?:\/\/[^\s"'<>]+$/i.test(v)) return v;
   if (/^\/(?!\/)[^\s"'<>]*$/.test(v)) return v;
@@ -593,6 +595,25 @@ export function validateFormBlockList(blocks, state = "form", design) {
 /** The consent block of the form state, if any. */
 export function consentBlockOf(content) {
   return (Array.isArray(content?.form) ? content.form : []).find((b) => b && b.type === "consent") || null;
+}
+
+/** What a visitor is told when a required field is empty (the storefront form says the same). */
+export const REQUIRED_FIELD_MESSAGES = {
+  first_name: "Please enter your first name.",
+  phone: "Please enter your phone number.",
+  birthday: "Please enter your birthday, for example 24/07.",
+  gender: "Please choose your gender.",
+};
+
+/**
+ * The first field marked Required that was left empty ({ type, label, message }), or null. values
+ * are keyed by block type: { first_name, phone, birthday, gender }. The storefront checks the same
+ * before sending; the subscribe API checks again.
+ */
+export function missingRequiredField(content, values = {}) {
+  const list = Array.isArray(content?.form) ? content.form : [];
+  const b = list.find((x) => x && REQUIRED_FIELD_MESSAGES[x.type] && x.props?.required === true && !String(values[x.type] ?? "").trim());
+  return b ? { type: b.type, label: String(b.props.label || "").trim() || FORM_BLOCK_LABELS[b.type], message: REQUIRED_FIELD_MESSAGES[b.type] } : null;
 }
 
 // ── merge tags ─────────────────────────────────────────────────────────────────────────────────

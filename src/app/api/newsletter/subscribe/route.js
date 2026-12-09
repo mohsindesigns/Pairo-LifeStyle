@@ -115,26 +115,41 @@ async function formSignup(form, { body, email, ip, userAgent }) {
   const gender = clip(body.gender, 40);
   const pagePath = clip(body.pagePath, 300);
   const consentChecked = body.consent === true;
-  // A drag & drop form whose consent box must be ticked: enforced here too, not only in the browser.
+  // A drag & drop form's required fields and a consent box that must be ticked: enforced here too, not only in the browser.
   if (form.contentMode === "blocks") {
-    const { consentBlockOf } = await import("@/lib/signupForms/blocks");
+    const { consentBlockOf, missingRequiredField } = await import("@/lib/signupForms/blocks");
+    const missing = missingRequiredField(form.blocks, { first_name: firstName, phone, birthday, gender });
+    if (missing) {
+      return NextResponse.json({ error: missing.message, field: missing.type }, { status: 400 });
+    }
     const c = consentBlockOf(form.blocks);
     if (c && c.props?.checkbox !== false && c.props?.required !== false && !consentChecked) {
-      return NextResponse.json({ error: "Please tick the box to agree to receive our emails." }, { status: 400 });
+      return NextResponse.json({ error: "Please tick the box to agree to receive our emails.", field: "consent" }, { status: 400 });
     }
   }
   const consentText = srv.consentTextFor(form, { consentChecked });
   const a = form.afterSignup || {};
+  const keptIp = ip && ip !== "unknown" ? ip : "";
 
   // Double opt-in: nothing is subscribed until the link in the email is clicked.
   if (a.doubleOptIn) {
-    let pending = await FormSignup.findOne({ formId: form._id, email, status: "pending" }).sort({ createdAt: -1 });
+    // Signing up again before confirming updates the waiting sign-up (latest details and wording).
+    const details = { ...(firstName ? { firstName } : {}), ...(phone ? { phone } : {}), ...(birthday ? { birthday } : {}), ...(gender ? { gender } : {}) };
+    let pending = await FormSignup.findOneAndUpdate(
+      { formId: form._id, email, status: "pending" },
+      { $set: { ...details, consentText, pagePath, ...(keptIp ? { ip: keptIp } : {}) } },
+      { sort: { createdAt: -1 }, returnDocument: "after" }
+    ).lean();
     if (!pending) {
-      pending = await FormSignup.create({ formId: form._id, email, firstName, phone, birthday, gender, status: "pending", consentText, ip: ip && ip !== "unknown" ? ip : "", pagePath });
+      pending = await FormSignup.create({ formId: form._id, email, firstName, phone, birthday, gender, status: "pending", consentText, ip: keptIp, pagePath });
     }
     const confirmUrl = `${srv.storeBaseUrl()}/api/signup-forms/confirm?t=${encodeURIComponent(srv.makeConfirmToken(pending._id))}`;
     const { sendSignupConfirmEmail } = await import("@/lib/email");
-    await sendSignupConfirmEmail({ to: email, confirmUrl, formName: form.name });
+    // Not sent (email sending not set up, or the mail server refused it): say so rather than "check your inbox".
+    const sent = await sendSignupConfirmEmail({ to: email, confirmUrl, formName: form.name });
+    if (!sent) {
+      return NextResponse.json({ error: "We could not send the confirmation email just now. Please try again in a few minutes." }, { status: 503 });
+    }
     return NextResponse.json({ pending: true, message: "Almost there: check your inbox and click the link to confirm." }, { status: 202 });
   }
 
@@ -150,9 +165,9 @@ async function formSignup(form, { body, email, ip, userAgent }) {
     ? await FormSignup.findOneAndUpdate(
         { _id: previous._id },
         { $set: { rewardCode, ...(firstName ? { firstName } : {}), ...(phone ? { phone } : {}), ...(birthday ? { birthday } : {}), ...(gender ? { gender } : {}) } },
-        { new: true }
+        { returnDocument: "after" }
       ).lean()
-    : (await FormSignup.create({ formId: form._id, email, firstName, phone, birthday, gender, status: "subscribed", rewardCode, consentText, ip: ip && ip !== "unknown" ? ip : "", pagePath })).toObject();
+    : (await FormSignup.create({ formId: form._id, email, firstName, phone, birthday, gender, status: "subscribed", rewardCode, consentText, ip: keptIp, pagePath })).toObject();
 
   if (!previous) await srv.bumpFormStat(form._id, "signups");
   await recordSubmission({ email, sourcePage: String(form.afterSignup?.sourceName || form.name).slice(0, 100), ip, userAgent, name: firstName || undefined });

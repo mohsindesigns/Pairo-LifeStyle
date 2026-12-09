@@ -52,7 +52,8 @@ export function audienceAllows(form, ctx = {}) {
   const isSignup = form?.kind !== "announcement";
   if (isSignup && a.hideSubscribed && ctx.subscribed) return false;
   if (isSignup && a.hideOptedInCustomers && ctx.customerOptedIn) return false;
-  if (Array.isArray(a.devices) && a.devices.length && ctx.device && !a.devices.includes(ctx.device)) return false;
+  // No device ticked: nobody sees it (what the editor says under Devices).
+  if (Array.isArray(a.devices) && ctx.device && !a.devices.includes(ctx.device)) return false;
   const utm = parseUtmRule(a.utm);
   if (utm) {
     const have = String(ctx.utm?.[utm.key] || "").trim().toLowerCase();
@@ -99,12 +100,19 @@ export function formEligible(form, ctx = {}, memory = {}) {
   return pageAllows(form, ctx.pathname) && scheduleAllows(form, ctx.now ? new Date(ctx.now) : new Date()) && audienceAllows(form, ctx) && frequencyAllows(form, memory, ctx.now || Date.now());
 }
 
-const byPriority = (a, b) => (Number(b?.rules?.priority) || 0) - (Number(a?.rules?.priority) || 0) || String(a._id).localeCompare(String(b._id));
+const savedAt = (f) => {
+  const t = Date.parse(f?.updatedAt || "");
+  return Number.isFinite(t) ? t : 0;
+};
+// Highest priority first. On a tie the most recently saved form wins, so a popup just published is
+// not hidden behind an older live one with the same (default) number.
+const byPriority = (a, b) =>
+  (Number(b?.rules?.priority) || 0) - (Number(a?.rules?.priority) || 0) || savedAt(b) - savedAt(a) || String(a._id).localeCompare(String(b._id));
 
 /**
- * The forms to arm on this page: at most one popup or slide-in (highest priority wins; forms
- * opened only by a #join link are armed alongside, as they never open by themselves) and at most
- * one top bar. memoryOf(form) returns that form's storage memory.
+ * The forms to arm on this page: at most one popup or slide-in (highest priority wins, then the most
+ * recently saved; forms opened only by a #join link are armed alongside, as they never open by
+ * themselves) and at most one top bar. memoryOf(form) returns that form's storage memory.
  * @returns {{ overlay: object|null, topbar: object|null, clickOnly: object[] }}
  */
 export function pickFormsForPage(forms, ctx = {}, memoryOf = () => ({})) {
@@ -148,6 +156,8 @@ export function describeRules(form) {
   const type = form?.type || "popup";
   if (type === "footer") return "Shown in the footer's newsletter column where this form is picked (Settings › General › Footer).";
   if (type === "section") return "Shown wherever it is added to a page with the page builder.";
+  const label = type === "topbar" ? "Top bar" : type === "slidein" ? "Slide-in" : "Popup";
+  if (Array.isArray(r.audience?.devices) && r.audience.devices.length === 0) return `${label} shows to nobody: no device is ticked under Who.`;
 
   const parts = [];
   const pages = r.pages || {};
@@ -178,7 +188,6 @@ export function describeRules(form) {
   const often = f.mode === "always" ? "on every page view" : f.mode === "days" ? `at most once every ${plural(Number(f.everyDays) || 1, "day")}` : "once per visit";
   const closeWait = Number(f.afterCloseDays) > 0 ? `, and not again for ${plural(Number(f.afterCloseDays), "day")} after it is closed` : "";
 
-  const label = type === "topbar" ? "Top bar" : type === "slidein" ? "Slide-in" : "Popup";
   let s = `${label} shows ${parts[0]} ${when}, to ${who}${devices}${countries}${utm ? ` arriving with ${utm.key}=${utm.value}` : ""}`;
   if (hides.length) s += ` (not to ${listText(hides)})`;
   s += `, ${often}${closeWait}.`;

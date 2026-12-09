@@ -272,8 +272,12 @@ const MODES = [
 
 const hasVisualContent = (v = {}) => ["title", "text", "badge", "image", "buttonLabel", "consentText", "smallPrint"].some((k) => String(v[k] || "").trim());
 
-/** "Start from" for the drag & drop builder: the starters, and converting the visual builder's content. */
-function BlocksStart({ form, set, onTypeChange, empty }) {
+/**
+ * "Start from" for the drag & drop builder: the starters, and converting the visual builder's
+ * content. `empty`: no blocks to lose (no confirmation). `compact`: the builder shows below, so the
+ * starters fold away behind a button.
+ */
+function BlocksStart({ form, set, onTypeChange, empty, compact }) {
   const [open, setOpen] = useState(false);
   const typeLabel = { popup: "popup", slidein: "slide-in", topbar: "top bar", footer: "footer column", section: "page section" };
   const apply = async (starter) => {
@@ -310,8 +314,8 @@ function BlocksStart({ form, set, onTypeChange, empty }) {
     setOpen(false);
     toast.success("The visual builder's content is now in blocks.");
   };
-  // Once there is content, the starters fold away so the builder gets the room.
-  if (!empty && !open) {
+  // Once the builder shows, the starters fold away so it gets the room.
+  if (compact && !open) {
     return (
       <div className="mk-row" style={{ justifyContent: "flex-end", gap: 8 }}>
         <Button size="sm" onClick={() => setOpen(true)} aria-expanded={false}>
@@ -321,11 +325,11 @@ function BlocksStart({ form, set, onTypeChange, empty }) {
     );
   }
   return (
-    <Card title={empty ? "Start the drag & drop form" : "Start from"}>
-      {empty && <p className="mk-field-hint" style={{ marginTop: 0 }}>Pick a starter layout, or turn what the visual builder shows into blocks so nothing needs retyping.</p>}
+    <Card title={compact ? "Start from" : "Start the drag & drop form"}>
+      {!compact && <p className="mk-field-hint" style={{ marginTop: 0 }}>Pick a starter layout, or turn what the visual builder shows into blocks so nothing needs retyping.</p>}
       {hasVisualContent(form.visual) && (
         <div className="mk-row" style={{ marginBottom: 10 }}>
-          <Button variant={empty ? "primary" : "secondary"} size="sm" onClick={convert}>
+          <Button variant={compact ? "secondary" : "primary"} size="sm" onClick={convert}>
             Convert current content
           </Button>
           <span className="mk-field-hint" style={{ margin: 0 }}>From the visual builder: image, wording, fields, colours and the thank-you text.</span>
@@ -339,9 +343,9 @@ function BlocksStart({ form, set, onTypeChange, empty }) {
           </button>
         ))}
       </div>
-      {!empty && (
+      {compact && (
         <div className="mk-row" style={{ marginTop: 8, justifyContent: "space-between" }}>
-          <p className="mk-field-hint" style={{ margin: 0 }}>Replaces the drag & drop content below.</p>
+          <p className="mk-field-hint" style={{ margin: 0 }}>{empty ? "Fills the empty builder below." : "Replaces the drag & drop content below."}</p>
           <Button size="sm" variant="link" onClick={() => setOpen(false)} aria-expanded>
             Close
           </Button>
@@ -356,7 +360,10 @@ export default function ContentTab({ form, set, onTypeChange }) {
   const announcement = form.kind === "announcement";
   const html = form.contentMode === "html" && !announcement;
   const blocks = form.contentMode === "blocks" && !announcement;
-  const hasBlocks = Boolean(form.blocks && Array.isArray(form.blocks.form) && (form.blocks.form.length || (form.blocks.success || []).length));
+  // The builder stays once the form has drag & drop content, even after its last block is deleted
+  // (unmounting it then would drop the undo history and swap the builder for the starters).
+  const showBuilder = Boolean(form.blocks && typeof form.blocks === "object" && Array.isArray(form.blocks.form));
+  const hasBlocks = showBuilder && Boolean(form.blocks.form.length || (form.blocks.success || []).length);
   return (
     <div className="mk-stack">
       <Card title="Form type">
@@ -401,8 +408,8 @@ export default function ContentTab({ form, set, onTypeChange }) {
       )}
       {blocks ? (
         <>
-          <BlocksStart form={form} set={set} onTypeChange={onTypeChange} empty={!hasBlocks} />
-          {hasBlocks && <FormBlockBuilder form={form} value={form.blocks} onChange={(next) => set("blocks", next)} />}
+          <BlocksStart form={form} set={set} onTypeChange={onTypeChange} empty={!hasBlocks} compact={showBuilder} />
+          {showBuilder && <FormBlockBuilder form={form} value={form.blocks} onChange={(next) => set("blocks", next)} />}
         </>
       ) : html ? (
         <HtmlEditor form={form} set={set} />

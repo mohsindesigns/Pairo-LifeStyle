@@ -42,10 +42,16 @@ export function markShown(id) {
 }
 
 const viewed = new Set();
-/** Counts a view once per page load per form (never in preview). */
-export function trackView(id) {
-  if (!id || viewed.has(id)) return;
-  viewed.add(id);
+/**
+ * Counts a view of a form (never called in preview). By default once per form until the next page
+ * (resetViewTracking); `perPage: false` when the caller already counts once per page itself.
+ */
+export function trackView(id, { perPage = true } = {}) {
+  if (!id || typeof window === "undefined") return;
+  if (perPage) {
+    if (viewed.has(id)) return;
+    viewed.add(id);
+  }
   try {
     fetch("/api/signup-forms/view", {
       method: "POST",

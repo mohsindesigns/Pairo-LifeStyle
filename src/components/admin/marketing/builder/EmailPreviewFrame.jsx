@@ -25,38 +25,52 @@ export default function EmailPreviewFrame({ html, frameWidth = 680, height = 360
     return () => ro.disconnect();
   }, []);
 
+  const scale = width ? Math.min(1, width / frameWidth) : 0;
+  const shown = Boolean(html) && scale > 0;
+
   // autoHeight needs to read the document, so that mode keeps same-origin access (scripts stay off).
+  // The iframe only exists once the box has a width, so measuring waits for it (and its load event,
+  // and late images, below).
+  const measure = () => {
+    const doc = frameRef.current?.contentDocument;
+    if (autoHeight && doc?.body) setContentHeight(Math.max(200, doc.documentElement.scrollHeight));
+  };
+  const measureRef = useRef(measure);
   useEffect(() => {
-    if (!autoHeight) return undefined;
-    const frame = frameRef.current;
-    if (!frame) return undefined;
-    const measure = () => {
-      const doc = frame.contentDocument;
-      if (doc?.body) setContentHeight(Math.max(200, doc.documentElement.scrollHeight));
-    };
-    frame.addEventListener("load", measure);
-    const t = setTimeout(measure, 400);
-    const t2 = setTimeout(measure, 1500);
+    measureRef.current = measure;
+  });
+  useEffect(() => {
+    if (!autoHeight || !shown) return undefined;
+    const run = () => measureRef.current();
+    const t = setTimeout(run, 400);
+    const t2 = setTimeout(run, 1500);
     return () => {
-      frame.removeEventListener("load", measure);
       clearTimeout(t);
       clearTimeout(t2);
     };
-  }, [autoHeight, html]);
+  }, [autoHeight, html, shown, frameWidth]);
 
-  const scale = width ? Math.min(1, width / frameWidth) : 0;
   const boxHeight = autoHeight ? contentHeight * (scale || 1) : height;
   return (
     <div ref={boxRef} className={`eb-thumb ${className}`} style={{ height: boxHeight, ...style }}>
-      {html && scale > 0 && (
+      {shown && (
         <iframe
           ref={frameRef}
           title={title}
           srcDoc={html}
           sandbox={autoHeight ? "allow-same-origin" : ""}
-          loading="lazy"
+          loading={autoHeight ? undefined : "lazy"}
           tabIndex={-1}
           aria-hidden={autoHeight ? undefined : true}
+          onLoad={() => {
+            measure();
+            // Images and the web font arriving after the document loaded change its height too.
+            const doc = frameRef.current?.contentDocument;
+            doc?.querySelectorAll("img").forEach((img) => {
+              if (!img.complete) img.addEventListener("load", () => measureRef.current(), { once: true });
+            });
+            doc?.fonts?.addEventListener?.("loadingdone", () => measureRef.current());
+          }}
           style={{ width: frameWidth, height: autoHeight ? contentHeight : height / scale, transform: `scale(${scale})` }}
         />
       )}

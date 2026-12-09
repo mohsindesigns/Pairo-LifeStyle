@@ -32,23 +32,49 @@ const snapshot = (form, content) => JSON.stringify([form.name, form.subject, for
 function StarterView({ t, onUse, busy }) {
   const api = useApi();
   const [html, setHtml] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     api("/api/admin/marketing/render", { method: "POST", body: { blocks: t.blocks, design: t.design, subject: t.subject, preheader: t.preheader, preview: true } })
-      .then((d) => !cancelled && setHtml(d.html || ""))
-      .catch(() => {});
+      .then((d) => {
+        if (cancelled) return;
+        setHtml(d.html || "");
+        setError(d.html ? "" : "The preview came back empty.");
+      })
+      .catch((e) => !cancelled && setError(e.message || "The preview could not be loaded."));
     return () => {
       cancelled = true;
     };
-  }, [api, t]);
+  }, [api, t, attempt]);
   return (
     <div className="tpl-starter-note">
       <Notice tone="info" title="This is a starter template." action={<Button variant="primary" loading={busy} onClick={onUse}>Use template</Button>}>
         Starters are read-only so they stay available to everyone. “Use template” makes your own editable copy.
       </Notice>
-      <div className="tpl-preview-frame" style={{ maxWidth: 680 }}>
-        {html ? <EmailPreviewFrame html={html} frameWidth={680} autoHeight title={`${t.name} preview`} /> : <Skeleton height={520} />}
-      </div>
+      {error && !html ? (
+        <Notice
+          tone="danger"
+          title="The preview could not be loaded."
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setError("");
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Retry
+            </Button>
+          }
+        >
+          {error}
+        </Notice>
+      ) : (
+        <div className="tpl-preview-frame" style={{ maxWidth: 680 }}>
+          {html ? <EmailPreviewFrame html={html} frameWidth={680} autoHeight title={`${t.name} preview`} /> : <Skeleton height={520} />}
+        </div>
+      )}
     </div>
   );
 }

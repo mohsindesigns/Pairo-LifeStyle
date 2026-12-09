@@ -127,24 +127,24 @@
   display: block; margin: 14px 14px 8px; font-size: 11px; font-weight: 600; color: var(--eb-faint);
 }
 
-@media (max-width: 1180px) {
-  .eb-body { grid-template-columns: 224px minmax(0, 1fr) 296px; }
+/* The builder sets data-size from its own width (BlockBuilder): the admin menu and page padding
+   take room, so the window's width says little about the space the three panes really get. */
+.eb-root[data-size="compact"] .eb-body { grid-template-columns: 224px minmax(0, 1fr) 296px; }
+.eb-root[data-size="narrow"] .eb-mobile-tabs {
+  display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--eb-line); background: #fbfbfc;
 }
+.eb-root[data-size="narrow"] .eb-mobile-tabs .eb-seg { width: 100%; }
+.eb-root[data-size="narrow"] .eb-body { grid-template-columns: minmax(0, 1fr); }
+.eb-root[data-size="narrow"] .eb-pane--left, .eb-root[data-size="narrow"] .eb-pane--right { border: 0; }
+.eb-root[data-size="narrow"][data-pane="blocks"] .eb-pane--center,
+.eb-root[data-size="narrow"][data-pane="blocks"] .eb-pane--right,
+.eb-root[data-size="narrow"][data-pane="canvas"] .eb-pane--left,
+.eb-root[data-size="narrow"][data-pane="canvas"] .eb-pane--right,
+.eb-root[data-size="narrow"][data-pane="settings"] .eb-pane--left,
+.eb-root[data-size="narrow"][data-pane="settings"] .eb-pane--center { display: none; }
+.eb-root[data-size="narrow"] .eb-hide-narrow { display: none !important; }
 @media (max-width: 900px) {
   .eb-root { height: var(--eb-height, calc(100dvh - 150px)); min-height: 520px; }
-  .eb-mobile-tabs {
-    display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--eb-line); background: #fbfbfc;
-  }
-  .eb-mobile-tabs .eb-seg { width: 100%; }
-  .eb-body { grid-template-columns: minmax(0, 1fr); }
-  .eb-pane--left, .eb-pane--right { border: 0; }
-  .eb-root[data-pane="blocks"] .eb-pane--center,
-  .eb-root[data-pane="blocks"] .eb-pane--right,
-  .eb-root[data-pane="canvas"] .eb-pane--left,
-  .eb-root[data-pane="canvas"] .eb-pane--right,
-  .eb-root[data-pane="settings"] .eb-pane--left,
-  .eb-root[data-pane="settings"] .eb-pane--center { display: none; }
-  .eb-hide-narrow { display: none !important; }
 }
 
 /* ---------- block library ---------- */
@@ -240,6 +240,13 @@
 .eb-frame { display: block; border: 0; width: 100%; background: #f5f5f6; }
 .eb-dragging .eb-frame { pointer-events: none; }
 .eb-overlay { position: absolute; inset: 0; pointer-events: none; }
+/* One transparent target per block: hover, click to select, press and drag to move. */
+.eb-hits { position: absolute; inset: 0; pointer-events: none; }
+.eb-hit { position: absolute; pointer-events: auto; cursor: grab; }
+.eb-hit:active { cursor: grabbing; }
+.eb-hit--locked, .eb-hit--locked:active { cursor: pointer; }
+.eb-dragging .eb-hit { pointer-events: none; }
+.eb-box--away { visibility: hidden; }
 .eb-box {
   position: absolute; left: 0; right: 0; pointer-events: none;
   border-radius: 4px;

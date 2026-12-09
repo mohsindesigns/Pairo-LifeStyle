@@ -10,6 +10,11 @@
 // onHover, onPick, onKey, measureRef }. It calls report(rects, height) with each block's box in
 // unscaled frame coordinates, onHover(id) / onPick(id, childId) / onKey(e) for pointer and keys,
 // and sets measureRef.current to a function that re-measures.
+//
+// Over the content lies one transparent hit area per block: hovering shows the block, a click
+// selects it (or the block inside a column under the pointer) and pressing and dragging moves it,
+// like the grip in the selected block's toolbar. Draggables stay mounted while a drag runs: dnd-kit
+// forgets the data of a draggable that unmounts mid-drag, which would lose the drop.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
@@ -31,6 +36,38 @@ function DragHandle({ id, label }) {
       <GripVertical aria-hidden="true" />
     </button>
   );
+}
+
+/** Mouse target over one block: hover, click to select, press and drag to move. */
+function BlockHit({ id, rect, locked, label, onHover, onPickAt }) {
+  const { listeners, setNodeRef } = useDraggable({ id: `hit:${id}`, data: { kind: "blk", id }, disabled: locked });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`eb-hit${locked ? " eb-hit--locked" : ""}`}
+      style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+      title={locked ? `${label} (locked): click to see its settings` : `${label}: click to edit, drag to move`}
+      aria-hidden="true"
+      {...(locked ? {} : listeners)}
+      onMouseMove={() => onHover(id)}
+      onMouseLeave={() => onHover(null)}
+      onClick={(e) => onPickAt(id, e.clientX, e.clientY)}
+    />
+  );
+}
+
+// Rect maps are re-measured often (after renders, image loads, resizes): only a real change
+// re-renders the canvas.
+const near = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.5;
+function sameRects(a, b) {
+  const ka = Object.keys(a || {});
+  if (!b || ka.length !== Object.keys(b).length) return false;
+  for (const k of ka) {
+    const x = a[k];
+    const y = b[k];
+    if (!y || !near(x.top, y.top) || !near(x.left, y.left) || !near(x.width, y.width) || !near(x.height, y.height) || (x.parent || null) !== (y.parent || null)) return false;
+  }
+  return true;
 }
 
 /** Which block (and child block inside columns) an element belongs to. */
@@ -69,15 +106,12 @@ export default function CanvasShell({
   const hoverRef = useRef(null);
   const measureRef = useRef(null);
   const handlersRef = useRef({ onSelect, onFrameKeyDown });
+  const scaleRef = useRef(1);
   const [frameHeight, setFrameHeight] = useState(900);
   const [rects, setRects] = useState({});
   const [hoverId, setHoverId] = useState(null);
   const [paneWidth, setPaneWidth] = useState(0);
   const { setNodeRef: setDropRef } = useDroppable({ id: "canvas" });
-
-  useEffect(() => {
-    handlersRef.current = { onSelect, onFrameKeyDown };
-  });
 
   const labels = kit.labels;
   const BlockIcon = kit.Icon;
@@ -85,11 +119,18 @@ export default function CanvasShell({
   const gutter = device === "mobile" ? 56 : 32;
   const scale = paneWidth ? Math.min(1, Math.max(0.3, (paneWidth - gutter) / frameWidth)) : 1;
 
+  useEffect(() => {
+    handlersRef.current = { onSelect, onFrameKeyDown };
+    scaleRef.current = scale;
+  });
+
   const report = useCallback(
     (map, height) => {
       const h = Math.max(minHeight, Math.ceil(height));
-      rectsRef.current = map;
-      setRects(map);
+      if (!sameRects(map, rectsRef.current)) {
+        rectsRef.current = map;
+        setRects(map);
+      }
       setFrameHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev));
     },
     [minHeight]
@@ -154,12 +195,21 @@ export default function CanvasShell({
         }
         return order.length;
       },
-      autoScroll(clientY) {
+      // Scrolls the canvas while the pointer is near its top or bottom edge (faster closer to
+      // the edge). Returns true when it scrolled.
+      autoScroll(clientX, clientY) {
         const el = scrollRef.current;
-        if (!el) return;
+        if (!el) return false;
         const r = el.getBoundingClientRect();
-        if (clientY < r.top + 56) el.scrollTop -= 14;
-        else if (clientY > r.bottom - 56) el.scrollTop += 14;
+        if (clientX < r.left || clientX > r.right || clientY < r.top - 48 || clientY > r.bottom + 48) return false;
+        const edge = Math.min(72, r.height / 4);
+        let dy = 0;
+        if (clientY < r.top + edge) dy = -Math.ceil(Math.min(1, (r.top + edge - clientY) / edge) * 22);
+        else if (clientY > r.bottom - edge) dy = Math.ceil(Math.min(1, (clientY - (r.bottom - edge)) / edge) * 22);
+        if (!dy) return false;
+        const before = el.scrollTop;
+        el.scrollTop = before + dy;
+        return el.scrollTop !== before;
       },
       scrollToBlock(id) {
         const el = scrollRef.current;
@@ -177,11 +227,13 @@ export default function CanvasShell({
 
   let dropY = null;
   if (dragging && dropIndex != null) {
+    const firstPinned = blocks.find((b) => isPinned(b) && rects[b.id]);
     if (dropIndex < order.length && rects[order[dropIndex]]) dropY = rects[order[dropIndex]].top;
     else if (order.length && rects[order[order.length - 1]]) {
       const last = rects[order[order.length - 1]];
       dropY = last.top + last.height;
-    } else dropY = 60;
+    } else if (firstPinned) dropY = rects[firstPinned.id].top;
+    else dropY = 24;
   }
   const dropBox = dropY != null && rects.__content ? rects.__content : null;
   // Side by side: a vertical line before the block (or after the last one).
@@ -190,6 +242,23 @@ export default function CanvasShell({
     const r = dropIndex < order.length ? rects[order[dropIndex]] : rects[order[order.length - 1]];
     if (r) dropV = { top: r.top, height: r.height, left: dropIndex < order.length ? r.left - 4 : r.left + r.width + 4 };
   }
+
+  // A click on a block selects it, or the block inside one of its columns under the pointer.
+  const pickAt = useCallback((id, clientX, clientY) => {
+    const wrap = wrapRef.current?.getBoundingClientRect();
+    let childId = null;
+    if (wrap && scaleRef.current) {
+      const x = (clientX - wrap.left) / scaleRef.current;
+      const y = (clientY - wrap.top) / scaleRef.current;
+      for (const [key, r] of Object.entries(rectsRef.current)) {
+        if (r.parent === id && x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height) {
+          childId = key;
+          break;
+        }
+      }
+    }
+    handlersRef.current.onSelect?.(id, childId);
+  }, []);
 
   const sel = selectedId ? rects[selectedId] : null;
   const hov = hoverId && hoverId !== selectedId && !dragging ? rects[hoverId] : null;
@@ -219,6 +288,13 @@ export default function CanvasShell({
             <div ref={wrapRef} className="eb-frame-scale" style={{ width: frameWidth, height: frameHeight, transform: scale !== 1 ? `scale(${scale})` : undefined }}>
               {renderSurface({ frameWidth, frameHeight, scale, report, onHover, onPick, onKey, measureRef })}
               <div className="eb-overlay">
+                <div className="eb-hits">
+                  {blocks.map((b) =>
+                    rects[b.id] ? (
+                      <BlockHit key={b.id} id={b.id} rect={rects[b.id]} locked={isPinned(b)} label={labels[b.type] || "Block"} onHover={onHover} onPickAt={pickAt} />
+                    ) : null
+                  )}
+                </div>
                 {hov && hovBlock && (
                   <div className="eb-box eb-box--hover" style={{ top: hov.top, height: hov.height, left: hov.left, width: hov.width }}>
                     <span className={`eb-chip${hov.top < 24 ? " eb-chip--inside" : ""}`} style={{ transform: `${hov.top < 24 ? "" : "translateY(-100%) "}scale(${inv})`, transformOrigin: "bottom left" }}>
@@ -227,8 +303,12 @@ export default function CanvasShell({
                     </span>
                   </div>
                 )}
-                {sel && selBlock && !dragging && (
-                  <div className={`eb-box eb-box--selected${selIssues.some((i) => i.level === "error") ? " eb-box--error" : ""}`} style={{ top: sel.top, height: sel.height, left: sel.left, width: sel.width }}>
+                {/* Stays mounted (only hidden) while dragging: its grip may be what is being dragged. */}
+                {sel && selBlock && (
+                  <div
+                    className={`eb-box eb-box--selected${selIssues.some((i) => i.level === "error") ? " eb-box--error" : ""}${dragging ? " eb-box--away" : ""}`}
+                    style={{ top: sel.top, height: sel.height, left: sel.left, width: sel.width }}
+                  >
                     <span className={`eb-chip${sel.top < 24 ? " eb-chip--inside" : ""}`} style={{ transform: `${sel.top < 24 ? "" : "translateY(-100%) "}scale(${inv})`, transformOrigin: "bottom left", background: selIssues.some((i) => i.level === "error") ? "#d63638" : undefined }}>
                       {selPinned ? <Lock /> : <BlockIcon type={selBlock.type} />}
                       {labels[selBlock.type]}
@@ -244,9 +324,11 @@ export default function CanvasShell({
                         <button type="button" className="eb-iconbtn" title="Move down (Alt+↓)" aria-label="Move block down" disabled={idx < 0 || idx >= order.length - 1} onClick={() => onAction("down", selBlock.id)}>
                           <ArrowDown aria-hidden="true" />
                         </button>
-                        <button type="button" className="eb-iconbtn" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => onAction("duplicate", selBlock.id)}>
-                          <Copy aria-hidden="true" />
-                        </button>
+                        {!(kit.cannotDuplicate && kit.cannotDuplicate(selBlock)) && (
+                          <button type="button" className="eb-iconbtn" title="Duplicate (Ctrl+D)" aria-label="Duplicate block" onClick={() => onAction("duplicate", selBlock.id)}>
+                            <Copy aria-hidden="true" />
+                          </button>
+                        )}
                         <button type="button" className="eb-iconbtn eb-iconbtn--danger" title="Delete (Del)" aria-label="Delete block" onClick={() => onAction("delete", selBlock.id)}>
                           <Trash2 aria-hidden="true" />
                         </button>
@@ -309,12 +391,16 @@ export function IframeSurface({ html, frameHeight, report, onHover, onPick, onKe
     };
     const stopDrag = (e) => e.preventDefault();
     const onLoad = () => measure();
+    // The email's web font can arrive after the timed measures below; it re-wraps text (taller
+    // blocks, taller email) without any load event, so measure again when fonts finish loading.
+    const fonts = doc.fonts;
     doc.addEventListener("mousemove", onMove);
     doc.documentElement.addEventListener("mouseleave", onLeave);
     doc.addEventListener("click", onClick, true);
     doc.addEventListener("keydown", onKey);
     doc.addEventListener("dragstart", stopDrag);
     doc.addEventListener("load", onLoad, true);
+    fonts?.addEventListener?.("loadingdone", onLoad);
     const raf = requestAnimationFrame(measure);
     const t1 = setTimeout(measure, 150);
     const t2 = setTimeout(measure, 800);
@@ -328,6 +414,7 @@ export function IframeSurface({ html, frameHeight, report, onHover, onPick, onKe
       doc.removeEventListener("keydown", onKey);
       doc.removeEventListener("dragstart", stopDrag);
       doc.removeEventListener("load", onLoad, true);
+      fonts?.removeEventListener?.("loadingdone", onLoad);
     };
   }, [html, measure, onHover, onPick, onKey]);
 

@@ -10,6 +10,20 @@ import BlocksForm, { hexToRgba } from "@/components/signup-forms/BlocksForm";
 import { normalizeFormDesign } from "@/lib/signupForms/blocks";
 
 const IDLE = { status: "idle", error: "", result: {}, submit: () => {}, reset: () => {} };
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Ids of the "Close the form" buttons, columns included. */
+function closeButtonIds(blocks) {
+  const ids = [];
+  const visit = (b) => {
+    if (b && b.type === "button" && b.props?.action === "close" && SAFE_ID.test(String(b.id))) ids.push(b.id);
+  };
+  for (const b of blocks || []) {
+    visit(b);
+    if (b && b.type === "columns") for (const side of ["left", "right"]) (b.props?.[side] || []).forEach(visit);
+  }
+  return ids;
+}
 
 function frameWidthFor(type, device, design) {
   if (device === "mobile") return 375;
@@ -29,6 +43,9 @@ export default function FormCanvas({ form, state, design: rawDesign, blocks, dev
     [form, rawDesign, state, blocks]
   );
   const closable = ["popup", "slidein", "topbar"].includes(type);
+  // A footer or page-section form cannot close, so the shop hides its "Close the form" buttons:
+  // dimmed here (still there to select, edit or delete).
+  const hiddenIds = useMemo(() => (closable ? [] : closeButtonIds(blocks)), [closable, blocks]);
   const stage =
     type === "popup"
       ? { background: `linear-gradient(${hexToRgba(design.backdropColor, design.backdropOpacity / 100)}, ${hexToRgba(design.backdropColor, design.backdropOpacity / 100)}), #eceff1`, padding: device === "mobile" ? "40px 12px" : "48px 40px", minHeight: device === "mobile" ? 640 : 520, display: "flex", alignItems: "center" }
@@ -56,6 +73,8 @@ export default function FormCanvas({ form, state, design: rawDesign, blocks, dev
               <BlocksForm form={preview} placement={type} sub={IDLE} onClose={closable ? () => {} : undefined} editing={{ state }} />
             </div>
           </div>
+          {/* After the stage: the surface watches its first child for size changes. */}
+          {hiddenIds.length > 0 && <style>{`${hiddenIds.map((id) => `.eb-dom-surface [data-eb-id="${id}"]`).join(", ")} { opacity: 0.35; }`}</style>}
         </DomSurface>
       )}
     />

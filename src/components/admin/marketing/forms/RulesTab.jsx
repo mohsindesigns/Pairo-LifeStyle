@@ -314,7 +314,7 @@ export default function RulesTab({ form, set }) {
                   <DatePicker id="pf-end" aria-label="Run until" className="mk-input" value={toDay(r.endAt)} min={toDay(r.startAt) || undefined} onChange={(e) => set("rules.endAt", fromDay(e.target.value, true))} placeholder="No end date" />
                 </div>
               </div>
-              <Field label="Priority" hint="Only one popup or slide-in shows per page (and one top bar): when several could, the highest number wins.">
+              <Field label="Priority" hint="Only one popup or slide-in shows per page (and one top bar): when several could, the highest number wins. On a tie, the most recently saved form wins.">
                 <Num label="Priority" value={r.priority} max={1000} onChange={(x) => set("rules.priority", x)} />
               </Field>
             </div>

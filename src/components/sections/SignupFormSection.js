@@ -1,7 +1,8 @@
 "use client";
 
 // Page-builder section "Sign-up form": shows a live Page-section sign-up form (Email Marketing ›
-// Sign-up forms). In the builder's preview a missing or draft form shows a hint instead of nothing.
+// Sign-up forms). In the builder's preview (an /admin page) a missing or draft form shows a hint
+// instead of nothing, and the form is a preview: no views counted, nothing really submitted.
 
 import { usePathname } from "next/navigation";
 import InlineSignupForm, { useLiveForm } from "@/components/signup-forms/InlineSignupForm";
@@ -24,7 +25,7 @@ export default function SignupFormSection({ formId, maxWidth = "640" }) {
   }
   return (
     <section className="py-12 md:py-16 px-4">
-      <InlineSignupForm formId={formId} placement="section" className={`${WIDTHS[String(maxWidth)] || WIDTHS["640"]} mx-auto`} />
+      <InlineSignupForm formId={formId} placement="section" preview={Boolean(inAdmin)} className={`${WIDTHS[String(maxWidth)] || WIDTHS["640"]} mx-auto`} />
     </section>
   );
 }
