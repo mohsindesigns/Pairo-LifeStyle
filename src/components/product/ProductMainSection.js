@@ -1,6 +1,8 @@
 ﻿"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useDisplayPricing, useSaleTone } from "@/lib/useStorePricing";
+import { round2 } from "@/lib/displayPricing";
 import { useCart } from "@/context/CartContext";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import ProductGallery from "./ProductGallery";
@@ -21,7 +23,8 @@ import {
   Info,
   HelpCircle,
   MessageSquare,
-  Clock
+  Clock,
+  Tag
 } from "lucide-react";
 
 const ICON_MAP = {
@@ -93,17 +96,23 @@ export default function ProductMainSection({ product, topReview = null }) {
     displayStock = product.variantCombinations.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
   }
 
-  // Affiliate referral customer discount
+  // What checkout will charge for one unit: the sale price, minus any automatic sale that is certain to apply
+  // (src/lib/displayPricing.js, the same helper every product card, the cart and the checkout use).
+  const pricingItem = useMemo(
+    () => ({ _id: product._id, id: product.id, categories: product.categories, collections: product.collections, price: displayPrice, compareAtPrice: displayCompareAtPrice }),
+    [product._id, product.id, product.categories, product.collections, displayPrice, displayCompareAtPrice]
+  );
+  const pricing = useDisplayPricing(pricingItem);
+  const saleTone = useSaleTone();
+
+  // Affiliate referral customer discount: checkout takes it on the sale price, on top of any automatic sale.
   const { affiliateDiscount } = useCart();
   const hasAffiliateDiscount = affiliateDiscount && affiliateDiscount.type !== 'None' && affiliateDiscount.value > 0;
-  const affiliateDiscountedPrice = (() => {
-    if (!hasAffiliateDiscount) return null;
-    if (affiliateDiscount.type === 'Percentage') {
-      return Math.max(0, displayPrice * (1 - affiliateDiscount.value / 100));
-    } else if (affiliateDiscount.type === 'Fixed') {
-      return Math.max(0, displayPrice - affiliateDiscount.value);
-    }
-    return null;
+  const affiliateAmount = (() => {
+    if (!hasAffiliateDiscount) return 0;
+    if (affiliateDiscount.type === 'Percentage') return round2((displayPrice * affiliateDiscount.value) / 100);
+    if (affiliateDiscount.type === 'Fixed') return Number(affiliateDiscount.value) || 0;
+    return 0;
   })();
   const affiliateSavingsLabel = hasAffiliateDiscount
     ? affiliateDiscount.type === 'Percentage'
@@ -111,14 +120,13 @@ export default function ProductMainSection({ product, topReview = null }) {
       : `$${affiliateDiscount.value} Referral Discount`
     : null;
 
-  const unitPrice = hasAffiliateDiscount && affiliateDiscountedPrice !== null
-    ? Number(affiliateDiscountedPrice.toFixed(2))
-    : Number(displayPrice);
-
-  const hasSale = !hasAffiliateDiscount && displayCompareAtPrice > displayPrice;
-  const salePercent = hasSale
-    ? Math.round(((displayCompareAtPrice - displayPrice) / displayCompareAtPrice) * 100)
-    : 0;
+  const unitPrice = round2(Math.max(0, pricing.final - affiliateAmount));
+  const struck = [
+    ...(pricing.regular !== null ? [pricing.regular] : []),
+    ...(pricing.promoApplied || affiliateAmount > 0 ? [pricing.sale] : []),
+  ];
+  const hasSale = pricing.onSale || pricing.promoApplied;
+  const salePercent = pricing.percentOff;
 
   const rating = Number(product.rating) || 0;
   const reviewCount = Number(product.reviewCount) || 0;
@@ -185,26 +193,52 @@ export default function ProductMainSection({ product, topReview = null }) {
             </button>
           </div>
 
-          <div className="flex items-center flex-wrap gap-3">
-            <span className="text-[34px] md:text-[42px] font-extrabold tracking-tight leading-none text-primary">
-              ${unitPrice.toFixed(2)}
-            </span>
-            {hasAffiliateDiscount && affiliateDiscountedPrice !== null ? (
-              <>
-                <span className="text-lg md:text-xl font-medium text-primary/40 line-through">${Number(displayPrice).toFixed(2)}</span>
-                <span className="text-[12px] md:text-[13px] font-bold uppercase tracking-wide text-white bg-red-600 px-3 py-1 rounded-md select-none">
-                  {affiliateSavingsLabel}
+          <div className="space-y-2">
+            <div className="flex items-center flex-wrap gap-x-3 gap-y-2">
+              <span
+                className={`text-[34px] md:text-[42px] font-extrabold tracking-tight leading-none ${pricing.promoApplied ? "" : "text-primary"}`}
+                style={pricing.promoApplied ? { color: saleTone.text } : undefined}
+              >
+                ${unitPrice.toFixed(2)}
+              </span>
+              {struck.map((v, i) => (
+                <span key={i} className="text-lg md:text-xl font-medium text-primary/40 line-through">
+                  <span className="sr-only">{i === 0 && pricing.regular !== null ? "Regular price " : "Sale price "}</span>${Number(v).toFixed(2)}
                 </span>
-              </>
-            ) : (
-              hasSale && (
-                <>
-                  <span className="text-lg md:text-xl font-medium text-primary/40 line-through">${Number(displayCompareAtPrice).toFixed(2)}</span>
+              ))}
+              {pricing.promoApplied && pricing.discountLabel ? (
+                <span
+                  className="text-[12px] md:text-[13px] font-bold uppercase tracking-wide px-3 py-1 rounded-md select-none"
+                  style={{ background: saleTone.pillBg, color: saleTone.pillText }}
+                >
+                  {pricing.discountLabel}
+                </span>
+              ) : (
+                pricing.onSale && !hasAffiliateDiscount && (
                   <span className="text-[13px] md:text-[14px] font-bold uppercase text-white bg-red-600 px-3 py-1 rounded-md select-none">
                     {salePercent}% off
                   </span>
-                </>
-              )
+                )
+              )}
+              {hasAffiliateDiscount && affiliateAmount > 0 && (
+                <span className="text-[12px] md:text-[13px] font-bold uppercase tracking-wide text-white bg-red-600 px-3 py-1 rounded-md select-none">
+                  {affiliateSavingsLabel}
+                </span>
+              )}
+            </div>
+            {pricing.promoApplied && pricing.regular !== null && (
+              <p className="text-[13px] md:text-[14px] font-semibold" style={{ color: saleTone.text }}>
+                You save ${(pricing.regular - unitPrice).toFixed(2)} ({Math.round(((pricing.regular - unitPrice) / pricing.regular) * 100)}%) on the regular price
+              </p>
+            )}
+            {[...pricing.notes, ...pricing.badges].map((note) => (
+              <p key={note} className="flex items-center gap-2 text-[13px] md:text-[14px] font-semibold" style={{ color: saleTone.text }}>
+                <Tag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {note}
+              </p>
+            ))}
+            {pricing.fineprint.length > 0 && (
+              <p className="text-[12px] text-primary/55">{pricing.fineprint.join(" · ")}. Applied automatically at checkout.</p>
             )}
           </div>
 

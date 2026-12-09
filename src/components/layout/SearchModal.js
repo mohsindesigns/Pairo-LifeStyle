@@ -11,7 +11,7 @@ import { getProductUrl, getCategoryUrl } from "@/lib/routes";
 import { trackSearch } from "@/lib/analytics";
 import { recordSearchResult } from "@/lib/siteAnalytics";
 import { getOptimizedImage } from "@/lib/cloudinary";
-import { formatMoney } from "@/lib/money";
+import PriceTag from "@/components/common/PriceTag";
 
 const DEBOUNCE_MS = 250;
 const MIN_QUERY = 2;
@@ -325,7 +325,6 @@ export default function SearchModal({ isOpen, onClose }) {
                         {visibleResult.products.map((product, pi) => {
                           const idx = categoryCount + pi;
                           const img = product.image ? getOptimizedImage(product.image, "thumbnail") : "/placeholder.jpg";
-                          const onSale = product.compareAtPrice && product.compareAtPrice > product.price;
                           return (
                             <Link
                               key={product._id}
@@ -348,8 +347,7 @@ export default function SearchModal({ isOpen, onClose }) {
                                 ) : null}
                                 <p className="text-sm md:text-base font-bold uppercase tracking-tight leading-snug line-clamp-2 text-black">{product.name}</p>
                                 <p className="text-sm font-semibold text-black">
-                                  ${formatMoney(product.price)}
-                                  {onSale ? <span className="ml-2 text-xs font-medium text-black/50 line-through">${formatMoney(product.compareAtPrice)}</span> : null}
+                                  <PriceTag item={product} size="compact" tone="black" />
                                 </p>
                               </div>
                               <ArrowRight className="w-4 h-4 text-black/40 group-hover:text-black shrink-0 hidden sm:block" />

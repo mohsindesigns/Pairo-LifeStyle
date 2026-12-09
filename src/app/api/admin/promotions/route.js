@@ -8,6 +8,14 @@ import Validator from "@/lib/promotionEngine/Validator";
 import { syncPromotionToStripe } from "@/lib/promotionEngine/StripeSync";
 import { cache } from "@/lib/cache";
 import { can } from "@/lib/rbac";
+import { revalidatePath } from "next/cache";
+
+// Automatic promotions change storefront prices (src/lib/storefrontPricing.js, read by the root layout): refresh the
+// cached pages right away when one is saved, paused, archived or deleted.
+function refreshStorefront() {
+  try { revalidatePath("/", "layout"); } catch (err) { console.error("[Promotions] revalidate failed:", err.message); }
+}
+
 
 // Fields the server owns — never let a client set them via the request body. Otherwise a
 // staff user could reset a coupon's used-count (usageLimits.currentTotalUses), forge its
@@ -96,6 +104,7 @@ export async function POST(req) {
     Object.assign(promotion, stripeState);
     await promotion.save();
 
+    refreshStorefront();
     return NextResponse.json(promotion, { status: 201 });
   } catch (error) {
     console.error("Promotion Create Error:", error);
@@ -136,6 +145,7 @@ export async function PATCH(req) {
 
     await cache.clearActivePromotionCache();
 
+    refreshStorefront();
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -172,6 +182,7 @@ export async function DELETE(req) {
       }
     }
 
+    refreshStorefront();
     return NextResponse.json({
       success: true,
       deactivated: result.modifiedCount,

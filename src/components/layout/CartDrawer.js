@@ -12,12 +12,13 @@ import Link from "next/link";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout } from "@/lib/analytics";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 
 export default function CartDrawer() {
   const siteData = useSiteData();
   const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount, appliedPromo, discountTotal } = useCart();
-  // The site-wide automatic sale, when applied: shown as its own line so the drawer total matches the notice.
-  const sitewidePromo = appliedPromo?.appliedPromotions?.find((p) => p.isSitewide);
+  // Each applied promotion as its own Discount line (the automatic sale by name), adding up to the server's total.
+  const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
   const shippingEstimate = useShippingEstimate();
   const freeShipLeft = amountToFreeShipping(shippingEstimate, (cartSubtotal || 0) - (affiliateDiscountAmount || 0));
 
@@ -170,7 +171,7 @@ export default function CartDrawer() {
                               <Plus className="w-2 h-2" />
                             </button>
                           </div>
-                          <p className="font-bold text-xs sm:text-sm heading-font tracking-tight">${formatMoney(item.price * item.quantity)}</p>
+                          <CartLinePrice item={item} line={priceLines[idx]} tone={saleTone} amountClassName="font-bold text-xs sm:text-sm heading-font tracking-tight" />
                         </div>
                       </div>
                     </motion.div>
@@ -188,12 +189,12 @@ export default function CartDrawer() {
                     <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Subtotal</span>
                     <span className="text-lg font-bold heading-font tracking-tight">${formatMoney(cartSubtotal)}</span>
                   </div>
-                  {sitewidePromo && discountTotal > 0 && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-black uppercase tracking-widest font-bold text-[10px]">{sitewidePromo.title}</span>
-                      <span className="text-[12px] font-bold text-black font-mono">-${formatMoney(discountTotal)}</span>
+                  {discountLines.map((row) => (
+                    <div key={row.key} className="flex justify-between items-center gap-3" style={row.isSitewide ? { color: saleTone.text } : undefined}>
+                      <span className="uppercase tracking-widest font-bold text-[10px]">{row.label}</span>
+                      <span className="text-[12px] font-bold font-mono whitespace-nowrap">{"\u2212"}${formatMoney(row.amount)}</span>
                     </div>
-                  )}
+                  ))}
                   {affiliateDiscount?.type !== 'None' && affiliateDiscountAmount > 0 && (
                     <div className="flex justify-between items-center">
                       <span className="text-black uppercase tracking-widest font-bold text-[10px]">Referral Discount</span>

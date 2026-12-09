@@ -19,6 +19,7 @@ import { getAnalyticsIds, recordCheckoutChoice } from "@/lib/siteAnalytics";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 
 const STRIPE_APPEARANCE = {
@@ -465,6 +466,7 @@ export default function CheckoutPage() {
     recovering,
     quickAdding
   } = useCart();
+  const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
   const { data: session } = useSession();
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -1415,9 +1417,7 @@ export default function CheckoutPage() {
               )}
 
               <div className="flex items-center justify-between pt-1">
-                <p className="text-[12px] font-bold text-black font-mono">
-                  ${money(item.price * item.quantity)}
-                </p>
+                <CartLinePrice item={item} line={priceLines[index]} tone={saleTone} align="left" amountClassName="text-[12px] font-bold text-black font-mono" />
                 <button
                   type="button"
                   onClick={() => removeFromCart(uniqueKeyForCart)}
@@ -1481,12 +1481,12 @@ export default function CheckoutPage() {
         <span className="text-black font-bold font-mono">${money(cartSubtotal)}</span>
       </div>
 
-      {discountTotal > 0 && (
-        <div className="flex justify-between items-center text-black font-semibold">
-          <span>{appliedPromo?.appliedPromotions?.find((p) => p.isSitewide)?.title || "Discount"}</span>
-          <span className="font-mono">-${money(discountTotal)}</span>
+      {discountLines.map((row) => (
+        <div key={row.key} className="flex justify-between items-center gap-3 text-black font-semibold" style={row.isSitewide ? { color: saleTone.text } : undefined}>
+          <span>{row.label}</span>
+          <span className="font-mono whitespace-nowrap">{"\u2212"}${money(row.amount)}</span>
         </div>
-      )}
+      ))}
 
       {affiliateDiscount?.type !== "None" && affiliateDiscountAmount > 0 && (
         <div className="flex justify-between items-center text-black font-semibold">

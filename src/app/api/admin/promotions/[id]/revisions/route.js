@@ -6,6 +6,7 @@ import PromotionRevision from "@/models/PromotionRevision";
 import HistoryService from "@/lib/promotionEngine/HistoryService";
 import { NextResponse } from "next/server";
 import { can } from "@/lib/rbac";
+import { revalidatePath } from "next/cache";
 
 export async function GET(req, { params }) {
   const session = await getServerSession(authOptions);
@@ -69,6 +70,9 @@ export async function POST(req, { params }) {
         stripeSyncKey: oldPromo.stripeSyncKey,
       }
     }, { new: true });
+
+    // A rollback can change an automatic promotion's storefront prices: refresh the cached pages (root layout).
+    try { revalidatePath("/", "layout"); } catch (err) { console.error("[Promotions] revalidate failed:", err.message); }
 
     // Log the rollback action
     await HistoryService.logAction('ROLLBACK', id, {

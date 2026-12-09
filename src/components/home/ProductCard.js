@@ -11,6 +11,7 @@ import { trackSelectItem } from "@/lib/analytics";
 import { isSoldOut } from "@/lib/stock";
 import { flyToCart, isFlying, preloadFlyImage } from "@/lib/flyToCart";
 import SizeSelectionModal from "@/components/product/SizeSelectionModal";
+import PriceTag from "@/components/common/PriceTag";
 
 export default function ProductCard({ product, listName = "Product List" }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -165,17 +166,10 @@ export default function ProductCard({ product, listName = "Product List" }) {
           {product.name}
         </h3>
 
-        <div className="flex items-center justify-between border-t border-border pt-2 md:pt-3">
-          <div className="flex items-center gap-2 md:gap-3">
-            <span className="text-sm md:text-xl font-bold text-foreground">${product.price}</span>
-            {Number(product.compareAtPrice || product.oldPrice) > Number(product.price) && (
-              <span className="text-[10px] md:text-sm font-medium text-foreground/45 line-through">
-                ${product.compareAtPrice || product.oldPrice}
-              </span>
-            )}
-          </div>
+        <div className="flex items-start justify-between gap-2 border-t border-border pt-2 md:pt-3">
+          <PriceTag item={product} />
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0 pt-0.5 md:pt-1.5">
             <Star className="w-2.5 h-2.5 fill-primary text-primary" />
             <span className="text-[9px] font-normal text-foreground/60">
               {(product.rating || 0).toFixed(1)} ({product.reviewCount || 0})
