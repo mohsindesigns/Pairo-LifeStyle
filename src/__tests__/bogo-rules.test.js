@@ -160,7 +160,7 @@ describe("nudges and texts", () => {
   });
   it("3 jackets, repeating: add 3 more for another", () => {
     const r = computeBogo([jacket("a", 300, 3)], anyJackets());
-    expect(bogoNudgeText(anyJackets(), r, names)).toBe("Add 3 more jackets to get another free");
+    expect(bogoNudgeText(anyJackets(), r, names)).toBe("Add 3 more jackets to get another one free");
   });
   it("once per order used: no nudge", () => {
     expect(computeBogo([jacket("a", 300, 3)], anyJackets({ repeat: false })).nudge).toBe(null);

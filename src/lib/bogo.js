@@ -455,7 +455,7 @@ export function bogoNudgeText(config, result, names) {
   const tail = off === "free" ? "free" : off;
   if (n.kind === "same") {
     const prod = nameOf(names, "products", n.productId) || "of the same product";
-    return `Add ${n.need} more ${prod} to get ${n.another ? "another" : G === 1 ? "one" : G} ${tail}`;
+    return `Add ${n.need} more ${prod} to get ${n.another ? (G === 1 ? "another one" : `another ${G}`) : G === 1 ? "one" : G} ${tail}`;
   }
   if (cfg.mode === "gift") {
     const gift = giftNames(cfg, names);
@@ -465,7 +465,7 @@ export function bogoNudgeText(config, result, names) {
   if (n.kind === "both") {
     const buyN = poolNoun(cfg.buyType, cfg.buyIds, names, n.need);
     const what = G === 1 ? `the ${which} one` : `the ${G} ${which}`;
-    return `Add ${n.need} more ${buyN} to get ${n.another ? `another ${tail}` : `${what} ${tail}`}`;
+    return `Add ${n.need} more ${buyN} to get ${n.another ? `another ${G === 1 ? "one" : G} ${tail}` : `${what} ${tail}`}`;
   }
   const getN = poolNoun(cfg.getType, cfg.getIds, names, n.kind === "get" ? n.need : (n.alsoGet || 1));
   if (n.kind === "get") return `Add ${n.need} ${getN} to get ${n.need === 1 ? "it" : "them"} ${tail}`;
