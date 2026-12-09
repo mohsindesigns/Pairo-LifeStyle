@@ -13,6 +13,7 @@ import { useState, useEffect, useRef } from "react";
 import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
+import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 import { useBagShippingRates, BagShipping } from "./CartShipping";
 
 export default function CartPage() {
@@ -31,6 +32,7 @@ export default function CartPage() {
     selectedShipping,
     setSelectedShipping,
   } = useCart();
+  const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
   const freeShipLeft = amountToFreeShipping(shippingEstimate, Math.max(0, (cartSubtotal || 0) - (discountTotal || 0)));
   // Shipping methods for the country the customer picks; checkout confirms with the full address.
   const preShipping = Math.max(0, (cartSubtotal || 0) - (discountTotal || 0));
@@ -287,9 +289,14 @@ export default function CartPage() {
 
                     {/* Total (Col span 2) */}
                     <div className="col-span-1 md:col-span-2 text-left md:text-right">
-                      <p className="text-[14px] sm:text-[15px] font-bold text-black font-mono">
-                        ${(item.price * item.quantity).toLocaleString()}
-                      </p>
+                      <CartLinePrice
+                        item={item}
+                        line={priceLines[idx]}
+                        tone={saleTone}
+                        align="responsive"
+                        className="items-start md:items-end text-left md:text-right"
+                        amountClassName="text-[14px] sm:text-[15px] font-bold text-black font-mono"
+                      />
                     </div>
 
                   </motion.div>
@@ -326,12 +333,12 @@ export default function CartPage() {
                 <span className="text-black font-mono">${(cartSubtotal || 0).toLocaleString()}</span>
               </div>
               
-              {discountTotal > 0 && (
-                <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider text-black">
-                  <span>{appliedPromo?.appliedPromotions?.find((p) => p.isSitewide)?.title || `Discount (${appliedPromo?.code || ""})`}</span>
-                  <span className="font-mono">-${discountTotal.toLocaleString()}</span>
+              {discountLines.map((row) => (
+                <div key={row.key} className="flex justify-between items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-black" style={row.isSitewide ? { color: saleTone.text } : undefined}>
+                  <span>{row.label}</span>
+                  <span className="font-mono whitespace-nowrap">{"\u2212"}${formatMoney(row.amount)}</span>
                 </div>
-              )}
+              ))}
               
               <div className="flex justify-between items-center text-[11px] font-bold text-black/60 uppercase tracking-wider">
                 <span>Shipping</span>

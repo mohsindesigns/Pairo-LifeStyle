@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { X, Ruler, Palette, Tag, ArrowRight } from "lucide-react";
+import PriceTag from "@/components/common/PriceTag";
 
 function getAttrIcon(name = "") {
   const n = name.toLowerCase();
@@ -48,7 +49,7 @@ export default function SelectOptionsPopup({ product, missing, isOpen, onClose, 
             >
               {product.name}
             </p>
-            <p className="text-[12px] font-bold text-black/60 mt-0.5">${product.price}</p>
+            <p className="text-[12px] font-bold text-black/60 mt-0.5"><PriceTag item={product} size="compact" tone="black" /></p>
           </div>
           <button
             onClick={onClose}

@@ -1,5 +1,20 @@
 import { normalizePath } from "./redirect-resolver";
 import { isSoldOut } from "./stock";
+import { guaranteedPrice } from "./displayPricing";
+
+// The price structured data may state: the sale price, or the price after an automatic sale only when that sale is
+// unconditional for this product and open to everyone (src/lib/displayPricing.js guaranteedPrice). Never a
+// conditional price (minimum spend, first order, signed in...).
+async function structuredDataPrice(product) {
+  let pricing = null;
+  try {
+    const { getStorefrontPricing } = await import("./storefrontPricing");
+    pricing = await getStorefrontPricing();
+  } catch {
+    pricing = null;
+  }
+  return guaranteedPrice(product, pricing) || 0;
+}
 
 const DEFAULT_SITE_TITLE = "Pairo | Premium Handcrafted Shearling Jackets";
 const DEFAULT_SITE_DESC = "Experience the ultimate warmth and luxury with Pairo's handcrafted shearling jackets.";
@@ -311,7 +326,7 @@ export async function resolveSEOMetadata(options = {}) {
         "offers": {
           "@type": "Offer",
           "priceCurrency": "USD",
-          "price": entity.price || 0,
+          "price": await structuredDataPrice(entity),
           "availability": !isSoldOut(entity) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
         }
       };
@@ -524,6 +539,7 @@ export async function resolveSEOMetadata(options = {}) {
         };
       }
 
+      const prices = await Promise.all(collectionProducts.map(structuredDataPrice));
       const itemListSchema = {
         "@type": "ItemList",
         "@id": `${catUrl}/#itemlist`,
@@ -538,7 +554,7 @@ export async function resolveSEOMetadata(options = {}) {
             "image": prod.images?.[0] || prod.image,
             "offers": {
               "@type": "Offer",
-              "price": prod.price || 0,
+              "price": prices[idx] || 0,
               "priceCurrency": "USD",
               "availability": !isSoldOut(prod) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
             }

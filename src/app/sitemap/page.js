@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import PriceTag from "@/components/common/PriceTag";
 import dbConnect from "@/lib/db";
 import Product from "@/models/Product";
 import Blog from "@/models/Blog";
@@ -253,7 +254,17 @@ export default async function SitemapPage() {
                         {prod.name}
                       </span>
                       <span className="text-[10px] text-neutral-400 font-medium whitespace-nowrap mt-0.5">
-                        ${prod.price}
+                        <PriceTag
+                          size="compact"
+                          tone="inherit"
+                          item={{
+                            _id: String(prod._id),
+                            price: prod.price,
+                            compareAtPrice: prod.compareAtPrice ?? null,
+                            categories: (prod.categories || []).map(String),
+                            collections: (prod.collections || []).map(String),
+                          }}
+                        />
                       </span>
                     </Link>
                   </li>

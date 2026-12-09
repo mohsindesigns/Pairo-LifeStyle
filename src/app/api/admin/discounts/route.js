@@ -12,11 +12,19 @@ import { syncDiscountToStripe, deactivateDiscountStripeCode } from "@/lib/discou
 import { sendCouponAssignedEmail } from "@/lib/email";
 import { copyCodeCandidate } from "@/components/admin/discounts/couponUtils";
 import { normalizeCountdownInput } from "@/lib/saleCountdown";
+import { SALE_COLOR_RE, DEFAULT_SALE_COLOR } from "@/lib/displayPricing";
 import { revalidatePath } from "next/cache";
 
 // The countdown banner is read by the root layout (cached for 60s): refresh it right away when a coupon changes.
 function refreshStorefront() {
   try { revalidatePath("/", "layout"); } catch (err) { console.error("[Discounts] revalidate failed:", err.message); }
+}
+
+// Storefront sale colour (Discount.saleColor): #rrggbb, blank means the default red. Returns null when invalid.
+function parseSaleColor(v) {
+  const s = String(v ?? "").trim();
+  if (!s) return DEFAULT_SALE_COLOR;
+  return SALE_COLOR_RE.test(s) ? s.toUpperCase() : null;
 }
 
 // Verify session is staff AND (when a permission is given) holds that permission.
@@ -289,6 +297,12 @@ export async function POST(req) {
       autoApplyLabel: String(body.autoApplyLabel || "").trim().slice(0, 60)
     };
 
+    if (body.saleColor !== undefined) {
+      const color = parseSaleColor(body.saleColor);
+      if (!color) return NextResponse.json({ error: "Sale colour must be a hex colour like #C8102E." }, { status: 400 });
+      data.saleColor = color;
+    }
+
     // Countdown banner (src/lib/saleCountdown.js). A duplicate never starts with its banner on.
     if (body.countdown !== undefined) {
       const cd = normalizeCountdownInput(body.countdown);
@@ -440,6 +454,11 @@ export async function PUT(req) {
 
     if (body.autoApply !== undefined) discount.autoApply = !!body.autoApply;
     if (body.autoApplyLabel !== undefined) discount.autoApplyLabel = String(body.autoApplyLabel || "").trim().slice(0, 60);
+    if (body.saleColor !== undefined) {
+      const color = parseSaleColor(body.saleColor);
+      if (!color) return NextResponse.json({ error: "Sale colour must be a hex colour like #C8102E." }, { status: 400 });
+      discount.saleColor = color;
+    }
     if (body.countdown !== undefined) {
       const cd = normalizeCountdownInput(body.countdown);
       if (cd.error) return NextResponse.json({ error: cd.error }, { status: 400 });

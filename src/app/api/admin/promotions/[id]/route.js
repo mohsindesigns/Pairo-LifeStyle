@@ -11,6 +11,14 @@ import Validator from "@/lib/promotionEngine/Validator";
 import { syncPromotionToStripe, deactivatePromotionStripeCode } from "@/lib/promotionEngine/StripeSync";
 import { cache } from "@/lib/cache";
 import { can } from "@/lib/rbac";
+import { revalidatePath } from "next/cache";
+
+// Automatic promotions change storefront prices (src/lib/storefrontPricing.js, read by the root layout): refresh the
+// cached pages right away when one is saved, paused, archived or deleted.
+function refreshStorefront() {
+  try { revalidatePath("/", "layout"); } catch (err) { console.error("[Promotions] revalidate failed:", err.message); }
+}
+
 
 // Fields the server owns — never let a client set them via the request body. Otherwise a
 // staff user could reset a coupon's used-count (usageLimits.currentTotalUses), forge its
@@ -96,6 +104,7 @@ export async function PUT(req, { params }) {
     // Invalidate Cache
     await cache.clearActivePromotionCache();
 
+    refreshStorefront();
     return NextResponse.json(promotion);
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -139,6 +148,7 @@ export async function PATCH(req, { params }) {
 
     await cache.clearActivePromotionCache();
 
+    refreshStorefront();
     return NextResponse.json(promotion);
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -190,6 +200,7 @@ export async function DELETE(req, { params }) {
       });
 
       await cache.clearActivePromotionCache();
+      refreshStorefront();
       return NextResponse.json({ success: true, message: "Promotion deleted permanently" });
     }
 
@@ -209,6 +220,7 @@ export async function DELETE(req, { params }) {
     await deactivatePromotionStripeCode(promotion);
     await cache.clearActivePromotionCache();
     
+    refreshStorefront();
     return NextResponse.json({ success: true, message: "Promotion archived successfully" });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

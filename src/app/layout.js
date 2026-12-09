@@ -9,6 +9,7 @@ import Blog from "@/models/Blog";
 import Page from "@/models/Page";
 import Product from "@/models/Product";
 import { getActiveSaleCountdown } from "@/lib/saleCountdown";
+import { getStorefrontPricing } from "@/lib/storefrontPricing";
 import { ensureLegacyPopupMigrated, liveFormsForSite } from "@/lib/signupForms/server";
 import { SiteProvider } from "@/context/SiteContext";
 import LayoutWrapper from "@/components/layout/LayoutWrapper";
@@ -98,6 +99,7 @@ export default async function RootLayout({ children }) {
     _dbPages: [],
     _dbBlogs: [],
     _saleCountdown: null,
+    _storePricing: null,
   };
 
   try {
@@ -200,6 +202,11 @@ export default async function RootLayout({ children }) {
     } catch (err) {
       console.error("Layout sign-up forms lookup failed:", err.message);
     }
+
+    // Live automatic coupon + automatic promotions, for the shared price display (src/lib/displayPricing.js): every
+    // product card, the product page, the cart and the checkout read it from the site context (no fetch per card).
+    // Coupon / promotion saves revalidate this layout; the client also re-checks the dates against its own clock.
+    sanitizedConfig._storePricing = await getStorefrontPricing();
 
     // Countdown banner of the live sale coupon (Admin → Coupons → "Countdown banner"); null when none is on.
     try {

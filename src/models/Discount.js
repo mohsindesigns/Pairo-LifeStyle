@@ -21,6 +21,9 @@ const DiscountSchema = new mongoose.Schema({
   // conditions (dates, minimum spend, usage limits...) still apply. autoApplyLabel is the name shoppers see.
   autoApply: { type: Boolean, default: false, index: true },
   autoApplyLabel: { type: String, default: "" },
+  // Colour of the discounted price and the sale badge on the storefront (src/lib/displayPricing.js saleTone keeps
+  // it readable on white). #rrggbb; checked by the coupon API.
+  saleColor: { type: String, default: "#C8102E" },
 
   // Countdown banner: a bar above the site menu counting down to this coupon's end date (Admin → Coupons → edit →
   // "Countdown banner"). Shown only while the coupon is live and has an end date; see src/lib/saleCountdown.js.

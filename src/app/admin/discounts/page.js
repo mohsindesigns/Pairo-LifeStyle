@@ -15,6 +15,7 @@ import { deriveCustomerEmailsString, buildDuplicatePayload, isValidUsageLimitInp
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import CountdownSettings, { EMPTY_COUNTDOWN } from "@/components/admin/discounts/CountdownSettings";
 import DatePicker from "@/components/ui/DatePicker";
+import { SaleColorField, ExcludeSaleItemsField, SalePreview } from "@/components/admin/discounts/SaleDisplaySettings";
 
 const EMPTY_FORM = {
   code: "",
@@ -40,6 +41,7 @@ const EMPTY_FORM = {
   oneRedemptionPerDevice: false,
   autoApply: false,
   autoApplyLabel: "",
+  saleColor: "#C8102E",
   countdown: { ...EMPTY_COUNTDOWN }
 };
 
@@ -178,6 +180,7 @@ function CouponsContent() {
       oneRedemptionPerDevice: !!discount.oneRedemptionPerDevice,
       autoApply: !!discount.autoApply,
       autoApplyLabel: discount.autoApplyLabel || "",
+      saleColor: discount.saleColor || "#C8102E",
       countdown: { ...EMPTY_COUNTDOWN, ...(discount.countdown || {}) }
     });
 
@@ -812,6 +815,12 @@ function CouponsContent() {
                         <span className="wp-hint">Shown as e.g. &ldquo;New Year Sale: 30% off applied&rdquo;. If several site-wide coupons are live, the biggest one applies.</span>
                       </div>
                     )}
+
+                    {formData.autoApply && (
+                      <SaleColorField value={formData.saleColor} onChange={(saleColor) => setFormData({ ...formData, saleColor })} />
+                    )}
+
+                    {formData.autoApply && <SalePreview formData={formData} />}
                   </div>
 
                   {/* Usage restriction */}
@@ -851,17 +860,10 @@ function CouponsContent() {
                       <span className="wp-hint">Minimum item quantity required in cart.</span>
                     </div>
 
-                    <div className="wp-frow">
-                      <span className="wp-flabel">Exclude sale items</span>
-                      <label className="wp-check">
-                        <input
-                          type="checkbox"
-                          checked={formData.excludeSaleItems}
-                          onChange={(e) => setFormData({...formData, excludeSaleItems: e.target.checked})}
-                        />
-                        <span>Full-price items only</span>
-                      </label>
-                    </div>
+                    <ExcludeSaleItemsField
+                      formData={formData}
+                      onChange={(excludeSaleItems) => setFormData({ ...formData, excludeSaleItems })}
+                    />
 
                     <div style={{ padding: "12px 0", borderBottom: "1px solid #f6f7f7" }}>
                       <p className="wp-desc" style={{ margin: "0 0 10px" }}>

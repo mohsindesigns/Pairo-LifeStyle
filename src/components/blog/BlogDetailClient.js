@@ -93,6 +93,7 @@ const BlogCard = ({ post }) => (
 import { useCart } from "@/context/CartContext";
 import { createPortal } from "react-dom";
 import SizeSelectionModal from "@/components/product/SizeSelectionModal";
+import PriceTag from "@/components/common/PriceTag";
 import { useRouter } from "next/navigation";
 
 export default function BlogDetailClient({ post, posts, featuredProduct, postDate }) {
@@ -615,7 +616,7 @@ export default function BlogDetailClient({ post, posts, featuredProduct, postDat
                            <div className="space-y-1">
                               <h4 className="text-xs font-bold heading-font text-black uppercase">{featuredProduct.name}</h4>
                               {featuredProduct.price && (
-                                 <p className="text-[10px] font-bold text-black">${featuredProduct.price}</p>
+                                 <p className="text-[10px] font-bold text-black"><PriceTag item={featuredProduct} size="compact" tone="black" /></p>
                               )}
                            </div>
 

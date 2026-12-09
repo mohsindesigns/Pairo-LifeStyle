@@ -4,6 +4,8 @@ import Product from "@/models/Product";
 import SiteConfig from "@/models/SiteConfig";
 import { isSoldOut } from "@/lib/stock";
 import { requireMerchantFeedAuth } from "@/lib/merchantFeedAuth";
+import { getStorefrontPricing } from "@/lib/storefrontPricing";
+import { getDisplayPricing } from "@/lib/displayPricing";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,11 @@ export async function GET(req) {
       status: "Published",
       "seo.noIndex": { $ne: true }
     }).populate('primaryCategory').lean();
+
+    // Live automatic sale / promotions: a product whose price checkout is certain to reduce for every shopper is
+    // listed at that price (src/lib/displayPricing.js), the same price the product page shows. Conditional offers
+    // (minimum spend, first order, signed in...) never change the feed price.
+    const storePricing = await getStorefrontPricing();
 
     const escapeXml = (str) => {
       if (!str) return "";
@@ -111,8 +118,13 @@ export async function GET(req) {
         }
       }
 
-      // Sale price vs regular price
-      if (prod.compareAtPrice && prod.compareAtPrice > prod.price) {
+      // Sale price vs regular price (and an automatic sale on top, only when it holds for every shopper)
+      const shown = getDisplayPricing(prod, storePricing);
+      if (shown.promoApplied && shown.universal) {
+        const regular = shown.regular ?? shown.sale;
+        xml += `      <g:price>${regular.toFixed(2)} ${currency}</g:price>\n`;
+        xml += `      <g:sale_price>${shown.final.toFixed(2)} ${currency}</g:sale_price>\n`;
+      } else if (prod.compareAtPrice && prod.compareAtPrice > prod.price) {
         xml += `      <g:price>${prod.compareAtPrice.toFixed(2)} ${currency}</g:price>\n`;
         xml += `      <g:sale_price>${prod.price.toFixed(2)} ${currency}</g:sale_price>\n`;
       } else {

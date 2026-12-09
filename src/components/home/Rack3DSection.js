@@ -8,7 +8,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, X, ShoppingBag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { getProductUrl } from "@/lib/routes";
-import { formatCurrency } from "@/lib/currency";
+import PriceTag from "@/components/common/PriceTag";
 import { loadRack3D } from "@/lib/rack3d/load";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -151,7 +151,7 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                 <img src={p.rack3d.colors[0]?.img || p.image} alt={p.name} className="w-full h-full object-contain group-hover:scale-105 transition-transform" />
               </div>
               <p className="mt-2 font-semibold text-sm line-clamp-2">{p.name}</p>
-              <p className="text-sm opacity-70">{formatCurrency(p.price)}</p>
+              <p className="text-sm opacity-70"><PriceTag item={p} size="compact" tone="inherit" /></p>
             </Link>
           ))}
         </div>
@@ -179,7 +179,7 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                 <div className="text-xs uppercase tracking-[0.2em] opacity-60">{hp ? `${pad(hover + 1)} / ${pad(items.length)}` : `— / ${pad(items.length)}`}</div>
                 <div className="text-lg md:text-2xl font-semibold mt-1 line-clamp-1">{hp ? hp.name : "Tap a piece to open it"}</div>
               </div>
-              <span className="hidden md:block text-xs uppercase tracking-[0.2em] opacity-60 text-right">{hp ? formatCurrency(hp.price) : ""}</span>
+              <span className="hidden md:block text-xs uppercase tracking-[0.2em] opacity-60 text-right">{hp ? <PriceTag item={hp} size="compact" tone="inherit" /> : ""}</span>
             </div>
           )}
 
@@ -200,8 +200,7 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                 <p className="text-[11px] uppercase tracking-[0.2em] opacity-50">Drag to rotate · 360°</p>
                 <h3 className="text-xl md:text-2xl font-semibold leading-tight">{cur.name}</h3>
                 <p className="font-bold">
-                  {formatCurrency(price)}
-                  {compare > price && <span className="ml-2 line-through opacity-50 font-normal">{formatCurrency(compare)}</span>}
+                  <PriceTag item={{ ...cur, price, compareAtPrice: compare }} size="compact" tone="inherit" />
                 </p>
                 {cur.rack3d.colors.length > 1 || cur.rack3d.colors[0]?.label ? (
                   <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Colour">

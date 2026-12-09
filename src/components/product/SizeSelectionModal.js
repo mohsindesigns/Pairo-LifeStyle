@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { X, Check, ShoppingBag } from "lucide-react";
+import PriceTag from "@/components/common/PriceTag";
 
 export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm }) {
   const [selectedOptions, setSelectedOptions] = useState({});
@@ -98,7 +99,7 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
             >
               {product.name}
             </p>
-            <p className="text-[13px] font-bold text-black mt-0.5">${product.price}</p>
+            <p className="text-[13px] font-bold text-black mt-0.5"><PriceTag item={product} size="compact" tone="black" /></p>
           </div>
           <button
             onClick={onClose}

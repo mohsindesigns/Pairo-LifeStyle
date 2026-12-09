@@ -6,6 +6,7 @@
 // arrives without a code. The homepage "New Year sale" section reads it to show the live percentage and end date.
 import Discount from "@/models/Discount";
 import { validateLegacyDiscount, calculateEligibleSubtotal, applyDiscountCap } from "@/lib/couponValidator";
+import { SALE_COLOR_RE, DEFAULT_SALE_COLOR } from "@/lib/displayPricing";
 
 const DEFAULT_LABEL = "Site-wide sale";
 
@@ -33,18 +34,35 @@ export async function getActiveAutoDiscount({ session = null } = {}) {
   return usable[0] || null;
 }
 
-/** What the storefront may show about it: no usage counts, customer lists or other internals. */
+/**
+ * What the storefront may show about it: no usage counts, customer lists or other internals. Carries what the shared
+ * price display (src/lib/displayPricing.js) needs to tell, per product, whether checkout will take the sale off: the
+ * eligible product/category ids, excludeSaleItems, and which shopper/cart conditions apply (as flags only).
+ */
 export function publicAutoDiscount(d) {
   if (!d) return null;
+  const ids = (list) => (Array.isArray(list) ? list.map((x) => String(x)).filter(Boolean) : []);
   return {
     code: d.code,
     label: d.autoApplyLabel?.trim() || DEFAULT_LABEL,
     type: d.type,
     value: d.value,
     minPurchase: d.minPurchase || 0,
+    minQuantity: d.minQuantity || 0,
     maxDiscountAmount: d.maxDiscountAmount ?? null,
+    startDate: d.startDate || null,
     endDate: d.endDate || null,
     restricted: !!(d.specificProducts?.length || d.specificCategories?.length),
+    productIds: ids(d.specificProducts),
+    categoryIds: ids(d.specificCategories),
+    excludeSaleItems: !!d.excludeSaleItems,
+    firstOrderOnly: !!d.firstOrderOnly,
+    userRegistrationRequired: !!d.userRegistrationRequired,
+    newsletterSubscribedOnly: !!d.newsletterSubscribedOnly,
+    customersOnly: !!(d.specificCustomers?.length || d.specificCustomerEmails?.length),
+    perCustomerLimit: d.usagePerUserLimit ?? null,
+    perDevice: !!d.oneRedemptionPerDevice,
+    saleColor: SALE_COLOR_RE.test(String(d.saleColor || "")) ? d.saleColor : DEFAULT_SALE_COLOR,
   };
 }
 
