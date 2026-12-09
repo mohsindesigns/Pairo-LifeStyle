@@ -5,7 +5,7 @@ import PendingCheckout from "@/models/PendingCheckout";
 import Order from "@/models/Order";
 import Product from "@/models/Product";
 import stripe from "@/lib/stripe";
-import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError } from "@/lib/checkoutPricing";
+import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError, pricedDiscountsOf } from "@/lib/checkoutPricing";
 import { validateCorporateGiftingSelections } from "@/lib/corporateGiftingValidation";
 import { getContextLogger, LogCategory } from "@/lib/logger";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
@@ -104,6 +104,8 @@ export async function POST(req) {
       dryRun: true,
       log,
       ipAddress,
+      // Sent by the checkout right before the card is charged: stop if a discount the shopper was shown is gone.
+      priceCheck: body.priceCheck === true,
     });
 
     const amountCents = Math.round(pricing.authoritativeTotal * 100);
@@ -123,7 +125,8 @@ export async function POST(req) {
       // Kept for the order the webhook creates once the card payment succeeds.
       marketingOptIn: body.marketingOptIn === true,
     };
-    const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress };
+    // pricedDiscounts: the promotions / coupon this amount includes, so the order created after the payment keeps them.
+    const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress, pricedDiscounts: pricedDiscountsOf(pricing) };
 
     let existingPending = await PendingCheckout.findOne({ idempotencyKey });
 
@@ -173,6 +176,16 @@ export async function POST(req) {
     });
 
   } catch (error) {
+    if (error?.priceChanged) {
+      // Nothing is charged: the shopper sees why the total changed and the new total, and confirms by paying again.
+      return NextResponse.json({
+        error: error.message,
+        priceChanged: true,
+        notices: error.notices || [],
+        total: error.total,
+        discountTotal: error.discountTotal,
+      }, { status: 409 });
+    }
     log.error({ category: LogCategory.CHECKOUT_TRANSACTION, error: error.message }, "create-payment-intent failed");
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

@@ -1,6 +1,12 @@
+import { allocateCents } from '../discountStacking.js';
+
 /**
  * Executes the actions of a promotion to calculate discount amounts.
  * Supports targeted discounts (products/categories), BXGY, quantity tiers, bundles, and fixed product prices.
+ *
+ * Besides the total, it says which cart lines the discount came off (`lineDiscounts`, aligned with cart.items, in
+ * cents, adding up to discountAmount): src/lib/discountStacking.js needs it to decide, line by line, whether a coupon
+ * may also apply. Each calculator adds its raw per-line amounts into `alloc`; the final split is proportional to them.
  */
 export default class ActionExecutor {
   /**
@@ -13,13 +19,18 @@ export default class ActionExecutor {
     let discountAmount = 0;
     let isFreeShipping = false;
     const appliedActions = [];
+    const items = cart.items || [];
+    const lineRaw = items.map(() => 0);
 
     if (!promotion.actions || !Array.isArray(promotion.actions)) {
-      return { discountAmount, isFreeShipping, appliedActions };
+      return { discountAmount, isFreeShipping, appliedActions, lineDiscounts: lineRaw };
     }
+
+    const lineTotals = items.map(item => (Number(item.price) || 0) * (Number(item.quantity) || 0));
 
     for (const action of promotion.actions) {
       let currentActionDiscount = 0;
+      const alloc = items.map(() => 0);
 
       // A target of 'product'/'category'/'collection' with no targetIds is a broken/
       // misconfigured promotion, not "no restriction" — it must NEVER silently fall back to
@@ -32,20 +43,22 @@ export default class ActionExecutor {
         case 'percentage_discount':
           if (isTargeted) {
             currentActionDiscount = action.targetIds?.length > 0
-              ? this.calculateTargetedDiscount(cart, action, 'percentage')
+              ? this.calculateTargetedDiscount(cart, action, 'percentage', alloc)
               : 0;
           } else {
             currentActionDiscount = (cart.subtotal * (parseFloat(action.value) || 0)) / 100;
+            lineTotals.forEach((t, i) => { alloc[i] += t; }); // cart-wide: every line, by value
           }
           break;
 
         case 'fixed_discount':
           if (isTargeted) {
             currentActionDiscount = action.targetIds?.length > 0
-              ? this.calculateTargetedDiscount(cart, action, 'fixed')
+              ? this.calculateTargetedDiscount(cart, action, 'fixed', alloc)
               : 0;
           } else {
             currentActionDiscount = parseFloat(action.value) || 0;
+            lineTotals.forEach((t, i) => { alloc[i] += t; }); // an order-level amount: spread by value
           }
           break;
 
@@ -54,19 +67,19 @@ export default class ActionExecutor {
           break;
 
         case 'bxgy':
-          currentActionDiscount = this.calculateBXGY(cart, action);
+          currentActionDiscount = this.calculateBXGY(cart, action, alloc);
           break;
 
         case 'fixed_product_price':
-          currentActionDiscount = this.calculateFixedProductPrice(cart, action);
+          currentActionDiscount = this.calculateFixedProductPrice(cart, action, alloc);
           break;
 
         case 'quantity_tier':
-          currentActionDiscount = this.calculateQuantityTier(cart, action);
+          currentActionDiscount = this.calculateQuantityTier(cart, action, alloc);
           break;
 
         case 'bundle':
-          currentActionDiscount = this.calculateBundle(cart, action);
+          currentActionDiscount = this.calculateBundle(cart, action, alloc);
           break;
 
         default:
@@ -82,26 +95,34 @@ export default class ActionExecutor {
         calculatedValue: parseFloat(currentActionDiscount.toFixed(2))
       });
       discountAmount += currentActionDiscount;
+      if (currentActionDiscount > 0) {
+        // This action's amount, split over the lines it came from.
+        const weights = alloc.some(w => w > 0) ? alloc : lineTotals;
+        const sum = weights.reduce((s, w) => s + (w > 0 ? w : 0), 0);
+        if (sum > 0) weights.forEach((w, i) => { if (w > 0) lineRaw[i] += (w / sum) * currentActionDiscount; });
+      }
     }
 
     // Guardrail: Cannot discount more than the subtotal, and never negative.
     discountAmount = Math.max(0, Math.min(discountAmount, cart.subtotal));
+    const finalAmount = parseFloat(discountAmount.toFixed(2));
 
     return {
-      discountAmount: parseFloat(discountAmount.toFixed(2)),
+      discountAmount: finalAmount,
       isFreeShipping,
-      appliedActions
+      appliedActions,
+      lineDiscounts: allocateCents(finalAmount, lineRaw)
     };
   }
 
   /**
    * Calculates discount for specific products/categories/collections in the cart.
    */
-  static calculateTargetedDiscount(cart, action, type) {
+  static calculateTargetedDiscount(cart, action, type, alloc = []) {
     let totalTargetedDiscount = 0;
     const targetIds = action.targetIds.map(id => id.toString());
 
-    for (const item of cart.items || []) {
+    for (const [index, item] of (cart.items || []).entries()) {
       const productId = item.productId?.toString() || item.id?.toString();
       let matches = false;
 
@@ -121,11 +142,14 @@ export default class ActionExecutor {
 
       if (matches) {
         const itemTotal = item.price * item.quantity;
+        let lineDiscount = 0;
         if (type === 'percentage') {
-          totalTargetedDiscount += (itemTotal * (parseFloat(action.value) || 0)) / 100;
+          lineDiscount = (itemTotal * (parseFloat(action.value) || 0)) / 100;
         } else if (type === 'fixed') {
-          totalTargetedDiscount += (parseFloat(action.value) || 0) * item.quantity;
+          lineDiscount = (parseFloat(action.value) || 0) * item.quantity;
         }
+        totalTargetedDiscount += lineDiscount;
+        if (lineDiscount > 0) alloc[index] = (alloc[index] || 0) + lineDiscount;
       }
     }
     return totalTargetedDiscount;
@@ -134,15 +158,17 @@ export default class ActionExecutor {
   /**
    * Calculates Fixed Product Price discount.
    */
-  static calculateFixedProductPrice(cart, action) {
+  static calculateFixedProductPrice(cart, action, alloc = []) {
     let totalDiscount = 0;
     if (action.target === 'product' && action.targetIds?.length > 0) {
       const targetIds = action.targetIds.map(id => id.toString());
-      for (const item of cart.items || []) {
+      for (const [index, item] of (cart.items || []).entries()) {
         const productId = item.productId?.toString() || item.id?.toString();
         if (targetIds.includes(productId)) {
           if (item.price > action.value) {
-            totalDiscount += (item.price - action.value) * item.quantity;
+            const lineDiscount = (item.price - action.value) * item.quantity;
+            totalDiscount += lineDiscount;
+            alloc[index] = (alloc[index] || 0) + lineDiscount;
           }
         }
       }
@@ -153,7 +179,7 @@ export default class ActionExecutor {
   /**
    * Calculates Quantity Tier / Break / Buy More Save More discount.
    */
-  static calculateQuantityTier(cart, action) {
+  static calculateQuantityTier(cart, action, alloc = []) {
     const { quantityTiers = [], target, targetIds = [] } = action;
     if (quantityTiers.length === 0) return 0;
 
@@ -161,7 +187,7 @@ export default class ActionExecutor {
     const qualifyingItems = [];
     const formattedTargetIds = targetIds.map(id => id.toString());
 
-    for (const item of cart.items || []) {
+    for (const [index, item] of (cart.items || []).entries()) {
       const productId = item.productId?.toString() || item.id?.toString();
       let matches = false;
       if (target === 'cart' || !target) {
@@ -182,6 +208,8 @@ export default class ActionExecutor {
 
       if (matches) {
         qualifyingItems.push(item);
+        // The tier discount is spread over the qualifying lines by value.
+        alloc[index] = (alloc[index] || 0) + (item.price * item.quantity);
       }
     }
 
@@ -223,7 +251,7 @@ export default class ActionExecutor {
   /**
    * Calculates Bundle discount.
    */
-  static calculateBundle(cart, action) {
+  static calculateBundle(cart, action, alloc = []) {
     const { bundleConfig } = action;
     if (!bundleConfig || !bundleConfig.products || bundleConfig.products.length === 0) return 0;
 
@@ -259,6 +287,11 @@ export default class ActionExecutor {
     }
 
     const totalOriginalBundlesPrice = originalPriceOfBundleSet * sets;
+    // The bundle discount is spread over the lines of the bundled products by value.
+    (cart.items || []).forEach((item, index) => {
+      const id = item.productId?.toString() || item.id?.toString();
+      if (requiredProductsMap.has(id)) alloc[index] = (alloc[index] || 0) + (item.price * item.quantity);
+    });
 
     if (bundleConfig.priceType === 'fixed_price') {
       const totalBundledPrice = bundleConfig.value * sets;
@@ -275,7 +308,7 @@ export default class ActionExecutor {
   /**
    * Calculates Buy X Get Y (BXGY) discount.
    */
-  static calculateBXGY(cart, action) {
+  static calculateBXGY(cart, action, alloc = []) {
     const config = action.bxgyConfig || {};
     const buyType = config.buyType || 'product';
     const buyTargetIds = (config.buyTargetIds && config.buyTargetIds.length > 0) 
@@ -342,13 +375,21 @@ export default class ActionExecutor {
           if (sets > 0) {
             const discountQty = sets * getQty;
             const price = item.price;
+            let productDiscount = 0;
             if (discountType === 'free') {
-              totalDiscount += price * discountQty;
+              productDiscount = price * discountQty;
             } else if (discountType === 'percentage') {
-              totalDiscount += (price * discountQty * discountValue) / 100;
+              productDiscount = (price * discountQty * discountValue) / 100;
             } else if (discountType === 'fixed') {
-              totalDiscount += discountValue * discountQty;
+              productDiscount = discountValue * discountQty;
             }
+            totalDiscount += productDiscount;
+            // Lines of this product share its discount by quantity (the free units can come from any of them).
+            cart.items.forEach((i, index) => {
+              if ((i.productId?.toString() || i.id?.toString()) === productId) {
+                alloc[index] = (alloc[index] || 0) + productDiscount * (i.quantity / qty);
+              }
+            });
           }
         }
       }
@@ -356,13 +397,15 @@ export default class ActionExecutor {
     } else {
       const buyPool = [];
       const getPool = [];
+      const getPoolLines = []; // cart line index of each getPool entry
 
-      for (const item of cart.items || []) {
+      for (const [index, item] of (cart.items || []).entries()) {
         if (isItemMatch(item, buyType, buyTargetIds)) {
           buyPool.push(item);
         }
         if (isItemMatch(item, getType, getTargetIds)) {
           getPool.push(item);
+          getPoolLines.push(index);
         }
       }
 
@@ -373,11 +416,11 @@ export default class ActionExecutor {
       const totalGetQtyAllowed = sets * getQty;
 
       const expandedGetPool = [];
-      for (const item of getPool) {
+      getPool.forEach((item, k) => {
         for (let i = 0; i < item.quantity; i++) {
-          expandedGetPool.push({ price: item.price });
+          expandedGetPool.push({ price: item.price, lineIndex: getPoolLines[k] });
         }
-      }
+      });
 
       if (expandedGetPool.length === 0) return 0;
 
@@ -391,13 +434,17 @@ export default class ActionExecutor {
       let totalDiscount = 0;
 
       for (const item of itemsToDiscount) {
+        let unitDiscount = 0;
         if (discountType === 'free') {
-          totalDiscount += item.price;
+          unitDiscount = item.price;
         } else if (discountType === 'percentage') {
-          totalDiscount += (item.price * discountValue) / 100;
+          unitDiscount = (item.price * discountValue) / 100;
         } else if (discountType === 'fixed') {
-          totalDiscount += discountValue;
+          unitDiscount = discountValue;
         }
+        totalDiscount += unitDiscount;
+        // The discounted unit's own line (the whole line then counts as promoted for coupons).
+        if (unitDiscount > 0) alloc[item.lineIndex] = (alloc[item.lineIndex] || 0) + unitDiscount;
       }
 
       return totalDiscount;

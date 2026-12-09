@@ -3,15 +3,16 @@
 // Pure and client-safe (no DB, no Node APIs). Its input is the "store pricing" snapshot built on the server by
 // src/lib/storefrontPricing.js (the live automatic coupon and automatic promotions, as public data) and handed to the
 // client through the site context. Its math mirrors what checkout charges:
-//   - automatic coupon (Discount.autoApply): src/lib/autoDiscount.js evaluateAutoDiscount +
-//     src/lib/couponValidator.js calculateEligibleSubtotal / applyDiscountCap, rounded to cents the same way;
-//   - automatic promotions (Promotion.isAutomatic): src/lib/promotionEngine/ActionExecutor.js.
+//   - automatic promotions (Promotion.isAutomatic): src/lib/promotionEngine/ActionExecutor.js;
+//   - the automatic coupon (Discount.autoApply) and how it combines with promotions: src/lib/discountStacking.js, the
+//     same rules checkout uses (src/lib/cartDiscounts.js), run here on a one-unit cart.
 // A reduced price is only shown when checkout is certain to charge it for that item. Anything that depends on the rest
 // of the cart or on who the shopper is (minimum spend, first order, signed in, newsletter, chosen customers, a cap that
-// one unit already reaches, an order-level fixed amount, BOGO/tier/bundle rules) is shown as a note instead.
+// one unit already reaches, an order-level fixed amount, BOGO/tier/bundle rules, a promotion that may or may not apply
+// and doesn't combine with the coupon) is shown as a note instead.
+import { round2, allocateCents, stackDiscounts, toCouponRules, couponCoversLine, applyCouponCap, canStackOnLine } from "./discountStacking.js";
 
-/** Cents rounding, the same as the server's Math.round(x * 100) / 100. */
-export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export { round2, allocateCents };
 
 export const MINUS = "−";
 
@@ -53,47 +54,44 @@ export function isWithinDates(x, now = Date.now()) {
 
 // ---------------------------------------------------------------- automatic coupon (Discount.autoApply)
 
+/** A product / cart line as the stacking rules see it. */
+export function stackingLine(item, quantity = 1) {
+  const refs = productRefs(item);
+  const rawCompare = item?.compareAtPrice ?? item?.oldPrice;
+  return {
+    price: Number(item?.price) || 0,
+    quantity,
+    compareAtPrice: rawCompare === null || rawCompare === undefined || rawCompare === "" ? null : Number(rawCompare),
+    productIds: refs.productIds,
+    categoryIds: refs.categoryIds,
+  };
+}
+
 /**
- * Whether one item counts toward the automatic coupon's eligible subtotal: calculateEligibleSubtotal's rules
- * (specific products, specific categories, excludeSaleItems with price < compareAtPrice).
+ * Whether one item counts toward the automatic coupon by the coupon's own rules (specific products, specific
+ * categories, excludeSaleItems with price < compareAtPrice), promotions aside.
  */
 export function isItemEligibleForAutoDiscount(ad, item) {
   if (!ad) return false;
-  const refs = productRefs(item);
-  if (ad.productIds?.length && !refs.productIds.some((id) => ad.productIds.includes(id))) return false;
-  if (ad.categoryIds?.length && !refs.categoryIds.some((id) => ad.categoryIds.includes(id))) return false;
-  if (ad.excludeSaleItems) {
-    const price = Number(item.price) || 0;
-    const compare = item.compareAtPrice === null || item.compareAtPrice === undefined || item.compareAtPrice === "" ? null : Number(item.compareAtPrice);
-    if (compare !== null && compare > price) return false;
-  }
-  return true;
+  return couponCoversLine(toCouponRules(ad), stackingLine(item, 1));
 }
 
 /** applyDiscountCap from couponValidator, for the public coupon shape. */
 export function applyCap(ad, amount) {
-  if (ad?.maxDiscountAmount !== null && ad?.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0) {
-    return Math.min(amount, ad.maxDiscountAmount);
-  }
-  return amount;
+  return applyCouponCap(ad, amount);
 }
 
 /**
- * The automatic coupon's amount for a cart, computed exactly like evaluateAutoDiscount (eligible subtotal, percentage
- * or fixed, never more than the eligible subtotal, cap, cents). Only the cart-content conditions are checked here
- * (minimum spend on the whole subtotal, minimum quantity); the shopper conditions are the server's to check.
+ * The automatic coupon's amount for a cart with no promotions, by the same rules checkout uses (eligible subtotal,
+ * percentage or fixed, never more than the eligible subtotal, cap, cents). Only the cart-content conditions are
+ * checked here (minimum spend, minimum quantity); the shopper conditions are the server's to check.
  * @param lines [{ price, compareAtPrice, quantity, _id|id, categories }]
  */
 export function computeAutoDiscountForCart(ad, lines = []) {
   if (!ad) return { applied: false, amount: 0, eligibleSubtotal: 0 };
-  const subtotal = lines.reduce((s, l) => s + (Number(l.price) || 0) * (l.quantity || 0), 0);
-  const quantity = lines.reduce((s, l) => s + (l.quantity || 0), 0);
-  if (subtotal < (ad.minPurchase || 0)) return { applied: false, amount: 0, eligibleSubtotal: 0, reason: "minPurchase" };
-  if ((ad.minQuantity || 0) > 0 && quantity < ad.minQuantity) return { applied: false, amount: 0, eligibleSubtotal: 0, reason: "minQuantity" };
-  const eligibleSubtotal = lines.reduce((s, l) => (isItemEligibleForAutoDiscount(ad, l) ? s + (Number(l.price) || 0) * (l.quantity || 0) : s), 0);
-  const raw = ad.type === "percentage" ? (eligibleSubtotal * ad.value) / 100 : ad.value;
-  const amount = round2(applyCap(ad, Math.min(raw, eligibleSubtotal)));
-  return { applied: amount > 0, amount, eligibleSubtotal };
+  const stack = stackDiscounts({ lines: lines.map((l) => stackingLine(l, l.quantity || 0)), promotions: [], coupon: toCouponRules(ad) });
+  const c = stack.coupon;
+  return { applied: !!c.applied, amount: c.amount, eligibleSubtotal: c.eligibleBase, ...(c.reason ? { reason: c.reason } : {}) };
 }
 
 /** "30% off" / "$20 off". */
@@ -136,7 +134,7 @@ export function describeConditionalOffer(ad, { extra = false } = {}) {
   if (conds.includes("newsletter")) who.push("for newsletter subscribers");
   if (conds.includes("customers")) who.push("for selected customers");
   if (who.length) text += ` ${who.join(", ")}`;
-  if (conds.includes("otherOffer")) text += " (unless another offer applies)";
+  if (conds.includes("otherOffer")) text += " (unless another offer on this item applies)";
   return text;
 }
 
@@ -149,6 +147,9 @@ function limitFineprint(limit, perDevice) {
 }
 
 // ---------------------------------------------------------------- automatic promotions (Promotion.isAutomatic)
+
+/** Whether a promotion's discount comes off product lines (free shipping doesn't). Older snapshots: assume yes. */
+const discountsLines = (promo) => promo.discountsLines !== false;
 
 function touches(t, refs) {
   if (!t) return false;
@@ -224,9 +225,11 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
   if (!pricing || !item) return out;
 
   let final = price;
+  // Promotions that are sure to discount this product (for the coupon stacking below), and ones that may.
+  const surePromos = [];
+  const maybePromos = [];
 
-  // Automatic promotions. Checkout runs these first; the automatic coupon is only used when none applies
-  // (the server snapshot already drops or marks the coupon accordingly).
+  // Automatic promotions. Checkout takes these off first; the coupon then works on what is left, line by line.
   for (const promo of pricing.promotions || []) {
     if (!isWithinDates(promo, now)) continue;
     if (!promotionTouchesProduct(promo, item)) continue;
@@ -234,12 +237,16 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
       const d = round2(promotionUnitDiscount(promo, price));
       if (d > 0) {
         final -= d;
+        surePromos.push({ id: promo.id, title: promo.title, discountAmount: d, lineDiscounts: [d], combineWithCoupons: !!promo.combineWithCoupons });
         const percent = promo.action?.type === "percentage_discount" ? Number(promo.action.value) : null;
         out.discounts.push({ label: promo.title, amount: d, percent });
         out.fineprint.push(...limitFineprint(promo.perCustomerLimit, false));
         if (promo.perCustomerLimit) out.universal = false;
       }
-    } else if (promo.kind === "price") {
+      continue;
+    }
+    if (discountsLines(promo)) maybePromos.push(promo);
+    if (promo.kind === "price") {
       out.notes.push(`${promo.title}: ${promo.badge} on qualifying orders`);
     } else if (promo.badge) {
       if (promo.kind === "badge") out.badges.push(promo.badge);
@@ -247,23 +254,32 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
     }
   }
 
-  // The automatic coupon.
-  const ad = pricing.autoDiscount;
-  if (ad && isWithinDates(ad, now) && isItemEligibleForAutoDiscount(ad, { ...item, price, compareAtPrice: compare })) {
+  // The automatic coupon, combined with the promotions above by checkout's own rules (src/lib/discountStacking.js).
+  let ad = pricing.autoDiscount;
+  const rules = ad ? toCouponRules(ad) : null;
+  const line = { ...stackingLine({ ...item, price, compareAtPrice: compare }, 1) };
+  // A promotion sure to discount this product that doesn't combine with the coupon: checkout won't take the coupon
+  // off this product, so it isn't shown here (the promotion's price is).
+  const blockedForSure = rules && surePromos.length > 0 && !canStackOnLine(rules, surePromos);
+  // One that may discount it (conditions, BOGO, tiers...) and doesn't combine: the coupon is only a maybe.
+  const mayBeReplaced = rules && maybePromos.some((p) => !canStackOnLine(rules, [p]));
+  if (mayBeReplaced) ad = { ...ad, mayBeReplaced: true };
+  if (ad && !blockedForSure && isWithinDates(ad, now) && couponCoversLine(rules, line)) {
     const conditional = autoDiscountConditions(ad).length > 0;
+    const base = round2(price - surePromos.reduce((s, p) => s + p.discountAmount, 0));
     if (ad.type !== "percentage") {
       // An order-level fixed amount is never spread over products.
       out.notes.push(`${ad.label}: ${describeConditionalOffer(ad)}`);
     } else {
-      const unit = (price * ad.value) / 100;
+      const unit = (base * ad.value) / 100;
       const capHit = ad.maxDiscountAmount !== null && ad.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0 && unit > ad.maxDiscountAmount;
       if (conditional || capHit) {
-        out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { extra: onSale })}`);
+        out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { extra: onSale || surePromos.length > 0 })}`);
       } else {
-        // Same per-unit math as checkout for a one-unit cart: computeAuthoritativeCheckout subtracts the unrounded
-        // amount and the charge is rounded to cents once (create-payment-intent), so round the final price, not the
-        // discount (they only differ for sub-cent amounts).
-        const d = applyCap(ad, Math.min(unit, price));
+        // Exactly what checkout takes for a one-unit cart: the same stacking function, on what is left after the
+        // promotions (the conditions were checked just above, so they are left out here).
+        const stack = stackDiscounts({ lines: [line], promotions: surePromos, coupon: { ...rules, minPurchase: 0, minQuantity: 0 } });
+        const d = stack.coupon?.applied ? stack.coupon.amount : 0;
         if (d > 0) {
           final -= d;
           out.discounts.push({ label: ad.label, amount: round2(d), percent: Number(ad.value) });
@@ -296,25 +312,6 @@ export function guaranteedPrice(item, pricing, opts) {
 }
 
 // ---------------------------------------------------------------- cart lines
-
-/**
- * Splits a server-computed discount amount over lines in proportion to their weights, in whole cents, so the parts
- * add up to exactly the amount (largest remainder). Returns an array of amounts aligned with `weights`.
- */
-export function allocateCents(amount, weights) {
-  const totalCents = Math.round((Number(amount) || 0) * 100);
-  const sum = weights.reduce((s, w) => s + (w > 0 ? w : 0), 0);
-  if (!(sum > 0) || totalCents <= 0) return weights.map(() => 0);
-  const exact = weights.map((w) => ((w > 0 ? w : 0) / sum) * totalCents);
-  const base = exact.map(Math.floor);
-  let left = totalCents - base.reduce((s, c) => s + c, 0);
-  const order = exact.map((e, i) => [e - Math.floor(e), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  for (let k = 0; left > 0 && k < order.length; k++) {
-    const i = order[k][1];
-    if (weights[i] > 0) { base[i] += 1; left -= 1; }
-  }
-  return base.map((c) => c / 100);
-}
 
 /** Display name of an applied discount: "New Year sale (−30%)". */
 export function appliedDiscountLabel(p) {
@@ -364,12 +361,25 @@ function linePromoWeights(p, lines, pricing) {
 
 /**
  * Per-line share of each applied discount, for the small "With New Year sale: $175" note under a cart line.
- * Shares are split from the server's amounts, so they always add up to the Discount rows. Discounts whose split
- * isn't knowable line by line (typed codes, BOGO/tier/bundle, fixed amounts) get no per-line note.
+ * The cart price check (/api/coupons/validate) sends each line's share as checkout computes it (lineBreakdown); that
+ * is used as is. Without it (an older saved cart), shares are split from the server's amounts, so they always add up
+ * to the Discount rows; discounts whose split isn't knowable line by line then get no per-line note.
  * @returns Array (aligned with lines) of { total, discount, final, labels }
  */
 export function cartLineBreakdown(lines = [], appliedPromo, pricing) {
   const result = lines.map((l) => ({ total: round2((Number(l.price) || 0) * l.quantity), discount: 0, final: null, labels: [] }));
+  const server = appliedPromo?.lineBreakdown;
+  if (Array.isArray(server) && server.length === lines.length) {
+    server.forEach((b, i) => {
+      const discount = round2(Math.min(Number(b?.discount) || 0, result[i].total));
+      if (discount > 0) {
+        result[i].discount = discount;
+        result[i].labels = Array.isArray(b.labels) ? b.labels.filter(Boolean).map(String) : [];
+        result[i].final = round2(result[i].total - discount);
+      }
+    });
+    return result;
+  }
   for (const p of appliedPromo?.appliedPromotions || []) {
     const amount = Number(p.discountAmount) || 0;
     if (!(amount > 0)) continue;

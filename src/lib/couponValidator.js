@@ -22,7 +22,7 @@ export function hashFingerprint(ip) {
  * per-product map can't hold two different prices for two cart lines of the
  * same product with different selected variants.
  */
-async function loadDbProductMap(items = []) {
+export async function loadDbProductMap(items = []) {
   const cartProductIds = items.map(item => item.id?.toString() || item.productId?.toString() || item._id?.toString());
 
   const isValidObjectId = (id) => typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id);
@@ -59,6 +59,23 @@ async function loadDbProductMap(items = []) {
   return map;
 }
 
+/** The cart lines as the stacking rules see them: DB prices (variant-aware), regular price, product and category ids. */
+export async function buildStackingLines(items = []) {
+  const map = await loadDbProductMap(items);
+  return items.map((item) => {
+    const key = item.id?.toString() || item.productId?.toString() || item._id?.toString();
+    const product = map[key];
+    const price = product ? resolveAuthoritativePrice(product, item) : Number(item.price) || 0;
+    return {
+      price,
+      quantity: Number(item.quantity) || 0,
+      compareAtPrice: product ? resolveAuthoritativeCompareAtPrice(product, item) : null,
+      productIds: product ? [String(product._id), ...(product.id !== undefined && product.id !== null ? [String(product.id)] : [])] : [key].filter(Boolean),
+      categoryIds: product ? (product.categories || []).map(String) : [],
+    };
+  });
+}
+
 /**
  * Validates a legacy Discount coupon document against the user's cart, subtotal, and user session context.
  *
@@ -69,40 +86,44 @@ async function loadDbProductMap(items = []) {
  * @param {string} [options.userId] - The user ID if logged in.
  * @param {string} [options.email] - The customer's email address.
  * @param {string} [options.ip] - The requester's IP address, for device-abuse restrictions.
- * @returns {Promise<{ valid: boolean, error?: string }>} Validation result.
+ * @param {boolean} [options.ignoreUsageLimits] - Skip the total / per-customer / per-device usage checks. Only for an
+ *   order whose card was already charged with this coupon (see checkoutPricing's honourDiscounts).
+ * @returns {Promise<{ valid: boolean, error?: string, reason?: string }>} Validation result. `reason` names the failed
+ *   check: not_started | expired | limit_reached | min_purchase | min_quantity | registration | customers | device_used |
+ *   first_order | newsletter | already_used | products | categories.
  */
-export async function validateLegacyDiscount(discount, { cartSubtotal, items = [], userId = null, email = null, ip = null }) {
+export async function validateLegacyDiscount(discount, { cartSubtotal, items = [], userId = null, email = null, ip = null, ignoreUsageLimits = false }) {
   // 1. Start Date Check
   if (discount.startDate && new Date() < new Date(discount.startDate)) {
-    return { valid: false, error: "This promo code is not active yet." };
+    return { valid: false, reason: "not_started", error: "This promo code is not active yet." };
   }
 
   // 2. Expiry Date Check
   if (discount.endDate && new Date() > new Date(discount.endDate)) {
-    return { valid: false, error: "Promo code has expired." };
+    return { valid: false, reason: "expired", error: "Promo code has expired." };
   }
 
   // 3. Global Usage Limit Check
-  if (discount.usageLimit && discount.usageCount >= discount.usageLimit) {
-    return { valid: false, error: "Promo code usage limit has been reached." };
+  if (!ignoreUsageLimits && discount.usageLimit && discount.usageCount >= discount.usageLimit) {
+    return { valid: false, reason: "limit_reached", error: "Promo code usage limit has been reached." };
   }
 
   // 4. Minimum Order Amount Check
   if (cartSubtotal < discount.minPurchase) {
-    return { valid: false, error: `Minimum purchase of $${discount.minPurchase.toFixed(2)} is required for this promo code.` };
+    return { valid: false, reason: "min_purchase", error: `Minimum purchase of $${discount.minPurchase.toFixed(2)} is required for this promo code.` };
   }
 
   // 5. Minimum Item Quantity Check
   if (discount.minQuantity > 0) {
     const totalQuantity = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
     if (totalQuantity < discount.minQuantity) {
-      return { valid: false, error: `A minimum of ${discount.minQuantity} item(s) is required for this promo code.` };
+      return { valid: false, reason: "min_quantity", error: `A minimum of ${discount.minQuantity} item(s) is required for this promo code.` };
     }
   }
 
   // 6. Account Registration Check (Logged in users only)
   if (discount.userRegistrationRequired && !userId) {
-    return { valid: false, error: "You must register or log in to use this coupon." };
+    return { valid: false, reason: "registration", error: "You must register or log in to use this coupon." };
   }
 
   // 7. Specific Customers Check — specificCustomers (linked accounts) OR
@@ -128,15 +149,15 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
     }
 
     if (!matched) {
-      return { valid: false, error: "This coupon is not valid for your account." };
+      return { valid: false, reason: "customers", error: "This coupon is not valid for your account." };
     }
   }
 
   // 8. One Redemption Per Device/IP Check
-  if (discount.oneRedemptionPerDevice) {
+  if (discount.oneRedemptionPerDevice && !ignoreUsageLimits) {
     const fingerprint = hashFingerprint(ip);
     if (fingerprint && discount.redeemedFingerprints?.includes(fingerprint)) {
-      return { valid: false, error: "This promo code has already been redeemed from this device." };
+      return { valid: false, reason: "device_used", error: "This promo code has already been redeemed from this device." };
     }
   }
 
@@ -155,7 +176,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
       previousOrdersQuery.$or = orConditions;
       const orderCount = await Order.countDocuments(previousOrdersQuery);
       if (orderCount > 0) {
-        return { valid: false, error: "This coupon is only valid for your first order." };
+        return { valid: false, reason: "first_order", error: "This coupon is only valid for your first order." };
       }
     }
   }
@@ -176,7 +197,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
         status: "Subscribed"
       });
       if (!subscriber) {
-        return { valid: false, error: "This coupon is reserved for newsletter subscribers only." };
+        return { valid: false, reason: "newsletter", error: "This coupon is reserved for newsletter subscribers only." };
       }
     } else if (discount.userRegistrationRequired) {
       // Let it pass guest phase, it will block at checkout when email is captured
@@ -184,7 +205,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
   }
 
   // 11. One Use Per Customer Check (or specific user usage limit)
-  if (discount.usagePerUserLimit !== undefined && discount.usagePerUserLimit !== null) {
+  if (!ignoreUsageLimits && discount.usagePerUserLimit !== undefined && discount.usagePerUserLimit !== null) {
     const limitPerUser = discount.usagePerUserLimit;
     const userUsageQuery = { "financials.promoCode": discount.code, status: { $nin: ["Cancelled"] } };
     const orConditions = [];
@@ -199,7 +220,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
       userUsageQuery.$or = orConditions;
       const userUsageCount = await Order.countDocuments(userUsageQuery);
       if (userUsageCount >= limitPerUser) {
-        return { valid: false, error: "You have already used this promo code the maximum number of times." };
+        return { valid: false, reason: "already_used", error: "You have already used this promo code the maximum number of times." };
       }
     }
   }
@@ -219,7 +240,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
         return entry && allowedIds.includes(entry._id.toString());
       });
       if (!matched) {
-        return { valid: false, error: "This coupon is only valid for specific products." };
+        return { valid: false, reason: "products", error: "This coupon is only valid for specific products." };
       }
     }
 
@@ -230,7 +251,7 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
         return entry && (entry.categories || []).some(catId => allowedIds.includes(catId.toString()));
       });
       if (!matched) {
-        return { valid: false, error: "This coupon is only valid for specific categories." };
+        return { valid: false, reason: "categories", error: "This coupon is only valid for specific categories." };
       }
     }
   }

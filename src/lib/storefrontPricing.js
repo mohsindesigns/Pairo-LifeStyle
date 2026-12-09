@@ -3,11 +3,12 @@
 // so every product card, the product page, the cart and the checkout use the same numbers without fetching) and by
 // server code that states prices (product JSON-LD, the Google Merchant feed).
 //
-// It reproduces the order checkout follows (src/lib/checkoutPricing.js): automatic promotions run first through the
-// promotion engine, and the automatic coupon is only used when no automatic promotion applied to the cart. So:
-//   - an automatic promotion with no conditions applies to every cart: the coupon can never apply and is left out;
-//   - an automatic promotion with conditions may apply: the coupon is kept but flagged `mayBeReplaced`, which makes
-//     it a note ("... unless another offer applies") rather than a guaranteed price.
+// Checkout (src/lib/cartDiscounts.js) takes automatic promotions off first, then the coupon line by line by the rules
+// in src/lib/discountStacking.js: on a line a promotion discounted, only when the coupon's combineWithPromotions and
+// the promotion's combineWithCoupons both allow it. The snapshot carries both flags, and the display decides per
+// product: a promotion sure to discount it that doesn't combine hides the coupon there; one that only may (conditions,
+// BOGO...) turns the coupon into a note ("... unless another offer on this item applies"); when both allow combining,
+// the stacked price is shown.
 // The dates of both are passed on, so the client also hides a sale that ended while a cached page was open.
 import { cache } from "react";
 import dbConnect from "@/lib/db";
@@ -72,6 +73,10 @@ export function publicPromotion(p) {
     endDate: p.endDate || null,
     unconditional,
     perCustomerLimit: p.usageLimits?.maxUsesPerCustomer ?? null,
+    // Whether a coupon may also apply to the products it discounts (both sides must allow it).
+    combineWithCoupons: !!p.combineWithCoupons,
+    // Free shipping takes nothing off products, so it never stops a coupon.
+    discountsLines: !(actions.length === 1 && a.type === "free_shipping"),
   };
 
   if (actions.length === 1 && PRICE_ACTIONS.includes(a.type)) {
@@ -132,9 +137,8 @@ export function buildStorefrontPricing({ autoDiscount = null, promotions = [], n
   });
   const promos = markGuaranteed(live.map(publicPromotion).filter(Boolean));
 
-  let ad = publicAutoDiscount(autoDiscount);
-  if (ad && live.some((p) => isUnconditional(p.conditions))) ad = null; // checkout never reaches the coupon
-  else if (ad && live.length > 0) ad = { ...ad, mayBeReplaced: true };
+  // How the coupon combines with each promotion is decided per product by the display (getDisplayPricing).
+  const ad = publicAutoDiscount(autoDiscount);
 
   return JSON.parse(JSON.stringify({ generatedAt: new Date(now).toISOString(), autoDiscount: ad, promotions: promos }));
 }
@@ -154,7 +158,7 @@ export const getStorefrontPricing = cache(async () => {
           { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: now } }] },
         ],
       })
-        .select("title priority stackable exclusive startDate endDate conditions actions usageLimits")
+        .select("title priority stackable exclusive combineWithCoupons startDate endDate conditions actions usageLimits")
         .maxTimeMS(4000)
         .lean(),
     ]);

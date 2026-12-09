@@ -134,6 +134,20 @@ export async function POST(req) {
         }
       }
 
+      // A discount the shopper was shown can't be used any more (usage limit reached / already used since the cart was
+      // priced): nothing was charged or created. Send the new total so they can review it and confirm by ordering again.
+      if (error?.priceChanged) {
+        log.warn({ category: LogCategory.CHECKOUT_TRANSACTION, error: error.message }, "Checkout total changed; asking the shopper to confirm");
+        await fail("order_refused", error.message);
+        return NextResponse.json({
+          error: error.message,
+          priceChanged: true,
+          notices: error.notices || [],
+          total: error.total,
+          discountTotal: error.discountTotal,
+        }, { status: 409 });
+      }
+
       log.error({ category: LogCategory.CHECKOUT_TRANSACTION, error: error.message }, "Checkout failed");
       if (isSiteError(error)) await fail("site_error", error.message, { detail: `Server error (${error.name || "Error"}): ${error.message || "unknown"}` });
       else await fail("order_refused", error.message);
