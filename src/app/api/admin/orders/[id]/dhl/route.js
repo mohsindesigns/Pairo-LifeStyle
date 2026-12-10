@@ -9,9 +9,10 @@ import ShipmentDocument from "@/models/ShipmentDocument";
 import { orderLookupQuery } from "@/lib/orderLookup";
 import pairoEvents from "@/lib/events";
 import { carrierTrackingUrl, dateInputToDate } from "@/lib/orderTracking";
-import { getDhlSettings, createDhlShipment, getDhlRates, resolveCountryCode, DhlError } from "@/lib/dhl/client";
+import { getDhlSettings, createDhlShipment, getDhlRates, getProductCustoms, resolveCountryCode, DhlError } from "@/lib/dhl/client";
 import {
   buildShipmentRequest,
+  customsPreview,
   readShipmentResponse,
   shipmentProblems,
   normalizePackages,
@@ -92,6 +93,10 @@ export async function GET(req, { params }) {
     const settings = await getDhlSettings();
     const code = await resolveCountryCode(order.shippingAddress?.country);
     const domestic = isDomestic(settings.shipper.countryCode, code);
+    // The HS code, description and country each line goes out with (a domestic shipment has no customs invoice).
+    const customs = domestic
+      ? []
+      : customsPreview(order, { hsCode: settings.hsCode, manufacturerCountry: settings.manufacturerCountry }, await getProductCustoms(order));
     return json({
       success: true,
       enabled: settings.enabled,
@@ -107,6 +112,7 @@ export async function GET(req, { params }) {
         productCode: domestic ? settings.productCodeDomestic : settings.productCodeInternational,
       },
       products: DHL_PRODUCTS,
+      customs,
       shipment: shipmentOf(order),
     });
   } catch (error) {
@@ -195,6 +201,9 @@ async function createShipment(id, body, session) {
     if (!Number.isFinite(declaredValue) || declaredValue <= 0) return bad("Enter the declared customs value as an amount above 0.");
   }
 
+  // Each line's HS code, description and country: the product's own, else the store defaults.
+  const productCustoms = await getProductCustoms(order);
+
   // Built (and checked) before anything is claimed. Its errors are written for the admin.
   let parcels;
   let request;
@@ -209,6 +218,7 @@ async function createShipment(id, body, session) {
       declaredValue,
       currency: order.financials?.currency || "USD",
       productCode: text(body.productCode),
+      productCustoms,
     });
   } catch (e) {
     return bad(e?.message || "Check the parcels and try again.");

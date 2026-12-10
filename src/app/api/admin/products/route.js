@@ -7,6 +7,16 @@ import { NextResponse } from "next/server";
 import { trackMediaUsage, removeMediaUsage, findMediaByUrl } from "@/lib/mediaUsage";
 import { copySlugCandidate, restoreStatus, slugify, uniqueSlug } from "@/lib/admin-products-utils";
 import { planProductRedirects, applyProductRedirects } from "@/lib/product-redirects";
+import { hsCodeError, normalizeProductCustoms } from "@/lib/customs";
+
+/** Checks and tidies the customs details when a save sends them; returns an error sentence or "". */
+function prepareCustoms(data) {
+  if (!("customs" in data)) return "";
+  const problem = hsCodeError(data.customs?.hsCode);
+  if (problem) return problem;
+  data.customs = normalizeProductCustoms(data.customs);
+  return "";
+}
 
 export async function GET(req) {
   const session = await getServerSession(authOptions);
@@ -111,6 +121,8 @@ export async function POST(req) {
     }
 
     const productData = { ...data };
+    const customsProblem = prepareCustoms(productData);
+    if (customsProblem) return NextResponse.json({ error: customsProblem }, { status: 400 });
 
     // Strip empty-string ObjectId fields — Mongoose cannot cast "" to ObjectId
     if (!productData.primaryCategory) delete productData.primaryCategory;
@@ -176,6 +188,8 @@ export async function PUT(req) {
   try {
     const rawBody = await req.json();
     const { id, _id, __v, createdAt, updatedAt, ...data } = rawBody;
+    const customsProblem = prepareCustoms(data);
+    if (customsProblem) return NextResponse.json({ error: customsProblem }, { status: 400 });
 
     // Strip empty-string ObjectId fields — Mongoose cannot cast "" to ObjectId
     if (!data.primaryCategory) delete data.primaryCategory;

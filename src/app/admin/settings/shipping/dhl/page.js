@@ -510,10 +510,10 @@ export default function DhlExpressSettingsPage() {
               <FRow label="Contents description" htmlFor="dhl-contents" hint="Printed on the label and the customs invoice, e.g. Leather jackets.">
                 <input id="dhl-contents" className={inp} maxLength={70} value={form.contentsDescription} onChange={(e) => set("contentsDescription", e.target.value)} />
               </FRow>
-              <FRow label="HS code" htmlFor="dhl-hs" hint="Customs commodity code, e.g. 4203.10 for leather clothing; leave empty if unsure.">
+              <FRow label="Default HS code" htmlFor="dhl-hs" hint="For products without an HS code of their own (set one in the product's Customs tab). E.g. 4203.10 for leather clothing; leave empty if unsure.">
                 <input id="dhl-hs" className={inp} style={{ maxWidth: 200 }} value={form.hsCode} onChange={(e) => set("hsCode", e.target.value)} placeholder="e.g. 4203.10" spellCheck={false} />
               </FRow>
-              <FRow label="Country of manufacture" htmlFor="dhl-made-in" hint="Where the goods were made, for the customs invoice.">
+              <FRow label="Country of manufacture" htmlFor="dhl-made-in" hint="Where the goods were made, for the customs invoice. A product can set its own in its Customs tab.">
                 <ThemedSelect id="dhl-made-in" className={sel} value={form.manufacturerCountry} onChange={(e) => set("manufacturerCountry", e.target.value)}>
                   {countryOptions(form.manufacturerCountry).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                 </ThemedSelect>

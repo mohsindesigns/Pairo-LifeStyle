@@ -169,6 +169,44 @@ function Problems({ problems }) {
   );
 }
 
+const HS_SOURCE = { product: "from the product", store: "store default" };
+
+/**
+ * The customs invoice's lines before the label is made: each item's HS code and where it comes from (the product's
+ * Customs tab or the store default), so a missing or wrong code is caught while it can still be changed.
+ */
+function CustomsLines({ lines }) {
+  if (!Array.isArray(lines) || lines.length === 0) return null;
+  const missing = lines.filter((l) => !l.hsCode).length;
+  return (
+    <Row label="Customs lines">
+      <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+        {lines.map((l, i) => (
+          <li key={i} style={{ ...ROW_FLEX, gap: "2px 10px" }}>
+            <span style={{ minWidth: 0 }}>
+              {l.quantity} ×{" "}
+              {l.productId ? <Link href={`/admin/products/${l.productId}`} className="wp-link">{l.name}</Link> : l.name}
+            </span>
+            <span style={{ fontFamily: MONO, color: l.hsCode ? undefined : RED }}>{l.hsCode ? `HS ${l.hsCode}` : "No HS code"}</span>
+            <span className="wp-muted">
+              {[HS_SOURCE[l.hsSource], l.description ? `declared as “${l.description}”` : "", l.manufacturerCountry ? `made in ${l.manufacturerCountry}` : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {missing > 0 && (
+        <p style={{ margin: "8px 0 0", color: "#614200" }}>
+          {missing === lines.length ? "None of these lines has an HS code" : `${plural(missing, "line")} ${missing === 1 ? "has" : "have"} no HS code`}
+          , so the customs invoice goes out without one. Add it in the product&apos;s Customs tab, or set a store default in{" "}
+          <Link href={SETTINGS_HREF} className="wp-link">Settings › Shipping › DHL Express</Link>, then reload this page.
+        </p>
+      )}
+    </Row>
+  );
+}
+
 // ─── the box ────────────────────────────────────────────────────────────────────────────────────
 
 export default function DhlShipmentBox({ order, canEdit, onSaved, onNotice }) {
@@ -464,6 +502,8 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
           <p className="wp-muted wp-ship-hint">What the customer paid for the items. DHL prints it on the customs invoice.</p>
         </Row>
       )}
+
+      {!domestic && <CustomsLines lines={info.customs} />}
 
       <div style={{ paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
         {rates && <RatesTable rates={rates} selected={productCode} onUse={setProductCode} />}

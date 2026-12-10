@@ -71,6 +71,13 @@ const ProductSchema = new mongoose.Schema({
   // Dynamic Sections
   overview: String, // Replacing static Product Overview
   shippingType: { type: String, default: "Express" },
+  // Customs details for international labels (src/lib/customs.js). Empty = the store's defaults in
+  // Settings › Shipping › DHL Express.
+  customs: {
+    hsCode: { type: String, default: "" },
+    description: { type: String, default: "" },
+    manufacturerCountry: { type: String, default: "" }, // ISO code
+  },
   stats: [{
     label: String,
     value: String,

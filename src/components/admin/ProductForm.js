@@ -74,6 +74,8 @@ import { confirmSlugChange } from "@/components/admin/slugChange";
 import { validatePrices, priceWarning, buildVariantSku } from "@/lib/admin-products-utils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import ColorPicker from "@/components/ui/ColorPicker";
+import { COUNTRIES } from "@/lib/countries";
+import { hsCodeError } from "@/lib/customs";
 import { PreviewLink, openPreview } from "@/components/ui/preview-panel";
 
 // Tiny inline image button — opens MediaPickerModal without the full MediaPicker drop-zone UI
@@ -146,6 +148,7 @@ export default function ProductForm({ productId = null }) {
       stock: "",
       manageStock: true,
       shippingType: "Express",
+      customs: { hsCode: "", description: "", manufacturerCountry: "" },
       color: "",
       gender: "unisex",
       ageGroup: "adult",
@@ -252,6 +255,7 @@ export default function ProductForm({ productId = null }) {
                         faqs: Array.isArray(prodData.faqs) ? prodData.faqs : [],
                         overview: prodData.overview || "",
                         shippingType: prodData.shippingType || "Express",
+                        customs: { hsCode: "", description: "", manufacturerCountry: "", ...(prodData.customs || {}) },
                         sizeGuide: {
                            enabled: prodData.sizeGuide?.enabled || false,
                            chartImage: prodData.sizeGuide?.chartImage || "",
@@ -338,6 +342,12 @@ export default function ProductForm({ productId = null }) {
                return;
             }
          }
+      }
+      const hsProblem = hsCodeError(formData.customs?.hsCode);
+      if (hsProblem) {
+         toast.error(hsProblem);
+         setActiveTab("customs");
+         return;
       }
       // Auto-generate slug from name if still empty
       const finalSlug = formData.slug ? formData.slug : toSlug(formData.name);
@@ -795,6 +805,7 @@ export default function ProductForm({ productId = null }) {
                               {[
                                  { id: "general", label: "General", icon: Zap },
                                  { id: "inventory", label: "Inventory", icon: Package },
+                                 { id: "customs", label: "Customs", icon: Globe },
                                  formData.productType === "variable" && { id: "variants", label: "Variants Engine", icon: Layers },
                                  formData.productType === "gifting" && { id: "gifting", label: "Gifting Items", icon: Gift },
                                  { id: "stats", label: "Product Stats", icon: Activity },
@@ -897,6 +908,56 @@ export default function ProductForm({ productId = null }) {
                                           <input id="stock-input" type="number" className="wp-input" value={formData.stock} onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, stock: v })); }} />
                                        </div>
                                     )}
+                                 </div>
+                              )}
+
+                              {activeTab === "customs" && (
+                                 <div>
+                                    <p className="wp-desc" style={{ margin: "0 0 8px" }}>
+                                       Printed on the customs invoice of international DHL labels. Fields left empty use the defaults in Settings › Shipping › DHL Express.
+                                    </p>
+                                    <div className="wp-frow">
+                                       <label htmlFor="customs-hs-input" className="wp-flabel">HS code</label>
+                                       <input
+                                          id="customs-hs-input"
+                                          className="wp-input"
+                                          placeholder="e.g. 4203.10"
+                                          spellCheck={false}
+                                          inputMode="decimal"
+                                          aria-describedby="customs-hs-hint"
+                                          aria-invalid={!!hsCodeError(formData.customs?.hsCode)}
+                                          value={formData.customs?.hsCode || ""}
+                                          onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, customs: { ...prev.customs, hsCode: v } })); }}
+                                       />
+                                       <p id="customs-hs-hint" className="wp-hint" style={hsCodeError(formData.customs?.hsCode) ? { color: "#b32d2e" } : undefined}>
+                                          {hsCodeError(formData.customs?.hsCode) || "The customs commodity code, 6 digits or more. 4203.10 is leather clothing; textile jackets and other goods have their own codes."}
+                                       </p>
+                                    </div>
+                                    <div className="wp-frow">
+                                       <label htmlFor="customs-desc-input" className="wp-flabel">Customs description</label>
+                                       <input
+                                          id="customs-desc-input"
+                                          className="wp-input"
+                                          placeholder="e.g. Men's leather jacket"
+                                          maxLength={200}
+                                          aria-describedby="customs-desc-hint"
+                                          value={formData.customs?.description || ""}
+                                          onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, customs: { ...prev.customs, description: v } })); }}
+                                       />
+                                       <p id="customs-desc-hint" className="wp-hint">What the item is, in plain words for customs. Empty uses the product name.</p>
+                                    </div>
+                                    <div className="wp-frow">
+                                       <label htmlFor="customs-country-select" className="wp-flabel">Country of manufacture</label>
+                                       <ThemedSelect
+                                          id="customs-country-select"
+                                          className="wp-select"
+                                          value={formData.customs?.manufacturerCountry || ""}
+                                          onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, customs: { ...prev.customs, manufacturerCountry: v } })); }}
+                                       >
+                                          <option value="">Store default</option>
+                                          {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                                       </ThemedSelect>
+                                    </div>
                                  </div>
                               )}
 

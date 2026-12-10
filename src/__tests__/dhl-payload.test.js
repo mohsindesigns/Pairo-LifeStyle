@@ -5,6 +5,7 @@ import {
   plannedShippingTimestamp,
   normalizePackages,
   buildCustomsLines,
+  customsPreview,
   buildShipmentRequest,
   buildRateRequest,
   shipmentProblems,
@@ -85,6 +86,46 @@ describe("customs lines", () => {
     expect(lineItems).toHaveLength(1);
     expect(lineItems[0].quantity.value).toBe(1);
   });
+
+  // Two products: a textile jacket with its own customs details, and gloves with none (store defaults).
+  const mixed = () => order({}, [
+    { productId: "p-textile", name: "Nylon Bomber", selectedVariant: { title: "L" }, priceAtPurchase: 120, quantity: 1 },
+    { productId: "p-gloves", name: "Leather Gloves", priceAtPurchase: 40, quantity: 2 },
+  ]);
+  const productCustoms = {
+    "p-textile": { hsCode: "6201.40", description: "Men's textile jacket", manufacturerCountry: "CN" },
+    "p-gloves": { hsCode: "", description: "", manufacturerCountry: "" },
+  };
+
+  it("gives each line its product's HS code, description and country, and the store's where the product has none", () => {
+    const { lineItems } = buildCustomsLines(mixed(), { totalWeight: 2, hsCode: "4203.10", manufacturerCountry: "PK", productCustoms });
+    expect(lineItems[0]).toMatchObject({ description: "Men's textile jacket", commodityCodes: [{ typeCode: "outbound", value: "620140" }], manufacturerCountry: "CN" });
+    expect(lineItems[1]).toMatchObject({ description: "Leather Gloves", commodityCodes: [{ typeCode: "outbound", value: "420310" }], manufacturerCountry: "PK" });
+  });
+
+  it("sends no commodity code for a line with no HS code anywhere", () => {
+    const { lineItems } = buildCustomsLines(mixed(), { totalWeight: 2, productCustoms });
+    expect(lineItems[0].commodityCodes[0].value).toBe("620140");
+    expect(lineItems[1]).not.toHaveProperty("commodityCodes");
+  });
+
+  it("keeps a line's HS code on the extra line that carries the last cents", () => {
+    const { lineItems } = buildCustomsLines(
+      order({}, [{ productId: "p-textile", name: "Nylon Bomber", priceAtPurchase: 33.33, quantity: 3 }]),
+      { totalWeight: 2, declaredValue: 100.01, productCustoms },
+    );
+    expect(lineItems).toHaveLength(2);
+    lineItems.forEach((l) => expect(l.commodityCodes[0].value).toBe("620140"));
+  });
+
+  it("previews each line's HS code and where it comes from, without refunded lines", () => {
+    const o = mixed();
+    o.items.push({ productId: "p-textile", name: "Refunded", priceAtPurchase: 10, quantity: 1, refundedQuantity: 1 });
+    expect(customsPreview(o, { hsCode: "4203.10", manufacturerCountry: "PK" }, productCustoms)).toEqual([
+      { productId: "p-textile", name: "Nylon Bomber - L", quantity: 1, description: "Men's textile jacket", hsCode: "620140", hsSource: "product", manufacturerCountry: "CN" },
+      { productId: "p-gloves", name: "Leather Gloves", quantity: 2, description: "", hsCode: "420310", hsSource: "store", manufacturerCountry: "PK" },
+    ]);
+  });
 });
 
 describe("shipment request", () => {
@@ -97,6 +138,18 @@ describe("shipment request", () => {
     expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("420310");
     expect(body.outputImageProperties.imageOptions.map((o) => o.typeCode)).toEqual(["label", "invoice"]);
     expect(body.customerDetails.receiverDetails.postalAddress.countryCode).toBe("GB");
+  });
+
+  it("puts each product's own HS code on the shipment's customs lines", () => {
+    const body = buildShipmentRequest({
+      settings,
+      order: order({}, [{ productId: "p1", name: "Nylon Bomber", priceAtPurchase: 120, quantity: 1 }]),
+      receiverCountryCode: "GB",
+      packages: [parcel],
+      productCustoms: { p1: { hsCode: "6201.40" } },
+      now: NOW,
+    });
+    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("620140");
   });
 
   it("builds a domestic shipment without customs", () => {

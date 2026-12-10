@@ -2,6 +2,8 @@
 // shapes are unit-tested (src/__tests__/dhl-payload.test.js). The server side that sends them is src/lib/dhl/client.js.
 // API reference: https://developer.dhl.com/api-reference/dhl-express-mydhl-api
 
+import { lineCustoms } from "@/lib/customs";
+
 export const DHL_BASE_URLS = {
   test: "https://express.api.dhl.com/mydhlapi/test",
   production: "https://express.api.dhl.com/mydhlapi",
@@ -97,18 +99,55 @@ export function normalizePackages(packages) {
   });
 }
 
+/** The units of an order line still being shipped: its quantity minus the units refunded. */
+const unitsToShip = (it) => Math.max(0, (Number(it?.quantity) || 0) - (Number(it?.refundedQuantity) || 0));
+
+/** An order line as the customs invoice names it: the product's customs description, else its name and variant. */
+function customsName(it, customs, fallbackDescription) {
+  return clip(customs.description || [it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || fallbackDescription || "Apparel", 512);
+}
+
+/**
+ * Which HS code, description and country each order line still being shipped goes out with, for the Edit order
+ * screen to show before the label is created. store: { hsCode, manufacturerCountry } from the DHL settings.
+ */
+export function customsPreview(order, store, productCustoms) {
+  return (order?.items || [])
+    .filter((it) => unitsToShip(it) > 0)
+    .map((it) => {
+      const c = lineCustoms(it, productCustoms, store);
+      return {
+        productId: it.productId ? String(it.productId) : "",
+        name: clip([it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || "Item", 512),
+        quantity: unitsToShip(it),
+        description: c.description,
+        hsCode: c.hsCode,
+        hsSource: c.hsSource,
+        manufacturerCountry: c.manufacturerCountry,
+      };
+    });
+}
+
 /**
  * The customs lines for an order: one per order line still being shipped (quantity minus refunded), priced at what
  * was paid per unit. With `declaredValue` the unit prices are scaled so the lines add up to exactly that amount
  * (DHL checks that the declared value and the lines agree). Gross weight is shared out by quantity.
+ * Each line carries its product's HS code, customs description and country of manufacture (`productCustoms`: product
+ * id → Product.customs), falling back to the store's `hsCode` / `manufacturerCountry` where the product has none.
  */
-export function buildCustomsLines(order, { totalWeight, declaredValue, hsCode, manufacturerCountry, fallbackDescription }) {
+export function buildCustomsLines(order, { totalWeight, declaredValue, hsCode, manufacturerCountry, fallbackDescription, productCustoms }) {
+  const store = { hsCode, manufacturerCountry };
   const lines = (order?.items || [])
-    .map((it) => ({
-      name: clip([it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || fallbackDescription || "Apparel", 512),
-      quantity: Math.max(0, (Number(it.quantity) || 0) - (Number(it.refundedQuantity) || 0)),
-      unitPrice: Math.max(0, Number(it.priceAtPurchase) || 0),
-    }))
+    .map((it) => {
+      const customs = lineCustoms(it, productCustoms, store);
+      return {
+        name: customsName(it, customs, fallbackDescription),
+        quantity: unitsToShip(it),
+        unitPrice: Math.max(0, Number(it.priceAtPurchase) || 0),
+        hsCode: customs.hsCode,
+        manufacturerCountry: customs.manufacturerCountry,
+      };
+    })
     .filter((l) => l.quantity > 0);
   if (lines.length === 0) throw new Error("This order has nothing left to ship.");
 
@@ -143,9 +182,9 @@ export function buildCustomsLines(order, { totalWeight, declaredValue, hsCode, m
       description: l.name,
       price: l.unitPrice,
       quantity: { value: l.quantity, unitOfMeasurement: "PCS" },
-      ...(hsCode ? { commodityCodes: [{ typeCode: "outbound", value: String(hsCode).replace(/\D/g, "").slice(0, 18) }] } : {}),
+      ...(l.hsCode ? { commodityCodes: [{ typeCode: "outbound", value: l.hsCode.slice(0, 18) }] } : {}),
       exportReasonType: "permanent",
-      manufacturerCountry: String(manufacturerCountry || "PK").toUpperCase(),
+      manufacturerCountry: l.manufacturerCountry,
       weight: { netValue: Math.max(0.001, round(gross * 0.9, 3)), grossValue: gross },
     };
   });
@@ -228,9 +267,10 @@ export function shipmentProblems(settings, order, receiverCountryCode) {
 /**
  * The POST /shipments body for an order.
  * opts: { settings, order, receiverCountryCode, packages, plannedDate ("YYYY-MM-DD"), declaredValue (optional),
- *         currency, productCode (optional; else the domestic / international default), now (tests) }
+ *         currency, productCode (optional; else the domestic / international default), productCustoms (product id →
+ *         Product.customs, for each line's HS code), now (tests) }
  */
-export function buildShipmentRequest({ settings, order, receiverCountryCode, packages, plannedDate, declaredValue, currency = "USD", productCode, now = new Date() }) {
+export function buildShipmentRequest({ settings, order, receiverCountryCode, packages, plannedDate, declaredValue, currency = "USD", productCode, productCustoms, now = new Date() }) {
   const shipperCountry = String(settings?.shipper?.countryCode || "PK").toUpperCase();
   const domestic = isDomestic(shipperCountry, receiverCountryCode);
   const parcels = normalizePackages(packages);
@@ -259,6 +299,7 @@ export function buildShipmentRequest({ settings, order, receiverCountryCode, pac
       hsCode: settings?.hsCode,
       manufacturerCountry: settings?.manufacturerCountry,
       fallbackDescription: description,
+      productCustoms,
     });
     content.declaredValue = customs.declaredValue;
     content.declaredValueCurrency = String(currency || "USD").toUpperCase();

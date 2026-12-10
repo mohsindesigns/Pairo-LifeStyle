@@ -6,6 +6,7 @@ import dbConnect from '@/lib/db';
 import SiteConfig from '@/models/SiteConfig';
 import { getDhlSettings, publicDhlSettings, encryptDhlPassword } from '@/lib/dhl/client';
 import { COUNTRIES } from '@/lib/countries';
+import { hsCodeError } from '@/lib/customs';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,8 +129,10 @@ function buildDhlUpdate(body) {
   }
 
   if (provided(body, 'hsCode')) {
-    const hsCode = readText(body.hsCode, 'The HS code must be text.').replace(/[^\d.]/g, '');
-    if (hsCode.length > 20) invalid('The HS code can be at most 20 digits and dots.');
+    // Same rule as a product's own HS code (src/lib/customs.js).
+    const hsCode = readText(body.hsCode, 'The HS code must be text.').replace(/\s+/g, ' ');
+    const problem = hsCodeError(hsCode);
+    if (problem) invalid(problem);
     set['commerce.dhl.hsCode'] = hsCode;
   }
 

@@ -6,6 +6,7 @@ import { can } from "@/lib/rbac";
 import { NextResponse } from "next/server";
 import { planProductRedirects, applyProductRedirects } from "@/lib/product-redirects";
 import { slugify, uniqueSlug } from "@/lib/admin-products-utils";
+import { hsCodeError, normalizeProductCustoms } from "@/lib/customs";
 
 // GET single product with relations
 export async function GET(req, { params }) {
@@ -44,6 +45,11 @@ export async function PUT(req, { params }) {
     // status the product had). Without this, anyone with products.edit could trash any product, or bring one back
     // from the Trash as Published, by adding the trash fields to the body.
     delete data.isDeleted; delete data.deletedAt; delete data.statusBeforeTrash;
+    if ("customs" in data) {
+      const problem = hsCodeError(data.customs?.hsCode);
+      if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+      data.customs = normalizeProductCustoms(data.customs);
+    }
     
     const oldProduct = await Product.findById(id).populate('categories').populate('primaryCategory');
     if (!oldProduct) return NextResponse.json({ error: "Not found" }, { status: 404 });

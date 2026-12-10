@@ -1,8 +1,10 @@
 // Server only: DHL Express (MyDHL API) settings and requests. Request shapes live in ./payload.js (pure, tested).
 // Credentials: Settings › Shipping › DHL Express (password encrypted at rest), else the DHL_* environment variables.
 import crypto from "crypto";
+import mongoose from "mongoose";
 import dbConnect from "@/lib/db";
 import SiteConfig from "@/models/SiteConfig";
+import Product from "@/models/Product";
 import { encrypt, decrypt } from "@/lib/affiliate/encryption";
 import {
   DHL_BASE_URLS,
@@ -203,6 +205,18 @@ export async function trackDhlShipment(settings, trackingNumber) {
     path: `/shipments/${encodeURIComponent(String(trackingNumber))}/tracking`,
     query: { trackingView: "all-checkpoints", levelOfDetail: "all" },
   });
+}
+
+/**
+ * The customs details (Product.customs) of the products on an order, keyed by product id, for each customs line's
+ * HS code. Trashed products count too: the order still ships what was bought.
+ */
+export async function getProductCustoms(order) {
+  const ids = [...new Set((order?.items || []).map((it) => (it?.productId ? String(it.productId) : "")).filter((id) => mongoose.isValidObjectId(id)))];
+  if (ids.length === 0) return {};
+  await dbConnect();
+  const products = await Product.find({ _id: { $in: ids } }).select("customs").lean();
+  return Object.fromEntries(products.map((p) => [String(p._id), p.customs || {}]));
 }
 
 let countryIndex = null;
