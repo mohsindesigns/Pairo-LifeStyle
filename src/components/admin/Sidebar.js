@@ -94,6 +94,7 @@ export const MENUS = [
   { id: "shipping", title: "Shipping", icon: Truck, perm: "settings.view", items: [
     { href: "/admin/settings/shipping", label: "Shipping Zones" },
     { href: "/admin/settings/shipping/pickup-locations", label: "Pickup Locations" },
+    { href: "/admin/settings/shipping/dhl", label: "DHL Express" },
   ] },
   { id: "affiliates", title: "Affiliates", icon: Link2, perm: "affiliates.view", affiliates: true },
   { id: "pages", title: "Pages", icon: FileText, perm: "pages.view", sepBefore: true, items: [
