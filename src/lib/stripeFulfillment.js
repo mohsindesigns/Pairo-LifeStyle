@@ -72,6 +72,8 @@ export async function fulfillSucceededPaymentIntent(paymentIntent, log) {
       checkoutEmail: context.checkoutEmail,
       isGuestSession: context.isGuestSession,
       ipAddress: context.ipAddress,
+      // The buyer's browser, saved when the payment was set up (this call comes from Stripe or the status poll).
+      clientUserAgent: context.clientUserAgent || null,
       paymentInfo,
       // The discounts this payment was priced with: kept even if one reached its limit after the payment.
       pricedDiscounts: context.pricedDiscounts || null,

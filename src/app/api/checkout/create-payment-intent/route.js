@@ -128,7 +128,10 @@ export async function POST(req) {
       marketingOptIn: body.marketingOptIn === true,
     };
     // pricedDiscounts: the promotions / coupon this amount includes, so the order created after the payment keeps them.
-    const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress, pricedDiscounts: pricedDiscountsOf(pricing) };
+    // clientUserAgent: the buyer's browser, for the Pinterest conversion sent when the webhook creates the order (the
+    // webhook request itself comes from Stripe, not the buyer).
+    const clientUserAgent = String(req.headers.get("user-agent") || "").slice(0, 512) || null;
+    const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress, clientUserAgent, pricedDiscounts: pricedDiscountsOf(pricing) };
 
     let existingPending = await PendingCheckout.findOne({ idempotencyKey });
 
