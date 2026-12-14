@@ -36,6 +36,54 @@ function mapCartItem(item = {}) {
   };
 }
 
+// ── Delivery to Google tags ─────────────────────────────────────────
+// Every gtag event names its destinations (`send_to`) instead of relying on gtag's default routing. When the same GA4 ID
+// is loaded both by our own script and by a Google tag inside GTM, whichever loads first decides the default route, and on
+// about half of page loads events then went to Google Ads only: GA4 silently missed checkouts and purchases.
+// The IDs are read from the `gtag('config', ID)` calls already on the page, so Admin › Settings › Scripts stays in charge.
+const GTAG_POLL_MS = 200;
+const GTAG_MAX_WAIT_MS = 10000;
+const googleTagIds = new Set(); // remembered because GTM trims old entries off the dataLayer
+let pendingGtagEvents = [];
+let gtagTimer = null;
+
+function findGoogleTagIds() {
+  for (const entry of window.dataLayer || []) {
+    if (entry?.[0] === "config" && /^(G|GT|AW|DC)-/.test(String(entry[1]))) googleTagIds.add(entry[1]);
+  }
+  return [...googleTagIds];
+}
+
+const isGA4Ready = () => typeof window.gtag === "function" && findGoogleTagIds().some((id) => id.startsWith("G-"));
+
+function flushGtagEvents() {
+  const events = pendingGtagEvents;
+  pendingGtagEvents = [];
+  if (typeof window.gtag !== "function") return; // no Google tag on this page (or it is blocked)
+  const ids = findGoogleTagIds();
+  for (const [name, params] of events) {
+    window.gtag("event", name, ids.length ? { ...params, send_to: ids } : params);
+  }
+}
+
+// Sends now when GA4 is set up, otherwise holds the event (in order) until it is: on a page opened directly, an event can
+// fire before the tag scripts have run.
+function sendGtagEvent(eventName, params) {
+  pendingGtagEvents.push([eventName, params]);
+  if (isGA4Ready()) {
+    flushGtagEvents();
+    return;
+  }
+  if (gtagTimer) return;
+  const startedAt = Date.now();
+  gtagTimer = setInterval(() => {
+    if (!isGA4Ready() && Date.now() - startedAt < GTAG_MAX_WAIT_MS) return;
+    clearInterval(gtagTimer);
+    gtagTimer = null;
+    try { flushGtagEvents(); } catch (err) { console.debug("[GA4 Analytics Event Error]", err); }
+  }, GTAG_POLL_MS);
+}
+
 export function trackGAEvent(eventName, params = {}) {
   if (typeof window === "undefined") return;
 
@@ -64,9 +112,7 @@ export function trackGAEvent(eventName, params = {}) {
     // Also fire directly to GA4 when a direct gtag tag is loaded (i.e. you're NOT using GTM to
     // forward to GA4). If you manage GA4 through GTM instead, do not also add a direct GA4
     // script in the Scripts screen, or these events will be counted twice.
-    if (typeof window.gtag === "function") {
-      window.gtag("event", eventName, params);
-    }
+    sendGtagEvent(eventName, params);
 
     // Pinterest conversion tracking — fires ONLY when the Pinterest tag is active (loaded from
     // the admin Scripts screen). Disabling the Pinterest script there stops these automatically,
@@ -83,7 +129,7 @@ function genPinterestEventId() {
   return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-// Order-shaped payload for Pinterest's addtocart / checkout events.
+// Order-shaped payload for Pinterest's addtocart / initiatecheckout / checkout events.
 function toPinterestOrderParams(params = {}) {
   const items = Array.isArray(params.items) ? params.items : [];
   return {
@@ -109,6 +155,8 @@ function trackPinterestEvent(eventName, params = {}) {
   try {
     if (eventName === "add_to_cart") {
       window.pintrk("track", "addtocart", { event_id: genPinterestEventId(), ...toPinterestOrderParams(params) });
+    } else if (eventName === "begin_checkout") {
+      window.pintrk("track", "initiatecheckout", { event_id: genPinterestEventId(), ...toPinterestOrderParams(params) });
     } else if (eventName === "purchase") {
       window.pintrk("track", "checkout", {
         // Use the order id as the event id so a refresh/retry can't double-count the conversion.

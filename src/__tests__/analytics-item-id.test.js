@@ -14,7 +14,7 @@ const PRODUCT_ID = "6a980c3a66501e1684ed92fd";
 let sent;
 beforeEach(() => {
   sent = [];
-  globalThis.window = { location: { pathname: "/" }, dataLayer: [], gtag: (cmd, name, params) => sent.push({ name, params }) };
+  globalThis.window = { location: { pathname: "/" }, dataLayer: [["config", "G-TEST"]], gtag: (cmd, name, params) => sent.push({ name, params }) };
   globalThis.sessionStorage = { getItem: () => null, setItem: () => {} };
 });
 
