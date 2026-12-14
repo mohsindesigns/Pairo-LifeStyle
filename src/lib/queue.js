@@ -1,4 +1,4 @@
-import AuditLog from '@/models/AuditLog';
+import { recordSystemEvent } from '@/lib/systemLog';
 
 /**
  * Lightweight Background Queue Processor
@@ -23,7 +23,7 @@ class QueueService {
       
       // Log Success optionally
       if (currentRetry > 0) {
-        await AuditLog.create({
+        await recordSystemEvent({
           event: `QUEUE_SUCCESS`,
           referenceId,
           severity: 'info',
@@ -45,7 +45,7 @@ class QueueService {
       } else {
         // Final Failure
         console.error(`[Queue Fatal] ${name}: Max retries reached.`);
-        await AuditLog.create({
+        await recordSystemEvent({
           event: `QUEUE_FAILED`,
           referenceId,
           severity: 'error',

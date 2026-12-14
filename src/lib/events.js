@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import AuditLog from '@/models/AuditLog';
+import { recordSystemEvent } from '@/lib/systemLog';
 
 // Singleton Event Emitter
 class PairoEventEmitter extends EventEmitter {
@@ -35,13 +35,19 @@ class PairoEventEmitter extends EventEmitter {
 
       console.log(`[Event Dispatched]: ${event}`, data.orderId || data.id || '');
       
-      // Log event to DB for audit trail
-      await AuditLog.create({
+      // Log the event for the system history: which order and what changed, never the order itself (customer details).
+      await recordSystemEvent({
         event,
-        referenceId: data.orderId || data.id,
+        referenceId: data.order?.orderNumber || data.orderId || data.id || "",
         message: `Event ${event} triggered`,
-        metadata: data
-      }).catch(err => console.error("Failed to log event:", err));
+        metadata: {
+          origin: data.origin,
+          status: data.order?.status,
+          oldStatus: data.oldStatus,
+          newStatus: data.newStatus,
+          fields: Array.isArray(data.fields) ? data.fields : undefined,
+        },
+      });
 
       this.emit(event, data);
     } catch (err) {

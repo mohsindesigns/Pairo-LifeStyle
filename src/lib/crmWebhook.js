@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import QueueService from "@/lib/queue";
-import AuditLog from "@/models/AuditLog";
+import { recordSystemEvent } from "@/lib/systemLog";
 import dbConnect from "@/lib/db";
 
 /**
@@ -146,7 +146,7 @@ export async function dispatchOrderToCRM(event, order, opts = {}) {
 
       try {
         await dbConnect();
-        await AuditLog.create({
+        await recordSystemEvent({
           event: "CRM_WEBHOOK_DISPATCH_SUCCESS",
           referenceId: order._id?.toString() || order.orderNumber,
           severity: "info",
