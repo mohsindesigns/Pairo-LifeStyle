@@ -12,6 +12,22 @@ import dbConnect from "@/lib/db";
  * Each delivery carries a unique `id` (also the X-Pairo-Delivery header) so the CRM can ignore a retry it already handled,
  * and an `origin` ("crm", "admin", "website", "customer", "system") so the CRM can skip changes it made itself.
  */
+const MAX_REASON_LENGTH = 500;
+
+/**
+ * Why the CRM refused a delivery, for the server log: the status and the start of its reply, on one line. Email addresses
+ * and long numbers (phones, card-like digits) are masked in case the CRM quotes the order back.
+ */
+export function crmRejectionMessage(status, body = "") {
+  const reason = String(body || "")
+    .replace(/\s+/g, " ")
+    .replace(/[^\s"'<>@,;:]+@[^\s"'<>@,;:]+\.[a-z]{2,}/gi, "[email]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[number]")
+    .trim();
+  const shown = reason.length > MAX_REASON_LENGTH ? `${reason.slice(0, MAX_REASON_LENGTH)}…` : reason;
+  return `CRM webhook responded with HTTP ${status}: ${shown || "(empty reply)"}`;
+}
+
 export async function dispatchOrderToCRM(event, order, opts = {}) {
   if (!order || !order.orderNumber) {
     return;
@@ -123,7 +139,9 @@ export async function dispatchOrderToCRM(event, order, opts = {}) {
       });
 
       if (!response.ok) {
-        throw new Error(`CRM webhook responded with HTTP ${response.status}`);
+        // The reply says what the CRM didn't accept; without it the log only ever showed the status code.
+        const reply = await response.text().catch(() => "");
+        throw new Error(crmRejectionMessage(response.status, reply));
       }
 
       try {

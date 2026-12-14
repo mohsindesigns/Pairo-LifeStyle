@@ -296,6 +296,32 @@ describe("CRM & Orders Integration Suite", () => {
       expect(headers["X-Pairo-Signature"]).toBe(`sha256=${expectedSig}`);
     });
 
+    it("logs why the CRM refused an order, with personal details masked", async () => {
+      process.env.CRM_WEBHOOK_URL = "https://crm.example.com/webhook";
+      process.env.CRM_WEBHOOK_SECRET = "test-secret-key";
+      const QueueService = (await import("@/lib/queue")).default;
+      let task;
+      QueueService.push.mockImplementationOnce((name, fn) => { task = fn; });
+      const { dispatchOrderToCRM } = await import("@/lib/crmWebhook");
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: async () => '{"message":"The phone field is required.",\n  "email":"buyer@example.com", "phone":"+1 (415) 555-1234"}',
+      });
+
+      await dispatchOrderToCRM("ORDER_CREATED", { _id: "660000000000000000000001", orderNumber: "PL-9998", items: [] });
+      const error = await task().catch((e) => e);
+      expect(error.message).toBe('CRM webhook responded with HTTP 400: {"message":"The phone field is required.", "email":"[email]", "phone":"[number]"}');
+    });
+
+    it("cuts a long CRM reply and says when it was empty", async () => {
+      const { crmRejectionMessage } = await import("@/lib/crmWebhook");
+      expect(crmRejectionMessage(405, "")).toBe("CRM webhook responded with HTTP 405: (empty reply)");
+      const long = crmRejectionMessage(500, "x".repeat(2000));
+      expect(long.length).toBeLessThan(600);
+      expect(long.endsWith("…")).toBe(true);
+    });
+
     it("should gracefully do nothing if CRM_WEBHOOK_URL is not configured", async () => {
       delete process.env.CRM_WEBHOOK_URL;
       const QueueService = (await import("@/lib/queue")).default;
