@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "react-hot-toast";
+import { rememberShopper } from "@/lib/pinterestTag";
 
 export default function BlogNewsletterForm({ dark = false }) {
   const [email, setEmail] = useState("");
@@ -32,6 +33,7 @@ export default function BlogNewsletterForm({ dark = false }) {
       const data = await res.json();
       if (res.ok) {
         toast.success(data.message || "You're on the list!");
+        rememberShopper({ email });
         setEmail("");
       } else {
         toast.error(data.error || "Something went wrong.");

@@ -32,6 +32,8 @@ export async function createOrderFromCheckoutPayload(payload, {
   ipAddress = "unknown",
   paymentInfo = null,
   clientUserAgent = null,
+  // The buyer's Pinterest ids and cookie choice (pinterestRequestContext), for the conversion event.
+  pinterest = null,
   // { promotionIds, couponCode } the card payment was priced with (create-payment-intent): kept even if one of them
   // reached its limit between the payment and this order (see checkoutPricing's honourDiscounts).
   pricedDiscounts = null,
@@ -361,7 +363,7 @@ export async function createOrderFromCheckoutPayload(payload, {
     // Server-side Pinterest purchase conversion (Conversions API). Fire-and-forget — never
     // awaited so it can't slow or break checkout; no-ops unless PINTEREST_* env vars are set.
     // Dedupes with the browser pixel via a shared event_id (`checkout_<orderNumber>`).
-    sendPinterestPurchaseEvent(checkoutResult, { clientIp: ipAddress, clientUserAgent }).catch(() => {});
+    sendPinterestPurchaseEvent(checkoutResult, { ...pinterest, clientIp: ipAddress, clientUserAgent }).catch(() => {});
 
     // This checkout session completed for real — its autosaved abandoned-cart snapshot (if
     // any) is no longer an abandonment, just an in-progress record that finished. Best-effort

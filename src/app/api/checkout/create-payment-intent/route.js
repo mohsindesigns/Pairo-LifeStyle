@@ -11,6 +11,7 @@ import { getContextLogger, LogCategory } from "@/lib/logger";
 import { isRestrictedCountry } from "@/lib/restrictedCountries";
 import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import { getClientIp } from "@/lib/rateLimit";
+import { pinterestRequestContext } from "@/lib/pinterestCapi";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -128,10 +129,14 @@ export async function POST(req) {
       marketingOptIn: body.marketingOptIn === true,
     };
     // pricedDiscounts: the promotions / coupon this amount includes, so the order created after the payment keeps them.
-    // clientUserAgent: the buyer's browser, for the Pinterest conversion sent when the webhook creates the order (the
+    // clientUserAgent, pinterest: the buyer's browser and Pinterest ids, for the Pinterest conversion sent when the webhook creates the order (the
     // webhook request itself comes from Stripe, not the buyer).
     const clientUserAgent = String(req.headers.get("user-agent") || "").slice(0, 512) || null;
-    const storedContext = { orderUserId, checkoutEmail, isGuestSession, ipAddress, clientUserAgent, pricedDiscounts: pricedDiscountsOf(pricing) };
+    const storedContext = {
+      orderUserId, checkoutEmail, isGuestSession, ipAddress, clientUserAgent,
+      pinterest: pinterestRequestContext(req),
+      pricedDiscounts: pricedDiscountsOf(pricing),
+    };
 
     let existingPending = await PendingCheckout.findOne({ idempotencyKey });
 

@@ -21,6 +21,7 @@ import { cache, Suspense } from "react";
 import CookieConsent from "@/components/common/CookieConsent";
 import AffiliateTracker from "@/components/common/AffiliateTracker";
 import SiteAnalyticsTracker from "@/components/common/SiteAnalyticsTracker";
+import PinterestIdentity from "@/components/common/PinterestIdentity";
 import SecurityShield from "@/components/common/SecurityShield";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -83,6 +84,7 @@ export async function generateMetadata() {
 const QUERY_TIMEOUT_MS = 4000;
 
 export default async function RootLayout({ children }) {
+  let storeName = "PAIRO"; // the brand on product events, as in the catalog feed
   let sanitizedConfig = {
     brand: { name: "Pairo", tagline: "Premium Shearling", footerBrandName: "PAIRO", copyrightText: "PAIRO — ALL RIGHTS RESERVED © 2026", privacyUrl: "#", termsUrl: "#" },
     navigation: { links: [], offers: ["Welcome to Pairo Store"] },
@@ -107,6 +109,7 @@ export default async function RootLayout({ children }) {
 
     // 1. Fetch SiteConfig first to determine exactly which products are needed for the nav menu
     const config = await getSiteConfig();
+    storeName = config?.siteName || storeName;
 
     let productIdsToFetch = [];
     if (config?.headerConfig?.navItems) {
@@ -393,6 +396,7 @@ export default async function RootLayout({ children }) {
           <PopupProvider>
             <ClientToaster position="top-right" />
             <CookieConsent text={sanitizedConfig.notices?.cookieConsent} />
+            <PinterestIdentity brand={storeName} />
             <Suspense fallback={null}>
               <AffiliateTracker />
             </Suspense>

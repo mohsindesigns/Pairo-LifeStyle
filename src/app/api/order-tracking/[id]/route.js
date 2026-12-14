@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Order from "@/models/Order";
+import Product from "@/models/Product";
+import "@/models/Category";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -46,12 +48,16 @@ export async function GET(req, { params }) {
     // promotion rule snapshots stay on the server. Staff entries for the order's CURRENT status (the "Shipped" /
     // "Delivered" milestones the customer is meant to see) are kept: the same rule the tracking page applies.
     const financials = order.financials || {};
+    // Each item's category, for the purchase event the success page reports.
+    const products = await Product.find({ _id: { $in: (order.items || []).map((i) => i.productId).filter(Boolean) } })
+      .select("primaryCategory categories").populate("primaryCategory", "name").populate("categories", "name").lean().catch(() => []);
+    const categoryOf = new Map(products.map((p) => [String(p._id), p.primaryCategory?.name || p.categories?.find((c) => c?.name)?.name || ""]));
     const payment = order.payment || {};
     const tracking = order.tracking || {};
     const safeOrder = {
       orderNumber: order.orderNumber,
       status: order.status,
-      items: order.items,
+      items: (order.items || []).map((i) => ({ ...i.toObject(), category: categoryOf.get(String(i.productId)) || "" })),
       financials: {
         subtotal: financials.subtotal,
         shippingCost: financials.shippingCost,

@@ -11,6 +11,7 @@ import { sanitizeText, sanitizeObject } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { recordCheckoutError, paymentLabel } from "@/lib/checkoutErrors";
 import { orderTrackingKey } from "@/lib/orderAccess";
+import { pinterestRequestContext } from "@/lib/pinterestCapi";
 
 // Errors from our own code or the database (not a problem with the shopper's order): "Site error"
 // on Orders › Abandoned Carts. Anything else (stock, prices, promo, address…) is "Order refused".
@@ -105,6 +106,7 @@ export async function POST(req) {
         isGuestSession: !orderUserId,
         ipAddress: getClientIp(req),
         clientUserAgent: req.headers.get("user-agent") || null,
+        pinterest: pinterestRequestContext(req),
       });
 
       if (checkoutResult) {

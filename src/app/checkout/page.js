@@ -16,6 +16,7 @@ import { getProductUrl } from "@/lib/routes";
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/analytics";
 import { rememberShippingChoice, rememberedShippingChoice } from "@/app/cart/CartShipping";
 import { getAnalyticsIds, recordCheckoutChoice } from "@/lib/siteAnalytics";
+import { rememberShopper } from "@/lib/pinterestTag";
 import { isRestrictedCountry, RESTRICTED_COUNTRY_MESSAGE } from "@/lib/restrictedCountries";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
@@ -1254,6 +1255,10 @@ export default function CheckoutPage() {
     if (!idempotencyKey || !hasStartedCheckout || !cartItems || cartItems.length === 0) return;
 
     const t = setTimeout(() => {
+      rememberShopper({
+        email: formData.email, phone: formData.phone, firstName: formData.firstName, lastName: formData.lastName,
+        city: formData.city, state: formData.state, zip: formData.zip, country: formData.countryCode || formData.country,
+      });
       fetch("/api/checkout/abandoned-cart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

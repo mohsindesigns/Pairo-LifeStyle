@@ -5,6 +5,7 @@
  */
 
 import { recordSiteEvent } from "@/lib/siteAnalytics";
+import { pinTrack, sendServerCopy } from "@/lib/pinterestTag";
 
 function safeNumber(val, fallback = 0) {
   if (typeof val === "number") return Number.isFinite(val) ? val : fallback;
@@ -25,6 +26,17 @@ function productItemId(p = {}) {
   return String(fromOrder || p._id || p.id || p.item_id || p.sku || "");
 }
 
+// The brand every product is sold under, as in the catalog feed (src/app/feed.xml): set by PinterestIdentity.
+let storeBrand = "PAIRO";
+export function setStoreBrand(name) {
+  if (name) storeBrand = String(name);
+}
+
+// A product's category as the shop's navigation and the catalog feed name it. Saved order lines carry it as a string.
+function productCategory(p = {}) {
+  return p.primaryCategory?.name || p.categories?.find?.((c) => c?.name)?.name || (typeof p.category === "string" ? p.category : "") || undefined;
+}
+
 // Maps a cart-line item to GA4's item shape (shared by cart/checkout funnel events).
 function mapCartItem(item = {}) {
   return {
@@ -32,6 +44,8 @@ function mapCartItem(item = {}) {
     item_name: String(item.title || item.name || "Product"),
     price: safeNumber(item.price ?? item.priceAtPurchase),
     quantity: Math.max(1, safeNumber(item.quantity, 1)),
+    item_brand: storeBrand,
+    item_category: productCategory(item),
     item_variant: [item.selectedSize, item.selectedColor].filter(Boolean).join(" / ") || item.selectedVariant?.title || undefined
   };
 }
@@ -141,6 +155,8 @@ function toPinterestOrderParams(params = {}) {
       product_name: String(i.item_name || ""),
       product_price: safeNumber(i.price),
       product_quantity: Math.max(1, safeNumber(i.quantity, 1)),
+      product_brand: i.item_brand || undefined,
+      product_category: i.item_category || undefined,
       product_variant: i.item_variant || undefined
     }))
   };
@@ -153,19 +169,21 @@ function toPinterestOrderParams(params = {}) {
 function trackPinterestEvent(eventName, params = {}) {
   if (typeof window === "undefined" || typeof window.pintrk !== "function") return;
   try {
-    if (eventName === "add_to_cart") {
-      window.pintrk("track", "addtocart", { event_id: genPinterestEventId(), ...toPinterestOrderParams(params) });
-    } else if (eventName === "begin_checkout") {
-      window.pintrk("track", "initiatecheckout", { event_id: genPinterestEventId(), ...toPinterestOrderParams(params) });
+    if (eventName === "add_to_cart" || eventName === "begin_checkout") {
+      // Sent from the browser and from our server with one event id, so Pinterest counts the two as one. (A purchase's
+      // server copy is sent when the order is created: src/lib/pinterestCapi.js.)
+      const eventId = genPinterestEventId();
+      pinTrack(eventName === "add_to_cart" ? "addtocart" : "initiatecheckout", { event_id: eventId, ...toPinterestOrderParams(params) });
+      sendServerCopy(eventName, eventId, params);
     } else if (eventName === "purchase") {
-      window.pintrk("track", "checkout", {
+      pinTrack("checkout", {
         // Use the order id as the event id so a refresh/retry can't double-count the conversion.
         event_id: params.transaction_id ? `checkout_${params.transaction_id}` : genPinterestEventId(),
         order_id: params.transaction_id ? String(params.transaction_id) : undefined,
         ...toPinterestOrderParams(params)
       });
     } else if (eventName === "view_item_list") {
-      window.pintrk("track", "viewcategory", {
+      pinTrack("viewcategory", {
         event_id: genPinterestEventId(),
         line_items: [{ product_category: String(params.item_list_name || "Products") }]
       });
@@ -180,7 +198,7 @@ function trackPinterestEvent(eventName, params = {}) {
 export function trackSignup(method = "email") {
   trackGAEvent("sign_up", { method: String(method || "email") });
   if (typeof window !== "undefined" && typeof window.pintrk === "function") {
-    try { window.pintrk("track", "signup", { event_id: genPinterestEventId() }); } catch (e) {}
+    try { pinTrack("signup", { event_id: genPinterestEventId() }); } catch (e) {}
   }
 }
 
@@ -191,7 +209,7 @@ export function trackSearch(query) {
   if (!q) return;
   trackGAEvent("search", { search_term: q });
   if (typeof window !== "undefined" && typeof window.pintrk === "function") {
-    try { window.pintrk("track", "search", { event_id: genPinterestEventId(), search_query: q }); } catch (e) {}
+    try { pinTrack("search", { event_id: genPinterestEventId(), search_query: q }); } catch (e) {}
   }
 }
 
@@ -211,6 +229,8 @@ export function trackAddToCart(product) {
         item_name: String(product.title || product.name || product.item_name || "Product"),
         price,
         quantity,
+        item_brand: storeBrand,
+        item_category: productCategory(product),
         item_variant: variant
       }
     ]
@@ -230,13 +250,7 @@ export function trackBeginCheckout(cartItems = [], totalValue = 0) {
   trackGAEvent("begin_checkout", {
     currency: String(cartItems[0]?.currency || "USD"),
     value: safeNumber(totalValue),
-    items: cartItems.map((item) => ({
-      item_id: productItemId(item),
-      item_name: String(item.title || item.name || "Product"),
-      price: safeNumber(item.price ?? item.priceAtPurchase),
-      quantity: Math.max(1, safeNumber(item.quantity, 1)),
-      item_variant: [item.selectedSize, item.selectedColor].filter(Boolean).join(" / ") || item.selectedVariant?.title || undefined
-    }))
+    items: cartItems.map(mapCartItem)
   });
 }
 
@@ -275,6 +289,8 @@ export function trackPurchase(orderData) {
       item_name: String(item.name || item.title || "Product"),
       price: safeNumber(item.priceAtPurchase ?? item.price),
       quantity: Math.max(1, safeNumber(item.quantity, 1)),
+      item_brand: storeBrand,
+      item_category: productCategory(item),
       item_variant: item.selectedVariant?.title || (item.selectedVariant?.options ? Object.values(item.selectedVariant.options).join(" / ") : undefined)
     }))
   });
@@ -294,7 +310,8 @@ export function trackViewItem(product) {
       item_name: String(product.title || product.name || product.item_name || "Product"),
       price,
       quantity: 1,
-      item_category: product.primaryCategory?.name || product.category || undefined,
+      item_brand: storeBrand,
+      item_category: productCategory(product),
       item_variant: [product.selectedSize, product.selectedColor].filter(Boolean).join(" / ") || product.selectedVariant?.title || undefined
     }]
   });
