@@ -7,8 +7,15 @@ import { CONSENT_COOKIE, COOKIE_MAX_AGE, MATCH_COOKIE, XID_COOKIE, parseMatch, v
 
 const VISITOR_KEY = "pairo_vid"; // siteAnalytics' visitor id
 
+const PAGE_VISIT_DELAY_MS = 1000;
+
 let sentIdentity = "";
 let lastContact = "";
+let visitTimer = null;
+let visitedPath = "";
+
+/** A unique id per event, so Pinterest can tell the browser and server copies of one event from two events. */
+export const newPinterestEventId = () => `evt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
 const tagActive = () => typeof window !== "undefined" && typeof window.pintrk === "function";
 
@@ -66,6 +73,31 @@ export function pinTrack(event, data) {
   window.pintrk("track", event, data);
 }
 
+/**
+ * PageVisit, which the base tag does not send (its pintrk('page') is the separate "init" event). Pinterest's verified
+ * merchant program requires it. `product` is the event data of a product page.
+ */
+export function reportPageVisit(product = {}) {
+  clearTimeout(visitTimer);
+  visitedPath = window.location.pathname;
+  pinTrack("pagevisit", { event_id: newPinterestEventId(), ...product });
+}
+
+/** Reports the page the shopper just opened, unless that page reports itself with its product in the meantime. */
+export function schedulePageVisit() {
+  clearTimeout(visitTimer);
+  const path = window.location.pathname;
+  visitTimer = setTimeout(() => {
+    if (visitedPath !== path) reportPageVisit();
+  }, PAGE_VISIT_DELAY_MS);
+}
+
+/** Someone joined the email list: remembered first, so the event carries their (hashed) email. */
+export async function reportLead(contact) {
+  await rememberShopper(contact);
+  pinTrack("lead", { event_id: newPinterestEventId(), lead_type: "Newsletter" });
+}
+
 /** The same cart event through our server (Conversions API): it still counts when the browser blocks Pinterest. */
 export function sendServerCopy(event, eventId, params) {
   if (!tagActive() || consentChoice() === "declined") return;
@@ -100,6 +132,7 @@ export async function rememberShopper(contact = {}) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       keepalive: true,
+      signal: AbortSignal.timeout(4000), // the event that waits for this must still go out
       body: JSON.stringify({ contact: given }),
     });
     // The answer is the cookies it set. The shopper may have declined while it was on its way.

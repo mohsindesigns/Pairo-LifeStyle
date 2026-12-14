@@ -5,7 +5,7 @@
  */
 
 import { recordSiteEvent } from "@/lib/siteAnalytics";
-import { pinTrack, sendServerCopy } from "@/lib/pinterestTag";
+import { newPinterestEventId, pinTrack, reportPageVisit, sendServerCopy } from "@/lib/pinterestTag";
 
 function safeNumber(val, fallback = 0) {
   if (typeof val === "number") return Number.isFinite(val) ? val : fallback;
@@ -138,11 +138,6 @@ export function trackGAEvent(eventName, params = {}) {
   }
 }
 
-// A unique id per event so Pinterest can de-duplicate (and match a future Conversions API).
-function genPinterestEventId() {
-  return `evt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
 // Order-shaped payload for Pinterest's addtocart / initiatecheckout / checkout events.
 function toPinterestOrderParams(params = {}) {
   const items = Array.isArray(params.items) ? params.items : [];
@@ -164,27 +159,30 @@ function toPinterestOrderParams(params = {}) {
 
 // Fires the matching Pinterest conversion event, in Pinterest's own format — only when the
 // Pinterest tag is active (loaded from the admin Scripts screen), so it's fully DB-controlled.
-// PageVisit is already covered by the base tag's pintrk('page'); signup/search are fired via
-// their own helpers (trackSignup/trackSearch) at those moments.
+// PageVisit is sent by PinterestIdentity for every page, and here for a product page (with its product); signup/search are
+// fired via their own helpers (trackSignup/trackSearch) at those moments.
 function trackPinterestEvent(eventName, params = {}) {
   if (typeof window === "undefined" || typeof window.pintrk !== "function") return;
   try {
     if (eventName === "add_to_cart" || eventName === "begin_checkout") {
       // Sent from the browser and from our server with one event id, so Pinterest counts the two as one. (A purchase's
       // server copy is sent when the order is created: src/lib/pinterestCapi.js.)
-      const eventId = genPinterestEventId();
+      const eventId = newPinterestEventId();
       pinTrack(eventName === "add_to_cart" ? "addtocart" : "initiatecheckout", { event_id: eventId, ...toPinterestOrderParams(params) });
       sendServerCopy(eventName, eventId, params);
     } else if (eventName === "purchase") {
       pinTrack("checkout", {
         // Use the order id as the event id so a refresh/retry can't double-count the conversion.
-        event_id: params.transaction_id ? `checkout_${params.transaction_id}` : genPinterestEventId(),
+        event_id: params.transaction_id ? `checkout_${params.transaction_id}` : newPinterestEventId(),
         order_id: params.transaction_id ? String(params.transaction_id) : undefined,
         ...toPinterestOrderParams(params)
       });
+    } else if (eventName === "view_item") {
+      const { currency, line_items } = toPinterestOrderParams(params);
+      reportPageVisit({ currency, line_items });
     } else if (eventName === "view_item_list") {
       pinTrack("viewcategory", {
-        event_id: genPinterestEventId(),
+        event_id: newPinterestEventId(),
         line_items: [{ product_category: String(params.item_list_name || "Products") }]
       });
     }
@@ -198,7 +196,7 @@ function trackPinterestEvent(eventName, params = {}) {
 export function trackSignup(method = "email") {
   trackGAEvent("sign_up", { method: String(method || "email") });
   if (typeof window !== "undefined" && typeof window.pintrk === "function") {
-    try { pinTrack("signup", { event_id: genPinterestEventId() }); } catch (e) {}
+    try { pinTrack("signup", { event_id: newPinterestEventId() }); } catch (e) {}
   }
 }
 
@@ -209,7 +207,7 @@ export function trackSearch(query) {
   if (!q) return;
   trackGAEvent("search", { search_term: q });
   if (typeof window !== "undefined" && typeof window.pintrk === "function") {
-    try { pinTrack("search", { event_id: genPinterestEventId(), search_query: q }); } catch (e) {}
+    try { pinTrack("search", { event_id: newPinterestEventId(), search_query: q }); } catch (e) {}
   }
 }
 

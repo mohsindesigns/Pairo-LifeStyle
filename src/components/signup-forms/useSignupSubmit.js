@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NEWSLETTER_SUBSCRIBED_KEY } from "@/lib/popupNewsletter";
 import { rememberForm } from "./memory";
-import { rememberShopper } from "@/lib/pinterestTag";
+import { reportLead } from "@/lib/pinterestTag";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const NETWORK_ERROR = "We couldn't reach the store. Check your connection and try again.";
@@ -164,7 +164,7 @@ export function useSignupSubmit(form, { preview = false, onSuccess } = {}) {
           // storage off
         }
         rememberForm(form._id, { submitted: true });
-        rememberShopper({ email, firstName: values.firstName, phone: values.phone });
+        reportLead({ email, firstName: values.firstName, phone: values.phone });
         setResult({ couponCode: data.couponCode || "", firstName: data.firstName || String(values.firstName || "").trim() });
         setSettled((n) => n + 1);
         if (data.pending) {

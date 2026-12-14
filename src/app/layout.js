@@ -22,6 +22,7 @@ import CookieConsent from "@/components/common/CookieConsent";
 import AffiliateTracker from "@/components/common/AffiliateTracker";
 import SiteAnalyticsTracker from "@/components/common/SiteAnalyticsTracker";
 import PinterestIdentity from "@/components/common/PinterestIdentity";
+import { PINTEREST_BOOT_SCRIPT } from "@/lib/pinterestBootScript";
 import SecurityShield from "@/components/common/SecurityShield";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -246,6 +247,7 @@ export default async function RootLayout({ children }) {
       <html lang="en">
         <head>
           <ScriptLoader location="head" />
+          <script dangerouslySetInnerHTML={{ __html: PINTEREST_BOOT_SCRIPT }} />
           <ThemeStyle />
           {isProduction && (
             <script

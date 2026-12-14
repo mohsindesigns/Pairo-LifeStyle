@@ -8,7 +8,7 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "react-hot-toast";
-import { rememberShopper } from "@/lib/pinterestTag";
+import { reportLead } from "@/lib/pinterestTag";
 import InlineSignupForm from "@/components/signup-forms/InlineSignupForm";
 import logo from "../../assets/pairo.webp";
 
@@ -277,7 +277,7 @@ export default function Footer() {
       const data = await res.json();
       if (res.ok) {
         toast.success(data.message || "You're on the list!");
-        rememberShopper({ email });
+        reportLead({ email });
         setEmail('');
       } else {
         toast.error(data.error || "Something went wrong.");

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail, Eye, EyeOff } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import { trackSignup } from "@/lib/analytics";
+import { rememberShopper } from "@/lib/pinterestTag";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 
 export default function SignupPage() {
@@ -82,7 +83,8 @@ export default function SignupPage() {
       const data = await res.json();
 
       if (res.ok || data.pendingVerification || data.resent) {
-        trackSignup(); // GA4 sign_up + Pinterest signup
+        // GA4 sign_up + Pinterest signup, once Pinterest knows (hashed) who signed up
+        rememberShopper({ email }).then(() => trackSignup());
         setSubmitted(true);
       } else {
         setError(data.message || data.error || "Something went wrong");
