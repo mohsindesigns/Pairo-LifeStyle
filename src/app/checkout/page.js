@@ -2151,7 +2151,10 @@ export default function CheckoutPage() {
                       />
                       <div className="flex items-center gap-2">
                         <CreditCard className="w-5 h-5 text-neutral-600" />
-                        <span className="text-[13px] font-semibold text-black">Credit / Debit Card</span>
+                        <span className="text-[13px] font-semibold text-black">
+                          Card, Apple Pay or Google Pay
+                          <small className="block text-[11px] font-normal text-neutral-500">Apple Pay and Google Pay show when your device supports them.</small>
+                        </span>
                       </div>
                     </div>
                   </label>

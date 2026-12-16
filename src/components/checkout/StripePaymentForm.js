@@ -9,12 +9,22 @@ import { IDEMPOTENCY_STORAGE_KEY } from "@/lib/checkoutStorage";
 // refreshKey: bump it after the server changed the PaymentIntent's amount, so the mounted PaymentElement re-reads it
 // (elements.fetchUpdates) instead of being torn down - which would wipe the card number the shopper already typed.
 // securitySlot: rendered directly above the pay button (the CAPTCHA, so the shopper sees it before paying).
+// Apple Pay and Google Pay show in the PaymentElement, first, on devices and browsers that have them (and when they're
+// on in Stripe › Settings › Payment methods, with this domain registered there).
+const PAYMENT_ELEMENT_OPTIONS = {
+  wallets: { applePay: "auto", googlePay: "auto" },
+  paymentMethodOrder: ["apple_pay", "google_pay", "card"],
+};
+const WALLETS = new Set(["apple_pay", "google_pay"]);
+
 export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidate, onBeforeSubmit, onPaymentAttempt, onPaymentSuccess, onReportError, securitySlot = null, refreshKey = 0, disabled = false }) {
   const stripe = useStripe();
   const elements = useElements();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  // The method picked in the PaymentElement ("card", "apple_pay", "google_pay", ...).
+  const [methodType, setMethodType] = useState("");
 
   const isReady = !!stripe && !!elements;
 
@@ -35,6 +45,19 @@ export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidat
     e.preventDefault();
     setErrorMessage("");
 
+    // A wallet's payment sheet only opens straight from the click: Safari refuses Apple Pay once anything else was
+    // awaited first. So elements.submit() opens it before the checks below, which then run as for a card.
+    const wallet = isReady && WALLETS.has(methodType);
+    if (wallet) {
+      setIsSubmitting(true);
+      const { error: walletError } = await elements.submit();
+      if (walletError) {
+        setErrorMessage(walletError.message || "The payment was not completed. Please try again.");
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     if (typeof onValidate === "function") {
       setIsSubmitting(true);
       const isValid = await onValidate();
@@ -47,10 +70,12 @@ export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidat
     if (!isReady) { setIsSubmitting(false); return; }
 
     // The amount may have just been updated server-side (finalize step re-sends the payload) - make sure the
-    // element reflects it before confirming.
-    try {
-      await elements.fetchUpdates();
-    } catch (err) { }
+    // element reflects it before confirming. (A wallet already showed its sheet: nothing to refresh.)
+    if (!wallet) {
+      try {
+        await elements.fetchUpdates();
+      } catch (err) { }
+    }
 
     // GA4 add_payment_info (card path) — after validation, before confirming payment.
     if (typeof onBeforeSubmit === "function") onBeforeSubmit();
@@ -97,7 +122,7 @@ export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidat
         </div>
       )}
       <div className={isReady ? "" : "hidden"}>
-        <PaymentElement />
+        <PaymentElement options={PAYMENT_ELEMENT_OPTIONS} onChange={(event) => setMethodType(event?.value?.type || "")} />
       </div>
       {errorMessage && (
         <p role="alert" className="text-xs text-red-500 font-semibold">{errorMessage}</p>
