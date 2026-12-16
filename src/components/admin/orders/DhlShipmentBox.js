@@ -13,6 +13,9 @@ import DatePicker from "@/components/ui/DatePicker";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { downloadUrl, openPreview, printUrl } from "@/components/ui/preview-panel";
 import OffsiteLink from "@/components/ui/OffsiteLink";
+import { toast } from "react-hot-toast";
+import HsCodePicker, { useHsCodes } from "@/components/admin/HsCodePicker";
+import { hsCodeDigits, hsCodeError } from "@/lib/customs";
 
 const MAX_PARCELS = 10;
 const DIMS = ["length", "width", "height"];
@@ -173,34 +176,111 @@ const HS_SOURCE = { product: "from the product", store: "store default" };
 
 /**
  * The customs invoice's lines before the label is made: each item's HS code and where it comes from (the product's
- * Customs tab or the store default), so a missing or wrong code is caught while it can still be changed.
+ * Customs tab or the store default), so a missing or wrong code is caught while it can still be changed. Staff who can
+ * edit pick a code already added to products or type one: it is saved to the product, so later orders have it too.
  */
-function CustomsLines({ lines }) {
-  if (!Array.isArray(lines) || lines.length === 0) return null;
+function CustomsLines({ lines: initialLines, canEdit }) {
+  const [lines, setLines] = useState(() => (Array.isArray(initialLines) ? initialLines : []));
+  const [editing, setEditing] = useState(null); // { index, productId, name, value }
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const hsCodes = useHsCodes(!!editing);
+  if (lines.length === 0) return null;
   const missing = lines.filter((l) => !l.hsCode).length;
+  const editable = (l) => canEdit && !!l.productId;
+
+  const startEdit = (l, index) => {
+    setError("");
+    setEditing({ index, productId: l.productId, name: l.name, value: l.hsSource === "product" ? l.hsCode : "" });
+  };
+
+  const save = async () => {
+    const problem = hsCodeError(editing.value);
+    if (problem) return setError(problem);
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/admin/products/${editing.productId}/hs-code`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hsCode: editing.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(data.error || "The HS code could not be saved.");
+      // Every line of this product now goes out with the saved code (none: the store default, if there is one).
+      const own = hsCodeDigits(data.hsCode);
+      const store = hsCodeDigits(hsCodes.storeDefault);
+      setLines((list) => list.map((l) => (l.productId === editing.productId
+        ? { ...l, hsCode: own || store, hsSource: own ? "product" : store ? "store" : "" }
+        : l)));
+      toast.success(own ? `HS code ${data.hsCode} saved to the product` : "HS code removed from the product");
+      hsCodes.reload();
+      setEditing(null);
+    } catch {
+      setError("The HS code could not be saved. Check the connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Row label="Customs lines">
       <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
         {lines.map((l, i) => (
-          <li key={i} style={{ ...ROW_FLEX, gap: "2px 10px" }}>
-            <span style={{ minWidth: 0 }}>
-              {l.quantity} ×{" "}
-              {l.productId ? <Link href={`/admin/products/${l.productId}`} className="wp-link">{l.name}</Link> : l.name}
-            </span>
-            <span style={{ fontFamily: MONO, color: l.hsCode ? undefined : RED }}>{l.hsCode ? `HS ${l.hsCode}` : "No HS code"}</span>
-            <span className="wp-muted">
-              {[HS_SOURCE[l.hsSource], l.description ? `declared as “${l.description}”` : "", l.manufacturerCountry ? `made in ${l.manufacturerCountry}` : ""]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
+          <li key={i}>
+            <div style={{ ...ROW_FLEX, gap: "2px 10px" }}>
+              <span style={{ minWidth: 0 }}>
+                {l.quantity} ×{" "}
+                {l.productId ? <Link href={`/admin/products/${l.productId}`} className="wp-link">{l.name}</Link> : l.name}
+              </span>
+              <span style={{ fontFamily: MONO, color: l.hsCode ? undefined : RED }}>{l.hsCode ? `HS ${l.hsCode}` : "No HS code"}</span>
+              <span className="wp-muted">
+                {[HS_SOURCE[l.hsSource], l.description ? `declared as “${l.description}”` : "", l.manufacturerCountry ? `made in ${l.manufacturerCountry}` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {editable(l) && editing?.index !== i && (
+                <button type="button" className="wp-link" style={LINK_BTN} onClick={() => startEdit(l, i)}>
+                  {l.hsSource === "product" ? "Change HS code" : "Add HS code"}
+                </button>
+              )}
+            </div>
+            {editing?.index === i && (
+              <div style={{ margin: "6px 0 4px", padding: "8px 10px", border: "1px solid #dcdcde", background: "#f6f7f7", maxWidth: 460 }}>
+                <label htmlFor={`dhl-hs-${i}`} className="wp-flabel" style={{ display: "block", marginBottom: 4 }}>
+                  HS code for {editing.name}
+                </label>
+                <HsCodePicker
+                  id={`dhl-hs-${i}`}
+                  inputId={`dhl-hs-${i}-manual`}
+                  hintId={`dhl-hs-${i}-hint`}
+                  value={editing.value}
+                  onChange={(value) => setEditing((e) => ({ ...e, value }))}
+                  hsCodes={hsCodes}
+                />
+                <p id={`dhl-hs-${i}-hint`} className="wp-muted" style={{ margin: "6px 0 0" }}>
+                  Saved to the product, so its later orders have it too.
+                </p>
+                {error && <ErrorText>{error}</ErrorText>}
+                <div style={{ ...ROW_FLEX, marginTop: 8 }}>
+                  <button type="button" className="wp-btn wp-btn-primary" disabled={saving} onClick={save}>
+                    {saving ? "Saving…" : "Save to product"}
+                  </button>
+                  <button type="button" className="wp-btn" disabled={saving} onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
       {missing > 0 && (
         <p style={{ margin: "8px 0 0", color: "#614200" }}>
           {missing === lines.length ? "None of these lines has an HS code" : `${plural(missing, "line")} ${missing === 1 ? "has" : "have"} no HS code`}
-          , so the customs invoice goes out without one. Add it in the product&apos;s Customs tab, or set a store default in{" "}
-          <Link href={SETTINGS_HREF} className="wp-link">Settings › Shipping › DHL Express</Link>, then reload this page.
+          , so the customs invoice goes out without one.{" "}
+          {canEdit ? "Use “Add HS code” on the line" : "Add it in the product’s Customs tab"}, or set a store default in{" "}
+          <Link href={SETTINGS_HREF} className="wp-link">Settings › Shipping › DHL Express</Link>.
         </p>
       )}
     </Row>
@@ -503,7 +583,7 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
         </Row>
       )}
 
-      {!domestic && <CustomsLines lines={info.customs} />}
+      {!domestic && <CustomsLines lines={info.customs} canEdit={canEdit} />}
 
       <div style={{ paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
         {rates && <RatesTable rates={rates} selected={productCode} onUse={setProductCode} />}

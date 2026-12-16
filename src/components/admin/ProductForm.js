@@ -76,6 +76,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import ColorPicker from "@/components/ui/ColorPicker";
 import { COUNTRIES } from "@/lib/countries";
 import { hsCodeError } from "@/lib/customs";
+import HsCodePicker, { useHsCodes } from "./HsCodePicker";
 import { PreviewLink, openPreview } from "@/components/ui/preview-panel";
 
 // Tiny inline image button — opens MediaPickerModal without the full MediaPicker drop-zone UI
@@ -118,6 +119,8 @@ export default function ProductForm({ productId = null }) {
    const [loading, setLoading] = useState(productId ? true : false);
    const [saving, setSaving] = useState(false);
    const [activeTab, setActiveTab] = useState("general");
+   // HS codes already added to products, offered in the Customs tab's picker.
+   const hsCodes = useHsCodes();
    const [activeFormTab, setActiveFormTab] = useState("content");
    const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
    // slugLocked: true = read-only display; false = editable input active
@@ -611,6 +614,13 @@ export default function ProductForm({ productId = null }) {
 
    // Presentational helper: plain-text buttons styled as WordPress links
    const linkBtnStyle = { background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit" };
+
+   const hsValue = formData.customs?.hsCode || "";
+   const setHsCode = (v) => setFormData(prev => ({ ...prev, customs: { ...prev.customs, hsCode: v } }));
+   const openCustomsTab = () => {
+      setActiveTab("customs");
+      document.getElementById("pf-data-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
+   };
    const dangerLinkStyle = { ...linkBtnStyle, color: "#b32d2e", textDecoration: "underline" };
    const subBoxStyle = { border: "1px solid #dcdcde", background: "#fff", marginBottom: 16 };
    const subHeadStyle = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid #dcdcde", background: "#f6f7f7" };
@@ -917,20 +927,12 @@ export default function ProductForm({ productId = null }) {
                                        Printed on the customs invoice of international DHL labels. Fields left empty use the defaults in Settings › Shipping › DHL Express.
                                     </p>
                                     <div className="wp-frow">
-                                       <label htmlFor="customs-hs-input" className="wp-flabel">HS code</label>
-                                       <input
-                                          id="customs-hs-input"
-                                          className="wp-input"
-                                          placeholder="e.g. 4203.10"
-                                          spellCheck={false}
-                                          inputMode="decimal"
-                                          aria-describedby="customs-hs-hint"
-                                          aria-invalid={!!hsCodeError(formData.customs?.hsCode)}
-                                          value={formData.customs?.hsCode || ""}
-                                          onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, customs: { ...prev.customs, hsCode: v } })); }}
-                                       />
-                                       <p id="customs-hs-hint" className="wp-hint" style={hsCodeError(formData.customs?.hsCode) ? { color: "#b32d2e" } : undefined}>
-                                          {hsCodeError(formData.customs?.hsCode) || "The customs commodity code, 6 digits or more. 4203.10 is leather clothing; textile jackets and other goods have their own codes."}
+                                       <label htmlFor="customs-hs-select" className="wp-flabel">HS code</label>
+                                       <HsCodePicker id="customs-hs-select" inputId="customs-hs-input" hintId="customs-hs-hint" value={hsValue} onChange={setHsCode} hsCodes={hsCodes} />
+                                       <p id="customs-hs-hint" className="wp-hint" style={hsCodeError(hsValue) ? { color: "#b32d2e" } : undefined}>
+                                          {hsCodeError(hsValue) || (hsCodes.codes.length
+                                             ? "Pick a code already added to your products, or enter a new one (6 digits or more). 4203.10 is leather clothing; textile jackets and other goods have their own codes."
+                                             : "The customs commodity code, 6 digits or more. 4203.10 is leather clothing; textile jackets and other goods have their own codes.")}
                                        </p>
                                     </div>
                                     <div className="wp-frow">
@@ -1804,6 +1806,13 @@ export default function ProductForm({ productId = null }) {
                      </div>
                      <div className="wp-misc-row">
                         <span className="wp-muted">Visibility:</span> <strong className="wp-strong">Public</strong>
+                     </div>
+                     <div className="wp-misc-row">
+                        <span className="wp-muted">HS code:</span>
+                        <strong className="wp-strong">{hsValue.trim() || (hsCodes.storeDefault ? `store default (${hsCodes.storeDefault})` : "not set")}</strong>
+                        <button type="button" onClick={openCustomsTab} style={{ ...linkBtnStyle, marginLeft: "auto", color: "#2271b1", textDecoration: "underline" }}>
+                           {hsValue.trim() ? "Edit" : "Add"}
+                        </button>
                      </div>
                      <div className="wp-misc-row">
                         <label htmlFor="isFeatured" className="wp-check">

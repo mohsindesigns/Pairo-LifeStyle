@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hsCodeDigits, hsCodeError, normalizeProductCustoms, lineCustoms } from "@/lib/customs";
+import { hsCodeDigits, hsCodeError, normalizeProductCustoms, lineCustoms, summarizeHsCodes } from "@/lib/customs";
 
 describe("HS codes", () => {
   it("keeps only the digits carriers want", () => {
@@ -48,5 +48,24 @@ describe("the customs details of an order line", () => {
 
   it("says when there is no HS code at all", () => {
     expect(lineCustoms({ productId: "b2" }, products, {})).toEqual({ hsCode: "", hsSource: "", description: "", manufacturerCountry: "PK" });
+  });
+});
+
+describe("HS codes already added to products", () => {
+  it("lists each code once by its digits, most used first, with its most used spelling and description", () => {
+    const rows = [
+      { name: "Brown jacket", customs: { hsCode: "4203.10", description: "Men's leather jacket" } },
+      { name: "Black jacket", customs: { hsCode: "420310", description: "Men's leather jacket" } },
+      { name: "Biker jacket", customs: { hsCode: "4203.10", description: "" } },
+      { name: "Hoodie", customs: { hsCode: "6110.20", description: "" } },
+      { name: "No code", customs: { hsCode: "" } },
+      { name: "Bad code", customs: { hsCode: "12ab" } },
+      { name: "No customs" },
+    ];
+    expect(summarizeHsCodes(rows)).toEqual([
+      { code: "4203.10", digits: "420310", products: 3, description: "Men's leather jacket" },
+      { code: "6110.20", digits: "611020", products: 1, description: "Hoodie" },
+    ]);
+    expect(summarizeHsCodes(undefined)).toEqual([]);
   });
 });

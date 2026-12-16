@@ -44,3 +44,30 @@ export function lineCustoms(item, productCustoms, store = {}) {
     manufacturerCountry: own.manufacturerCountry || String(store.manufacturerCountry || "PK").toUpperCase(),
   };
 }
+
+/**
+ * The HS codes already added to products, for the product editor's picker: one entry per code (by its digits, so
+ * "4203.10" and "420310" are the same code), the most used first.
+ * rows: products as { name, customs: { hsCode, description } }.
+ * Returns [{ code (as most products write it), digits, products (how many), description (the most used customs
+ * description, else a product name) }].
+ */
+export function summarizeHsCodes(rows) {
+  const groups = new Map();
+  for (const row of rows || []) {
+    const code = String(row?.customs?.hsCode ?? "").replace(/\s+/g, " ").trim();
+    const digits = hsCodeDigits(code);
+    if (!digits || hsCodeError(code)) continue;
+    const g = groups.get(digits) || { digits, products: 0, spellings: new Map(), descriptions: new Map(), name: "" };
+    g.products += 1;
+    g.spellings.set(code, (g.spellings.get(code) || 0) + 1);
+    const description = String(row?.customs?.description ?? "").replace(/\s+/g, " ").trim();
+    if (description) g.descriptions.set(description, (g.descriptions.get(description) || 0) + 1);
+    if (!g.name) g.name = String(row?.name ?? "").trim();
+    groups.set(digits, g);
+  }
+  const mostUsed = (counts) => [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || "";
+  return [...groups.values()]
+    .map((g) => ({ code: mostUsed(g.spellings), digits: g.digits, products: g.products, description: mostUsed(g.descriptions) || g.name }))
+    .sort((a, b) => b.products - a.products || a.digits.localeCompare(b.digits));
+}

@@ -88,3 +88,41 @@ describe("product customs details", () => {
     expect(["store", ""]).toContain(data.customs[1].hsSource); // the store default, or none when the store has no default
   });
 });
+
+describe("saving only a product's HS code (the order's DHL box)", () => {
+  beforeAll(async () => {
+    if (mongoose.connection.readyState === 0) await mongoose.connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/pairo");
+    session = superAdmin();
+  });
+  afterAll(async () => {
+    await Product.deleteMany({ slug: { $regex: TAG } });
+  });
+
+  it("sets the HS code and leaves the rest of the customs details alone", async () => {
+    const { PATCH } = await import("@/app/api/admin/products/[id]/hs-code/route");
+    const product = await newProduct("patch", { customs: { hsCode: "", description: "Men's leather jacket", manufacturerCountry: "PK" } });
+
+    const ok = await call(PATCH, send("PATCH", { hsCode: " 4203.10 " }), ctxOf(product._id));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ hsCode: "4203.10" });
+    expect((await Product.findById(product._id).lean()).customs).toEqual({ hsCode: "4203.10", description: "Men's leather jacket", manufacturerCountry: "PK" });
+
+    const bad = await call(PATCH, send("PATCH", { hsCode: "4203" }), ctxOf(product._id));
+    expect(bad.status).toBe(400);
+    expect((await Product.findById(product._id).lean()).customs.hsCode).toBe("4203.10");
+
+    // Empty clears it (the store default applies again).
+    expect((await call(PATCH, send("PATCH", { hsCode: "" }), ctxOf(product._id))).status).toBe(200);
+    expect((await Product.findById(product._id).lean()).customs.hsCode).toBe("");
+  });
+
+  it("needs products.edit, and a product that exists", async () => {
+    const { PATCH } = await import("@/app/api/admin/products/[id]/hs-code/route");
+    const product = await newProduct("perm");
+    session = { user: { id: String(oid()), isStaff: true, role: { slug: "viewer", permissions: ["products.view"] } } };
+    expect((await call(PATCH, send("PATCH", { hsCode: "4203.10" }), ctxOf(product._id))).status).toBe(403);
+    session = superAdmin();
+    expect((await call(PATCH, send("PATCH", { hsCode: "4203.10" }), ctxOf(oid()))).status).toBe(404);
+    expect((await Product.findById(product._id).lean()).customs?.hsCode || "").toBe("");
+  });
+});
