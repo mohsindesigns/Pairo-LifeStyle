@@ -206,6 +206,13 @@ function postalAddress({ addressLines, cityName, postalCode, countryCode, provin
   };
 }
 
+/**
+ * DHL requires a phone number for the shipper, and prints it on the label and the customs invoice the customer gets.
+ * When the settings leave it empty (to keep the owner's own number away from customers), DHL gets this instead, next to
+ * the shipping-from email it contacts the store on.
+ */
+export const NO_SHIPPER_PHONE = "0000000000";
+
 /** The shipper (the store) as DHL's customer details, from Settings › Shipping › DHL Express. */
 export function shipperDetails(shipper = {}) {
   return {
@@ -218,7 +225,7 @@ export function shipperDetails(shipper = {}) {
     contactInformation: {
       // Optional for DHL, but an empty string is refused: leave the key out when the settings have no email.
       ...(clip(shipper.email, 70) ? { email: clip(shipper.email, 70) } : {}),
-      phone: cleanPhone(shipper.phone),
+      phone: cleanPhone(shipper.phone) || NO_SHIPPER_PHONE,
       companyName: clip(shipper.companyName || shipper.fullName, 100),
       fullName: clip(shipper.fullName || shipper.companyName, 255),
     },
@@ -254,8 +261,10 @@ export function shipmentProblems(settings, order, receiverCountryCode) {
   const s = settings?.shipper || {};
   if (!settings?.username || !settings?.password) problems.push("Add the DHL API username and password in Settings › Shipping › DHL Express.");
   if (!settings?.accountNumber) problems.push("Add your DHL account number in Settings › Shipping › DHL Express.");
-  const missingShipper = [["companyName", "company name"], ["phone", "phone"], ["addressLine1", "address"], ["cityName", "city"], ["countryCode", "country"]]
+  const missingShipper = [["companyName", "company name"], ["addressLine1", "address"], ["cityName", "city"], ["countryCode", "country"]]
     .filter(([k]) => !String(s[k] || "").trim()).map(([, label]) => label);
+  // DHL contacts the store by email; the phone is optional (see NO_SHIPPER_PHONE). One of the two is needed.
+  if (!String(s.email || "").trim() && !cleanPhone(s.phone)) missingShipper.splice(1, 0, "email");
   if (missingShipper.length) problems.push(`Fill in your shipping-from details (${missingShipper.join(", ")}) in Settings › Shipping › DHL Express.`);
   const a = order?.shippingAddress || {};
   if (!String(a.street || "").trim() || !String(a.city || "").trim()) problems.push("The order's shipping address has no street or city.");

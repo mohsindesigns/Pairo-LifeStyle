@@ -356,7 +356,7 @@ export default function CartPage() {
               <div className="flex justify-between items-center text-[11px] font-bold text-black/60 uppercase tracking-wider">
                 <span>Shipping</span>
                 <span>
-                  {shippingOff || preShipping === 0
+                  {shippingOff || preShipping === 0 || bagShipping.status === "free"
                     ? "Free"
                     : chosenRate
                       ? (bagShippingCost === 0 ? "Free" : <span className="font-mono">${formatMoney(bagShippingCost)}</span>)

@@ -9,6 +9,7 @@ import {
   buildShipmentRequest,
   buildRateRequest,
   shipmentProblems,
+  NO_SHIPPER_PHONE,
   dhlErrorMessage,
   readShipmentResponse,
   readRatesResponse,
@@ -169,6 +170,15 @@ describe("shipment request", () => {
   it("leaves out an empty shipper email (DHL refuses an empty string)", () => {
     const body = buildShipmentRequest({ settings, order: order(), receiverCountryCode: "GB", packages: [parcel], now: NOW });
     expect(body.customerDetails.shipperDetails.contactInformation).not.toHaveProperty("email");
+  });
+
+  it("sends the email and a placeholder phone when the shipper leaves the phone empty", () => {
+    const shipper = { ...settings.shipper, phone: "", email: "orders@example.com" };
+    const body = buildShipmentRequest({ settings: { ...settings, shipper }, order: order(), receiverCountryCode: "GB", packages: [parcel], now: NOW });
+    expect(body.customerDetails.shipperDetails.contactInformation).toMatchObject({ phone: NO_SHIPPER_PHONE, email: "orders@example.com" });
+    expect(shipmentProblems({ ...settings, shipper }, order(), "GB")).toEqual([]);
+    // Neither an email nor a phone: DHL has no way to reach the store.
+    expect(shipmentProblems({ ...settings, shipper: { ...shipper, email: "" } }, order(), "GB").join(" ")).toMatch(/\(email\)/);
   });
 
   it("lists what blocks a shipment in words the admin can act on", () => {

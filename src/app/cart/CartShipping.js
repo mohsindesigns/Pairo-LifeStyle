@@ -55,7 +55,8 @@ function chooseCountry(code) {
 
 /**
  * Loads the rates for the bag's country and keeps the chosen one in the cart's selectedShipping.
- * Returns { country, setCountry, status: "pick" | "loading" | "none" | "ready", rates }.
+ * Returns { country, setCountry, status: "pick" | "loading" | "none" | "free" | "ready", rates }.
+ * "free": no shipping method is set up for that country, so the server charges nothing for shipping.
  */
 export function useBagShippingRates({ enabled, subtotal, items, setSelectedShipping }) {
   const [country, setCountryState] = useState("");
@@ -108,7 +109,8 @@ export function useBagShippingRates({ enabled, subtotal, items, setSelectedShipp
         const rates = data.success && data.shippingEnabled !== false
           ? (data.rates || []).filter((r) => r.provider !== "LOCAL_PICKUP")
           : [];
-        setState({ status: rates.length ? "ready" : "none", rates });
+        const noMethods = data.success && data.shippingEnabled !== false && (data.rates || []).length === 0;
+        setState({ status: rates.length ? "ready" : noMethods ? "free" : "none", rates });
         if (!rates.length) { setSelectedShipping(null); return; }
         // Keep the method already chosen (here or at checkout), else the one remembered, else the first.
         setSelectedShipping((prev) => {
@@ -143,8 +145,11 @@ export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeBy
         </ThemedSelect>
       </label>
       {bag.status === "loading" && <p className="text-[11px] text-black/50">Checking shipping options…</p>}
+      {bag.status === "free" && bag.country && (
+        <p className="text-[11px] font-semibold text-black/60" role="status">Free delivery to this country.</p>
+      )}
       {bag.status === "none" && bag.country && (
-        <p className="text-[11px] font-semibold text-[#9A3B3B]" role="status">We don&apos;t ship to this country yet. Contact us and we&apos;ll see what we can do.</p>
+        <p className="text-[11px] text-black/50" role="status">Shipping options are shown at checkout.</p>
       )}
       {bag.status === "ready" && (
         <fieldset className="space-y-2" aria-label="Shipping method">

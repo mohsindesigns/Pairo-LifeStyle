@@ -874,8 +874,10 @@ export default function CheckoutPage() {
           // The method picked in the bag (or earlier here) when this address offers it, else the first.
           const want = selectedShipping?.methodId ?? rememberedShippingChoice();
           setSelectedShipping(rates.find((r) => String(r.methodId) === String(want)) || rates[0]);
-        } else if (selectedShipping) {
-          setSelectedShipping(null);
+        } else if (selectedShipping?.methodId !== FREE_DELIVERY_METHOD.methodId) {
+          // No shipping method set up for this address: the server charges nothing for shipping
+          // (checkoutPricing.resolveAuthoritativeShippingCost), so the order goes out with free delivery.
+          setSelectedShipping(FREE_DELIVERY_METHOD);
         }
       }
     } catch (e) { console.error('Failed to fetch shipping rates', e); }
@@ -2067,8 +2069,17 @@ export default function CheckoutPage() {
               )}
               {!loadingRates && shippingRates.length === 0 && (
                 shippingRatesFetched ? (
-                  // Rates came back empty: no zone or method covers this address.
-                  <p className="text-xs font-semibold text-[#9A3B3B]" role="alert">We don&apos;t ship to this address yet. Please check the country, or contact us and we&apos;ll see what we can do.</p>
+                  // Rates came back empty: no shipping method is set up for this address, and the server charges
+                  // nothing for shipping then. Countries the store refuses are the blocked countries (notice above).
+                  <div className="border border-neutral-200 rounded-[4px] bg-white p-4 flex items-center justify-between shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-neutral-100 text-black flex items-center justify-center">
+                        <Truck className="w-4 h-4" />
+                      </div>
+                      <p className="text-[13px] font-bold text-black">Free Delivery</p>
+                    </div>
+                    <span className="text-[13px] font-bold text-black font-mono bg-neutral-100 px-2.5 py-0.5 rounded">Free</span>
+                  </div>
                 ) : (
                   <p className="text-xs text-neutral-400 italic">Enter your shipping details above to calculate rates.</p>
                 )

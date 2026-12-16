@@ -138,7 +138,8 @@ function formProblem(form) {
     return "Default parcel: enter a length, width and height between 1 and 1000 cm.";
   }
   const email = form.shipper.email.trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid shipping-from email, or leave it empty.";
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid shipping-from email.";
+  if (!email && !form.shipper.phone.trim()) return "Enter a shipping-from email: DHL contacts you there about a shipment.";
   return "";
 }
 
@@ -453,7 +454,7 @@ export default function DhlExpressSettingsPage() {
             <div className="wp-postbox-head"><h2 id="dhl-shipper-title">Shipping from</h2></div>
             <div className="wp-inside">
               <p className="wp-muted" style={{ margin: "0 0 4px" }}>
-                The sender printed on every label and customs invoice. DHL needs at least the company name, phone,
+                The sender printed on every label and customs invoice. DHL needs at least the company name, email,
                 address line 1 and city.
               </p>
               <FRow label="Company name" htmlFor="dhl-company">
@@ -462,11 +463,11 @@ export default function DhlExpressSettingsPage() {
               <FRow label="Contact name" htmlFor="dhl-contact" hint="The person DHL can ask about a shipment.">
                 <input id="dhl-contact" className={inp} maxLength={255} value={form.shipper.fullName} onChange={(e) => setShipper("fullName", e.target.value)} />
               </FRow>
-              <FRow label="Phone" htmlFor="dhl-phone" hint="Include the country code.">
-                <input id="dhl-phone" type="tel" className={inp} maxLength={70} value={form.shipper.phone} onChange={(e) => setShipper("phone", e.target.value)} placeholder="e.g. +92 42 1234567" />
-              </FRow>
-              <FRow label="Email" htmlFor="dhl-email">
+              <FRow label="Email" htmlFor="dhl-email" hint="DHL contacts you here about a shipment.">
                 <input id="dhl-email" type="email" className={inp} maxLength={70} value={form.shipper.email} onChange={(e) => setShipper("email", e.target.value)} />
+              </FRow>
+              <FRow label="Phone (optional)" htmlFor="dhl-phone" hint="Printed on the label and customs invoice, so customers see it. Leave it empty to keep your number private: DHL then gets 0000000000 in its place, with your email.">
+                <input id="dhl-phone" type="tel" className={inp} maxLength={70} value={form.shipper.phone} onChange={(e) => setShipper("phone", e.target.value)} placeholder="Leave empty to keep it off labels" />
               </FRow>
               <FRow label="Address line 1" htmlFor="dhl-address1" hint="DHL allows 45 characters per line: continue on line 2.">
                 <input id="dhl-address1" className={inp} maxLength={45} value={form.shipper.addressLine1} onChange={(e) => setShipper("addressLine1", e.target.value)} />
