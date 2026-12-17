@@ -177,6 +177,14 @@ const SiteConfigSchema = new mongoose.Schema({
       incoterm:            { type: String, default: 'DAP' },
       contentsDescription: { type: String, default: 'Leather apparel' },
       hsCode:              { type: String, default: '' },          // commodity code on the customs invoice
+      // Courier pickup defaults (src/lib/dhl/pickup.js): when the parcels are ready, when the shop closes, where.
+      pickup: {
+        readyTime:    { type: String, default: '10:00' },
+        closeTime:    { type: String, default: '18:00' },
+        location:     { type: String, default: 'Reception' },
+        locationType: { type: String, default: 'business' },
+        instructions: { type: String, default: '' },
+      },
       manufacturerCountry: { type: String, default: 'PK' },
       shipper: {
         companyName:  { type: String, default: '' },

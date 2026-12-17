@@ -14,6 +14,9 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import OffsiteLink from "@/components/ui/OffsiteLink";
 import { COUNTRIES } from "@/lib/countries";
 import { DHL_PRODUCTS, DHL_INCOTERMS, DHL_REGISTRATION_TYPES, MAX_REGISTRATION_NUMBERS, taxNumberError, taxNumberIssuer } from "@/lib/dhl/payload";
+import { PICKUP_LOCATION_TYPES, pickupDefaults, pickupFormError } from "@/lib/dhl/pickup";
+import TimePicker from "@/components/ui/TimePicker";
+import Link from "next/link";
 
 // ─── Shared WordPress input styles (kept identical to the shipping/tax pages) ─
 const inp = "wp-input wp-full";
@@ -109,6 +112,7 @@ function toForm(s = {}) {
         issuerCountryCode: r.issuerCountryCode || sh.countryCode || "PK",
       })),
     },
+    pickup: pickupDefaults(s.pickup),
     defaultPackage: {
       weight: num(pk.weight, "2"),
       length: num(pk.length, "40"),
@@ -145,6 +149,8 @@ function formProblem(form) {
   const email = form.shipper.email.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid shipping-from email.";
   if (!email && !form.shipper.phone.trim()) return "Enter a shipping-from email: DHL contacts you there about a shipment.";
+  const pickupProblem = pickupFormError(form.pickup);
+  if (pickupProblem) return `Courier pickup: ${pickupProblem}`;
   for (const [i, r] of form.shipper.registrationNumbers.entries()) {
     const problem = taxNumberError(r.number, `Tax number ${i + 1}`);
     if (problem) return problem;
@@ -247,6 +253,7 @@ export default function DhlExpressSettingsPage() {
   const setTaxRow = (i, patch) => setTaxRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const removeTaxRow = (i) => setTaxRows((rows) => rows.filter((_, j) => j !== i));
   const addTaxRow = () => setTaxRows((rows) => [...rows, { typeCode: rows.length ? "EOR" : "VAT", number: "", issuerCountryCode: form.shipper.countryCode || "PK" }]);
+  const setPickup = (k, v) => setForm((f) => ({ ...f, pickup: { ...f.pickup, [k]: v } }));
   const setParcel = (k, v) => setForm((f) => ({ ...f, defaultPackage: { ...f.defaultPackage, [k]: v } }));
 
   /** Saves the form. Returns true when it was saved. */
@@ -584,6 +591,35 @@ export default function DhlExpressSettingsPage() {
                     </label>
                   ))}
                 </div>
+              </FRow>
+            </div>
+          </section>
+
+          {/* ── 3b. Courier pickup ─────────────────────── */}
+          <section className="wp-postbox" aria-labelledby="dhl-pickup-title">
+            <div className="wp-postbox-head"><h2 id="dhl-pickup-title">Courier pickup</h2></div>
+            <div className="wp-inside">
+              <p className="wp-muted" style={{ marginTop: 0 }}>
+                Pre-fills a DHL courier pickup: the &ldquo;Book a DHL courier&rdquo; tickbox when you make a label, the order&rsquo;s
+                DHL box, and <Link href="/admin/orders/dhl-pickups">Orders › DHL Pickups</Link>, where one pickup collects all
+                of the day&rsquo;s labels. You can change these for each pickup.
+              </p>
+              <FRow label="Parcels ready at" htmlFor="dhl-pickup-ready" hint="The earliest time the courier can come. Booked today after this time, the courier is asked for as soon as possible.">
+                <TimePicker id="dhl-pickup-ready" value={form.pickup.readyTime} onChange={(e) => setPickup("readyTime", e.target.value)} />
+              </FRow>
+              <FRow label="Closing time" htmlFor="dhl-pickup-close" hint="The latest time the courier can collect.">
+                <TimePicker id="dhl-pickup-close" value={form.pickup.closeTime} onChange={(e) => setPickup("closeTime", e.target.value)} />
+              </FRow>
+              <FRow label="Collect from" htmlFor="dhl-pickup-location" hint="Where at the shipping-from address, e.g. Reception or Front desk.">
+                <input id="dhl-pickup-location" className={inp} maxLength={80} value={form.pickup.location} onChange={(e) => setPickup("location", e.target.value)} />
+              </FRow>
+              <FRow label="Location type" htmlFor="dhl-pickup-type">
+                <ThemedSelect id="dhl-pickup-type" className={sel} value={form.pickup.locationType} onChange={(e) => setPickup("locationType", e.target.value)}>
+                  {PICKUP_LOCATION_TYPES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+                </ThemedSelect>
+              </FRow>
+              <FRow label="Note for the courier" htmlFor="dhl-pickup-note" hint="Optional, up to 80 characters, e.g. Ring the bell at gate 2.">
+                <input id="dhl-pickup-note" className={inp} maxLength={80} value={form.pickup.instructions} onChange={(e) => setPickup("instructions", e.target.value)} />
               </FRow>
             </div>
           </section>

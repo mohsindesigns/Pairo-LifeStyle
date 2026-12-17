@@ -16,6 +16,7 @@ import OffsiteLink from "@/components/ui/OffsiteLink";
 import { toast } from "react-hot-toast";
 import HsCodePicker, { useHsCodes } from "@/components/admin/HsCodePicker";
 import { hsCodeDigits, hsCodeError } from "@/lib/customs";
+import DhlPickupFields, { pickupFormFrom, pickupWhen } from "@/components/admin/orders/DhlPickupFields";
 
 const MAX_PARCELS = 10;
 const DIMS = ["length", "width", "height"];
@@ -342,6 +343,7 @@ export default function DhlShipmentBox({ order, canEdit, onSaved, onNotice }) {
         info={info}
         shipment={shipment}
         canEdit={canEdit}
+        onPickupChanged={() => setReloads((n) => n + 1)}
         onDiscarded={() => showShipment(null)}
         onSaved={onSaved}
         onNotice={onNotice}
@@ -384,6 +386,8 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
     (Array.isArray(defaults.packages) && defaults.packages.length > 0 ? defaults.packages : [{}]).slice(0, MAX_PARCELS).map(toParcelInput)
   );
   const [plannedDate, setPlannedDate] = useState(defaults.plannedDate || "");
+  // Book the DHL courier together with the label (times and place from Settings › Shipping › DHL Express).
+  const [withPickup, setWithPickup] = useState(false);
   const [productCode, setProductCode] = useState(defaults.productCode || products[0]?.code || "");
   const [declaredValue, setDeclaredValue] = useState(asInput(defaults.declaredValue));
   const [rates, setRates] = useState(null);
@@ -442,7 +446,7 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
     try {
       const { ok, data } = await callDhl(orderId, {
         method: "POST",
-        body: { action: "create", packages, plannedDate, declaredValue: domestic ? undefined : value, productCode: productCode || undefined },
+        body: { action: "create", packages, plannedDate, declaredValue: domestic ? undefined : value, productCode: productCode || undefined, pickup: withPickup },
       });
       if (!ok) return setError(data.error || "The DHL shipment could not be created.");
       onCreated(data.shipment || null);
@@ -451,11 +455,12 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
       const moved = data.pickupMoved && data.pickupDate
         ? ` DHL wasn't collecting on the chosen day, so the pickup date is ${new Date(`${data.pickupDate}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}.`
         : "";
+      const pickupText = data.pickup ? ` Courier pickup ${data.pickup.confirmationNumber} booked: ${pickupWhen(data.pickup)}.` : "";
       onNotice?.({
-        type: "success",
+        type: data.pickupWarning ? "warning" : "success",
         text: (data.testMode
           ? "Test DHL label created (sample only)."
-          : `DHL shipment ${data.shipment?.shipmentTrackingNumber || ""} created. Print the label, then use Shipment tracking to email the customer.`) + moved,
+          : `DHL shipment ${data.shipment?.shipmentTrackingNumber || ""} created. Print the label, then use Shipment tracking to email the customer.`) + moved + pickupText + (data.pickupWarning ? ` ${data.pickupWarning}` : ""),
       });
     } catch {
       setError("The DHL shipment could not be created. Please try again.");
@@ -585,6 +590,19 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
 
       {!domestic && <CustomsLines lines={info.customs} canEdit={canEdit} />}
 
+      <Row label="Courier pickup">
+        <label className="wp-check" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <input type="checkbox" checked={withPickup} onChange={(e) => setWithPickup(e.target.checked)} />
+          <span>Book a DHL courier to collect this parcel</span>
+        </label>
+        <p className="wp-muted wp-ship-hint">
+          {withPickup
+            ? `On the ship date, ready from ${info.pickupDefaults?.readyTime || "10:00"}, closing ${info.pickupDefaults?.closeTime || "18:00"}, at ${info.pickupDefaults?.location || "Reception"}. `
+            : "Leave it off if DHL already collects daily, or to book one pickup for the day's labels in Orders › DHL Pickups. "}
+          <Link href={SETTINGS_HREF} className="wp-link">Change the pickup defaults</Link>
+        </p>
+      </Row>
+
       <div style={{ paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
         {rates && <RatesTable rates={rates} selected={productCode} onUse={setProductCode} />}
         <ErrorText>{error}</ErrorText>
@@ -649,9 +667,117 @@ function RatesTable({ rates, selected, onUse }) {
   );
 }
 
+// ─── courier pickup of a created label ──────────────────────────────────────────────────────────
+
+const PICKUP_KIND = { label: "booked with the label", order: "for this label", day: "shared with the day's labels" };
+
+/** The label's courier pickup: what is booked (book / change / cancel), or nothing yet (book one). */
+function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
+  const pickup = info.pickup || null;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const others = pickup ? Math.max(0, (pickup.shipments || []).length - 1) : 0;
+
+  const open = () => {
+    setError("");
+    setForm(pickup
+      ? { date: pickup.date, readyTime: pickup.readyTime, closeTime: pickup.closeTime, location: pickup.location, locationType: pickup.locationType || "business", instructions: pickup.instructions || "" }
+      : pickupFormFrom(info.pickupDefaults, info.today || ""));
+    setEditing(true);
+  };
+
+  const save = async () => {
+    setError("");
+    setBusy("save");
+    try {
+      const { ok, data } = await callDhl(orderId, { method: "POST", body: { action: pickup ? "pickup-change" : "pickup-book", ...form } });
+      if (!ok) return setError(data.error || "DHL could not book the pickup.");
+      setEditing(false);
+      onNotice?.({ type: "success", text: `DHL pickup ${data.pickup?.confirmationNumber || ""} ${pickup ? "changed" : "booked"}: ${pickupWhen(data.pickup)}.` });
+      onChanged?.();
+    } catch {
+      setError("DHL could not be reached. Please try again.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const cancel = async () => {
+    setError("");
+    const confirmed = await confirmDialog({
+      title: "Cancel the DHL pickup?",
+      message: others
+        ? `This pickup also collects ${plural(others, "other label")}: the courier won't come for any of them. Book a new pickup for the ones still to go.`
+        : "The courier won't come for this parcel. You can book a new pickup later.",
+      confirmLabel: "Cancel pickup",
+      danger: true,
+    });
+    if (!confirmed) return;
+    setBusy("cancel");
+    try {
+      const { ok, data } = await callDhl(orderId, { method: "POST", body: { action: "pickup-cancel", reason: "Not needed" } });
+      if (!ok) return setError(data.error || "DHL could not cancel the pickup.");
+      onNotice?.({ type: "success", text: `DHL pickup ${pickup.confirmationNumber} cancelled.` });
+      onChanged?.();
+    } catch {
+      setError("DHL could not be reached. Please try again.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <Row label="Courier pickup">
+      {pickup ? (
+        <div>
+          <div style={ROW_FLEX}>
+            <strong>{pickupWhen(pickup)}</strong>
+            <span className="wp-muted" style={{ fontFamily: MONO }}>#{pickup.confirmationNumber}</span>
+            {pickup.environment !== "production" && <Badge>TEST: no courier comes</Badge>}
+          </div>
+          <p className="wp-muted" style={{ margin: "2px 0 0" }}>
+            {PICKUP_KIND[pickup.kind] || ""}
+            {others ? ` (${plural(others, "other label")} in the same pickup)` : ""}
+            {pickup.instructions ? ` · note: ${pickup.instructions}` : ""}
+          </p>
+          {(pickup.warnings || []).map((w, i) => <p key={i} style={{ margin: "2px 0 0", color: "#614200" }}>{w}</p>)}
+        </div>
+      ) : (
+        <span className="wp-muted">No courier pickup booked.</span>
+      )}
+      {editing && form && (
+        <div style={{ margin: "8px 0 0", padding: "10px 12px", border: "1px solid #dcdcde", background: "#f6f7f7" }}>
+          <DhlPickupFields idPrefix="dhl-order-pickup" value={form} onChange={setForm} today={info.today} disabled={busy === "save"} />
+          {pickup && others > 0 && <p className="wp-muted" style={{ margin: "8px 0 0" }}>The change applies to all {others + 1} labels of this pickup.</p>}
+          <div style={{ ...ROW_FLEX, marginTop: 10 }}>
+            <button type="button" className="wp-btn wp-btn-primary" onClick={save} disabled={busy === "save"}>
+              {busy === "save" ? "Asking DHL…" : pickup ? "Save pickup" : "Book pickup"}
+            </button>
+            <button type="button" className="wp-btn" onClick={() => setEditing(false)} disabled={busy === "save"}>Close</button>
+          </div>
+        </div>
+      )}
+      {error && <ErrorText>{error}</ErrorText>}
+      {canEdit && !editing && (
+        <div style={{ ...ROW_FLEX, marginTop: 6 }}>
+          <button type="button" className="wp-btn" onClick={open}>{pickup ? "Change pickup" : "Book pickup"}</button>
+          {pickup && (
+            <button type="button" className="wp-link" style={{ ...LINK_BTN, color: RED }} onClick={cancel} disabled={busy === "cancel"}>
+              {busy === "cancel" ? "Cancelling…" : "Cancel pickup"}
+            </button>
+          )}
+          <Link href="/admin/orders/dhl-pickups" className="wp-link">All pickups</Link>
+        </div>
+      )}
+    </Row>
+  );
+}
+
 // ─── shipment created ───────────────────────────────────────────────────────────────────────────
 
-function ShipmentView({ orderId, info, shipment, canEdit, onDiscarded, onSaved, onNotice }) {
+function ShipmentView({ orderId, info, shipment, canEdit, onPickupChanged, onDiscarded, onSaved, onNotice }) {
   const number = shipment.shipmentTrackingNumber || "";
   const real = shipment.environment === "production";
   const docs = Array.isArray(shipment.documents) ? shipment.documents : [];
@@ -762,6 +888,8 @@ function ShipmentView({ orderId, info, shipment, canEdit, onDiscarded, onSaved, 
           <DocumentActions orderId={orderId} type="invoice" title="DHL customs invoice" number={number} />
         </Row>
       )}
+
+      <PickupRow orderId={orderId} info={info} canEdit={canEdit && info.enabled} onChanged={onPickupChanged} onNotice={onNotice} />
 
       <Row label="Tracking">
         <div style={ROW_FLEX}>

@@ -8,6 +8,7 @@ import { getDhlSettings, publicDhlSettings, encryptDhlPassword } from '@/lib/dhl
 import { COUNTRIES } from '@/lib/countries';
 import { hsCodeError } from '@/lib/customs';
 import { taxNumberError, DHL_REGISTRATION_TYPES, MAX_REGISTRATION_NUMBERS } from '@/lib/dhl/payload';
+import { pickupFormError, PICKUP_LOCATION_TYPES } from '@/lib/dhl/pickup';
 
 const REGISTRATION_TYPE_CODES = new Set(DHL_REGISTRATION_TYPES.map((t) => t.code));
 
@@ -137,6 +138,22 @@ function buildDhlUpdate(body) {
     const problem = hsCodeError(hsCode);
     if (problem) invalid(problem);
     set['commerce.dhl.hsCode'] = hsCode;
+  }
+
+  if (provided(body, 'pickup')) {
+    const p = body.pickup;
+    if (!isObject(p)) invalid('The pickup details were sent in the wrong format.');
+    const pickup = {
+      readyTime: text(p.readyTime ?? '', 'The pickup ready time', 5),
+      closeTime: text(p.closeTime ?? '', 'The closing time', 5),
+      location: text(p.location ?? '', 'The pickup location', 80),
+      locationType: text(p.locationType ?? 'business', 'The location type', 20),
+      instructions: text(p.instructions ?? '', 'The note for the courier', 80),
+    };
+    const problem = pickupFormError(pickup);
+    if (problem) invalid(problem);
+    if (!PICKUP_LOCATION_TYPES.some((t) => t.code === pickup.locationType)) invalid('Choose the pickup location type from the list.');
+    for (const [key, value] of Object.entries(pickup)) set[`commerce.dhl.pickup.${key}`] = value;
   }
 
   if (provided(body, 'manufacturerCountry')) {

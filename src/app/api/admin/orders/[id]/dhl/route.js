@@ -19,6 +19,17 @@ import {
   isDomestic,
   DHL_PRODUCTS,
 } from "@/lib/dhl/payload";
+import { withShipmentPickup, shipperToday } from "@/lib/dhl/pickup";
+import {
+  PickupError,
+  pickupJSON,
+  activePickupFor,
+  bookPickup,
+  changePickup,
+  cancelPickup,
+  recordLabelPickup,
+  releaseFromPickup,
+} from "@/lib/dhl/pickups-server";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +125,10 @@ export async function GET(req, { params }) {
       products: DHL_PRODUCTS,
       customs,
       shipment: shipmentOf(order),
+      // The courier pickup collecting this order's label, and the settings' defaults for booking one.
+      pickup: pickupJSON(await activePickupFor(order._id)),
+      pickupDefaults: settings.pickup,
+      today: shipperToday(settings.shipper.countryCode),
     });
   } catch (error) {
     console.error("[DHL Shipment Load Error]", error);
@@ -145,11 +160,43 @@ export async function POST(req, { params }) {
       if (!can(session.user, "orders.update")) return forbidden();
       return await createShipment(id, body, session);
     }
+    if (["pickup-book", "pickup-change", "pickup-cancel"].includes(body.action)) {
+      if (!can(session.user, "orders.update")) return forbidden();
+      return await pickupAction(id, body, session);
+    }
     return bad("Unknown action.");
   } catch (error) {
     console.error("[DHL Shipment POST Error]", error);
     return json({ error: "The DHL request could not be completed. Please try again." }, 500);
   }
+}
+
+/**
+ * { action: "pickup-book", date, readyTime, closeTime, location, locationType, instructions }: books a courier for
+ *   this order's label. "pickup-change" (same fields) moves its booked pickup; "pickup-cancel" ({ reason }) cancels it
+ *   (a day pickup shared with other labels is cancelled for all of them).
+ */
+async function pickupAction(id, body, session) {
+  const order = await orderLookupQuery(id);
+  if (!order || order.isDeleted) return orderNotFound();
+  const settings = await getDhlSettings();
+  if (!settings.enabled) return bad("Turn on DHL Express in Settings › Shipping › DHL Express first.");
+  try {
+    if (body.action === "pickup-book") {
+      if (!order.dhl?.shipmentTrackingNumber) return bad("Create the DHL label first.");
+      await bookPickup({ settings, orderIds: [order._id], form: body, kind: "order", session });
+    } else {
+      const current = await activePickupFor(order._id);
+      if (!current) return bad("This order has no booked DHL pickup. Reload the page.");
+      if (body.action === "pickup-change") await changePickup({ settings, pickupId: current._id, form: body, session });
+      else await cancelPickup({ settings, pickupId: current._id, reason: text(body.reason), session });
+    }
+  } catch (e) {
+    if (e instanceof PickupError) return bad(e.message);
+    if (e instanceof DhlError) return json({ error: e.message }, 502);
+    throw e;
+  }
+  return json({ success: true, pickup: pickupJSON(await activePickupFor(order._id)), order: await adminOrder(id) });
 }
 
 async function quoteRates(id, body) {
@@ -207,6 +254,7 @@ async function createShipment(id, body, session) {
   // Built (and checked) before anything is claimed. Its errors are written for the admin.
   let parcels;
   let request;
+  const withPickup = body.pickup === true;
   try {
     parcels = normalizePackages(body.packages);
     request = buildShipmentRequest({
@@ -220,6 +268,8 @@ async function createShipment(id, body, session) {
       productCode: text(body.productCode),
       productCustoms,
     });
+    // "Book a DHL courier pickup" ticked: DHL books the courier with the label (times and place from the settings).
+    if (withPickup) request = withShipmentPickup(request, settings.pickup, settings.shipper.countryCode);
   } catch (e) {
     return bad(e?.message || "Check the parcels and try again.");
   }
@@ -318,6 +368,28 @@ async function createShipment(id, body, session) {
     await fresh.save();
     saved = true;
 
+    // The courier booked with the label: its own record, so it can be changed or cancelled from the box.
+    let pickupWarning = "";
+    if (withPickup) {
+      if (result.dispatchConfirmationNumber) {
+        try {
+          await recordLabelPickup({ settings, order: fresh, confirmationNumber: result.dispatchConfirmationNumber, plannedTimestamp: bookedFor, session });
+          fresh.timeline.push({
+            status: fresh.status,
+            message: `DHL pickup ${result.dispatchConfirmationNumber} booked with the label (${pickupDate}, from ${String(bookedFor).slice(11, 16)}, closes ${settings.pickup.closeTime}).`,
+            source: "Admin",
+            staffOnly: true,
+          });
+          await fresh.save();
+        } catch (e) {
+          console.error(`[DHL Create] pickup ${result.dispatchConfirmationNumber} of shipment ${number} not recorded:`, e?.message || e);
+          pickupWarning = `DHL booked pickup ${result.dispatchConfirmationNumber}, but it could not be saved here. Note the number.`;
+        }
+      } else {
+        pickupWarning = "DHL made the label but didn't confirm a courier pickup. Book one with “Book pickup”.";
+      }
+    }
+
     // Keep the CRM in step with the new tracking (a Test shipment changes nothing the customer sees).
     if (live) {
       try {
@@ -327,7 +399,7 @@ async function createShipment(id, body, session) {
       }
     }
 
-    return json({ success: true, testMode: !live, pickupDate, pickupMoved, shipment: shipmentOf(fresh), order: await adminOrder(id) });
+    return json({ success: true, testMode: !live, pickupDate, pickupMoved, pickupWarning, shipment: shipmentOf(fresh), pickup: pickupJSON(await activePickupFor(fresh._id)), order: await adminOrder(id) });
   } catch (error) {
     console.error(
       "[DHL Create Error]",
@@ -366,13 +438,17 @@ export async function DELETE(req, { params }) {
     const number = order.dhl?.shipmentTrackingNumber;
     if (!number) return bad("This order has no DHL shipment to discard.");
 
+    // A label in a booked courier pickup: the only one, cancel the pickup first; a shared one, it leaves the pickup.
+    const released = await releaseFromPickup(order._id);
+    if (released.blocked) return bad(released.blocked);
+
     await ShipmentDocument.deleteMany({ orderId: order._id, carrier: "DHL" });
 
-    let warning = "";
+    let warning = released.warning || "";
     let trackingCleared = false;
     if (order.tracking?.number && order.tracking.number === number) {
       if (order.tracking.emailedAt) {
-        warning = "The customer was already emailed this tracking number: update it in Shipment tracking.";
+        warning = [warning, "The customer was already emailed this tracking number: update it in Shipment tracking."].filter(Boolean).join(" ");
       } else {
         order.tracking = undefined;
         trackingCleared = true;

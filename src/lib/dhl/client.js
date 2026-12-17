@@ -15,6 +15,7 @@ import {
   withPlannedTime,
   isPickupDateUnavailable,
 } from "./payload";
+import { pickupDefaults } from "./pickup";
 
 // DHL refuses a pickup date it doesn't collect on with error 996 (after the day's cut-off, a Sunday, a holiday), and
 // nothing is created then. Each request is tried again for the following collection days, at most this many more times.
@@ -87,6 +88,8 @@ export async function getDhlSettings() {
         issuerCountryCode: str(r?.issuerCountryCode).toUpperCase(),
       })),
     },
+    // Courier pickup defaults (Settings › Shipping › DHL Express › Courier pickup).
+    pickup: pickupDefaults(d.pickup),
     defaultPackage: {
       weight: Number(d.defaultPackage?.weight) || 2,
       length: Number(d.defaultPackage?.length) || 40,
@@ -203,6 +206,25 @@ export async function getDhlRates(settings, { receiver, packages, plannedDate })
 export async function createDhlShipment(settings, request) {
   const { data, body } = await postWithLaterPickup(settings, "/shipments", request, 60000);
   return { response: data, plannedShippingDateAndTime: body.plannedShippingDateAndTime };
+}
+
+/** Books a courier pickup (body from buildPickupRequest). Returns DHL's answer: read it with readPickupResponse. */
+export async function bookDhlPickup(settings, body) {
+  return dhlRequest(settings, { method: "POST", path: "/pickups", body, timeoutMs: 60000 });
+}
+
+/** Changes a booked pickup (body from buildPickupUpdate). */
+export async function updateDhlPickup(settings, confirmationNumber, body) {
+  return dhlRequest(settings, { method: "PATCH", path: `/pickups/${encodeURIComponent(String(confirmationNumber))}`, body, timeoutMs: 60000 });
+}
+
+/** Cancels a booked pickup. DHL wants who asks and why. */
+export async function cancelDhlPickup(settings, confirmationNumber, { requestorName, reason }) {
+  return dhlRequest(settings, {
+    method: "DELETE",
+    path: `/pickups/${encodeURIComponent(String(confirmationNumber))}`,
+    query: { requestorName: String(requestorName || "Store staff").slice(0, 35), reason: String(reason || "not needed").slice(0, 100) },
+  });
 }
 
 export async function trackDhlShipment(settings, trackingNumber) {

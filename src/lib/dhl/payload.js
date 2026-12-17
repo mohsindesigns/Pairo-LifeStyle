@@ -487,6 +487,8 @@ export function readShipmentResponse(resp) {
       .filter((d) => d?.content)
       .map((d) => ({ typeCode: String(d.typeCode || "label"), format: String(d.imageFormat || "PDF").toUpperCase(), content: d.content })),
     estimatedDelivery: resp?.estimatedDeliveryDate?.estimatedDeliveryDate || null,
+    // Set when the shipment also booked the courier (pickup.isRequested).
+    dispatchConfirmationNumber: resp?.dispatchConfirmationNumber ? String(resp.dispatchConfirmationNumber) : "",
   };
 }
 
