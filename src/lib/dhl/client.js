@@ -81,6 +81,11 @@ export async function getDhlSettings() {
       cityName: str(d.shipper?.cityName),
       postalCode: str(d.shipper?.postalCode),
       countryCode: (str(d.shipper?.countryCode) || "PK").toUpperCase(),
+      registrationNumbers: (Array.isArray(d.shipper?.registrationNumbers) ? d.shipper.registrationNumbers : []).map((r) => ({
+        typeCode: str(r?.typeCode).toUpperCase(),
+        number: str(r?.number),
+        issuerCountryCode: str(r?.issuerCountryCode).toUpperCase(),
+      })),
     },
     defaultPackage: {
       weight: Number(d.defaultPackage?.weight) || 2,

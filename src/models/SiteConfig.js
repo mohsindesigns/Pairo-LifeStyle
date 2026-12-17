@@ -188,6 +188,11 @@ const SiteConfigSchema = new mongoose.Schema({
         cityName:     { type: String, default: '' },
         postalCode:   { type: String, default: '' },
         countryCode:  { type: String, default: 'PK' },
+        // Tax registration numbers (VAT, EORI, IOSS...) sent to DHL and printed on the customs invoice.
+        registrationNumbers: {
+          type: [{ _id: false, typeCode: String, number: String, issuerCountryCode: String }],
+          default: [],
+        },
       },
       defaultPackage: {                                            // kg / cm, pre-fills the shipment form
         weight: { type: Number, default: 2 },

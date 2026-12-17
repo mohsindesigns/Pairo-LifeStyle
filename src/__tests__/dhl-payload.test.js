@@ -10,6 +10,9 @@ import {
   buildRateRequest,
   shipmentProblems,
   NO_SHIPPER_PHONE,
+  shipperRegistrationNumbers,
+  taxNumberError,
+  taxNumberIssuer,
   dhlErrorMessage,
   readShipmentResponse,
   readRatesResponse,
@@ -265,5 +268,36 @@ describe("pickup date DHL doesn't collect on (996)", () => {
     expect(isPickupDateUnavailable({ detail: "8003: Account not allowed" })).toBe(false);
     expect(isPickupDateUnavailable({ detail: "Process 1996: failed" })).toBe(false);
     expect(isPickupDateUnavailable(null)).toBe(false);
+  });
+});
+
+describe("shipper tax numbers (VAT, EORI...)", () => {
+  const rows = [
+    { typeCode: "VAT", number: " 1234567-8 ", issuerCountryCode: "PK" },
+    { typeCode: "eor", number: "gb 123456789000", issuerCountryCode: "" },
+    { typeCode: "XYZ", number: "999999" },
+    { typeCode: "SDT", number: "" },
+  ];
+  it("are sent as DHL registration numbers with their type and issuing country", () => {
+    expect(shipperRegistrationNumbers({ countryCode: "PK", registrationNumbers: rows })).toEqual([
+      { typeCode: "VAT", number: "12345678", issuerCountryCode: "PK" },
+      { typeCode: "EOR", number: "GB123456789000", issuerCountryCode: "GB" },
+    ]);
+    expect(taxNumberIssuer("EL123456789", "PK")).toBe("GR");
+    expect(taxNumberIssuer("AB12345", "PK")).toBe("PK");
+  });
+
+  it("are left out of the shipment when there are none", () => {
+    const none = buildShipmentRequest({ settings, order: order(), receiverCountryCode: "GB", packages: [parcel], now: NOW });
+    expect(none.customerDetails.shipperDetails).not.toHaveProperty("registrationNumbers");
+    const withVat = buildShipmentRequest({ settings: { ...settings, shipper: { ...settings.shipper, registrationNumbers: rows.slice(0, 1) } }, order: order(), receiverCountryCode: "GB", packages: [parcel], now: NOW });
+    expect(withVat.customerDetails.shipperDetails.registrationNumbers).toEqual([{ typeCode: "VAT", number: "12345678", issuerCountryCode: "PK" }]);
+  });
+
+  it("refuses what can't be a tax number", () => {
+    expect(taxNumberError("")).toBe("");
+    expect(taxNumberError("1234567-8")).toBe("");
+    expect(taxNumberError("12")).toMatch(/too short/);
+    expect(taxNumberError("12@34#56", "Tax number 2")).toMatch(/^Tax number 2 has only letters/);
   });
 });

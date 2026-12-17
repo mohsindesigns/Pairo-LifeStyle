@@ -213,6 +213,64 @@ function postalAddress({ addressLines, cityName, postalCode, countryCode, provin
  */
 export const NO_SHIPPER_PHONE = "0000000000";
 
+/** A tax registration number as DHL takes it: capitals and digits, no spaces (" gb 123 456 789 " → "GB123456789"). */
+export function cleanTaxNumber(value) {
+  return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 35);
+}
+
+/** The kinds of tax number DHL takes (MyDHL API registrationNumbers typeCode), as offered on the DHL settings screen. */
+export const DHL_REGISTRATION_TYPES = [
+  { code: "VAT", label: "VAT / sales tax number (NTN, STRN)" },
+  { code: "EOR", label: "EORI number (EU / UK customs)" },
+  { code: "SDT", label: "IOSS / OSS / VOEC number" },
+  { code: "GST", label: "GST number" },
+  { code: "EIN", label: "EIN (US employer ID)" },
+  { code: "FED", label: "Federal tax ID" },
+  { code: "STA", label: "State tax ID" },
+  { code: "TAN", label: "TAN (tax deduction number)" },
+  { code: "DUN", label: "DUNS number" },
+  { code: "NID", label: "National ID" },
+];
+const REGISTRATION_TYPE_CODES = new Set(DHL_REGISTRATION_TYPES.map((t) => t.code));
+export const MAX_REGISTRATION_NUMBERS = 10;
+
+/** Why a tax number can't be saved, as a sentence; "" when it's fine (empty is fine). */
+export function taxNumberError(value, label = "The tax number") {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (/[^A-Za-z0-9\s.\-/]/.test(raw)) return `${label} has only letters and digits (spaces, dots and dashes are fine).`;
+  const clean = cleanTaxNumber(raw);
+  if (clean.length < 4) return `${label} is too short.`;
+  if (String(raw).replace(/[\s.\-/]/g, "").length > 35) return `${label} is at most 35 characters.`;
+  return "";
+}
+
+// Countries whose VAT / EORI numbers start with their own code (the EU, the UK, Switzerland, Norway).
+const PREFIXED_COUNTRIES = new Set("AT BE BG CY CZ DE DK EE EL ES FI FR GB GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI CH NO".split(" "));
+
+/**
+ * The country that issued a tax number, when the screen leaves it to us: the number's own country prefix when it has
+ * one (EU and UK numbers: "DE123456789", "GB123456789000"), else the ship-from country.
+ */
+export function taxNumberIssuer(number, home = "PK") {
+  const prefix = cleanTaxNumber(number).slice(0, 2);
+  if (!PREFIXED_COUNTRIES.has(prefix)) return String(home || "PK").toUpperCase();
+  return prefix === "EL" ? "GR" : prefix === "XI" ? "GB" : prefix; // Greece writes EL, Northern Ireland XI
+}
+
+/**
+ * The shipper's tax numbers (Settings › Shipping › DHL Express) as DHL registration numbers: each with its type,
+ * the number without spaces, and its issuing country. Rows without a number or with an unknown type are left out.
+ */
+export function shipperRegistrationNumbers(shipper = {}) {
+  const home = String(shipper.countryCode || "PK").toUpperCase();
+  return (Array.isArray(shipper.registrationNumbers) ? shipper.registrationNumbers : [])
+    .map((r) => ({ typeCode: String(r?.typeCode || "").toUpperCase(), number: cleanTaxNumber(r?.number), issuer: String(r?.issuerCountryCode || "").toUpperCase() }))
+    .filter((r) => r.number && REGISTRATION_TYPE_CODES.has(r.typeCode))
+    .slice(0, MAX_REGISTRATION_NUMBERS)
+    .map((r) => ({ typeCode: r.typeCode, number: r.number, issuerCountryCode: /^[A-Z]{2}$/.test(r.issuer) ? r.issuer : taxNumberIssuer(r.number, home) }));
+}
+
 /** The shipper (the store) as DHL's customer details, from Settings › Shipping › DHL Express. */
 export function shipperDetails(shipper = {}) {
   return {
@@ -229,6 +287,8 @@ export function shipperDetails(shipper = {}) {
       companyName: clip(shipper.companyName || shipper.fullName, 100),
       fullName: clip(shipper.fullName || shipper.companyName, 255),
     },
+    // VAT, EORI...: only when there are some (DHL refuses an empty entry).
+    ...(shipperRegistrationNumbers(shipper).length ? { registrationNumbers: shipperRegistrationNumbers(shipper) } : {}),
   };
 }
 

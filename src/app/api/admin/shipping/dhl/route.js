@@ -7,6 +7,9 @@ import SiteConfig from '@/models/SiteConfig';
 import { getDhlSettings, publicDhlSettings, encryptDhlPassword } from '@/lib/dhl/client';
 import { COUNTRIES } from '@/lib/countries';
 import { hsCodeError } from '@/lib/customs';
+import { taxNumberError, DHL_REGISTRATION_TYPES, MAX_REGISTRATION_NUMBERS } from '@/lib/dhl/payload';
+
+const REGISTRATION_TYPE_CODES = new Set(DHL_REGISTRATION_TYPES.map((t) => t.code));
 
 export const dynamic = 'force-dynamic';
 
@@ -153,6 +156,25 @@ function buildDhlUpdate(body) {
     }
     if (provided(shipper, 'countryCode')) {
       set['commerce.dhl.shipper.countryCode'] = countryCode(shipper.countryCode, 'Choose the ship-from country from the list.');
+    }
+    if (provided(shipper, 'registrationNumbers')) {
+      const rows = shipper.registrationNumbers;
+      if (!Array.isArray(rows)) invalid('The tax numbers were sent in the wrong format.');
+      if (rows.length > MAX_REGISTRATION_NUMBERS) invalid(`Add at most ${MAX_REGISTRATION_NUMBERS} tax numbers.`);
+      const saved = [];
+      rows.forEach((row, i) => {
+        if (!isObject(row)) invalid('The tax numbers were sent in the wrong format.');
+        const label = `Tax number ${i + 1}`;
+        const number = text(row.number, label, 60);
+        if (!number) return; // an empty row is simply not saved
+        const typeCode = String(row.typeCode || '').toUpperCase();
+        if (!REGISTRATION_TYPE_CODES.has(typeCode)) invalid(`${label}: choose its type from the list.`);
+        const problem = taxNumberError(number, label);
+        if (problem) invalid(problem);
+        const issuerCountryCode = countryCode(row.issuerCountryCode, `${label}: choose the country that issued it.`);
+        saved.push({ typeCode, number, issuerCountryCode });
+      });
+      set['commerce.dhl.shipper.registrationNumbers'] = saved;
     }
   }
 

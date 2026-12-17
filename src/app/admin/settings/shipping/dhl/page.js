@@ -13,7 +13,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import OffsiteLink from "@/components/ui/OffsiteLink";
 import { COUNTRIES } from "@/lib/countries";
-import { DHL_PRODUCTS, DHL_INCOTERMS } from "@/lib/dhl/payload";
+import { DHL_PRODUCTS, DHL_INCOTERMS, DHL_REGISTRATION_TYPES, MAX_REGISTRATION_NUMBERS, taxNumberError, taxNumberIssuer } from "@/lib/dhl/payload";
 
 // ─── Shared WordPress input styles (kept identical to the shipping/tax pages) ─
 const inp = "wp-input wp-full";
@@ -103,6 +103,11 @@ function toForm(s = {}) {
       cityName: sh.cityName || "",
       postalCode: sh.postalCode || "",
       countryCode: sh.countryCode || "PK",
+      registrationNumbers: (Array.isArray(sh.registrationNumbers) ? sh.registrationNumbers : []).map((r) => ({
+        typeCode: r.typeCode || "VAT",
+        number: r.number || "",
+        issuerCountryCode: r.issuerCountryCode || sh.countryCode || "PK",
+      })),
     },
     defaultPackage: {
       weight: num(pk.weight, "2"),
@@ -140,6 +145,10 @@ function formProblem(form) {
   const email = form.shipper.email.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid shipping-from email.";
   if (!email && !form.shipper.phone.trim()) return "Enter a shipping-from email: DHL contacts you there about a shipment.";
+  for (const [i, r] of form.shipper.registrationNumbers.entries()) {
+    const problem = taxNumberError(r.number, `Tax number ${i + 1}`);
+    if (problem) return problem;
+  }
   return "";
 }
 
@@ -233,6 +242,11 @@ export default function DhlExpressSettingsPage() {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setShipper = (k, v) => setForm((f) => ({ ...f, shipper: { ...f.shipper, [k]: v } }));
+  // Tax numbers (VAT, EORI...): one row each, with its type, number and the country that issued it.
+  const setTaxRows = (update) => setForm((f) => ({ ...f, shipper: { ...f.shipper, registrationNumbers: update(f.shipper.registrationNumbers) } }));
+  const setTaxRow = (i, patch) => setTaxRows((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const removeTaxRow = (i) => setTaxRows((rows) => rows.filter((_, j) => j !== i));
+  const addTaxRow = () => setTaxRows((rows) => [...rows, { typeCode: rows.length ? "EOR" : "VAT", number: "", issuerCountryCode: form.shipper.countryCode || "PK" }]);
   const setParcel = (k, v) => setForm((f) => ({ ...f, defaultPackage: { ...f.defaultPackage, [k]: v } }));
 
   /** Saves the form. Returns true when it was saved. */
@@ -485,6 +499,40 @@ export default function DhlExpressSettingsPage() {
                 <ThemedSelect id="dhl-country" className={sel} value={form.shipper.countryCode} onChange={(e) => setShipper("countryCode", e.target.value)}>
                   {countryOptions(form.shipper.countryCode).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                 </ThemedSelect>
+              </FRow>
+              <FRow label="Tax numbers (optional)" hint="Your VAT, EORI, IOSS or other tax registration numbers. Each is sent to DHL with every shipment and printed on the customs invoice. Leave the list empty if you have none.">
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {form.shipper.registrationNumbers.map((r, i) => (
+                    <div key={i} className="flex flex-wrap items-center gap-2" role="group" aria-label={`Tax number ${i + 1}`}>
+                      <ThemedSelect aria-label={`Tax number ${i + 1} type`} className={sel} style={{ maxWidth: 250 }} value={r.typeCode} onChange={(e) => setTaxRow(i, { typeCode: e.target.value })}>
+                        {DHL_REGISTRATION_TYPES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
+                      </ThemedSelect>
+                      <input
+                        aria-label={`Tax number ${i + 1}`}
+                        className={inp}
+                        style={{ maxWidth: 200 }}
+                        maxLength={60}
+                        value={r.number}
+                        onChange={(e) => setTaxRow(i, { number: e.target.value })}
+                        onBlur={() => r.number && setTaxRow(i, { issuerCountryCode: r.issuerCountryCode || taxNumberIssuer(r.number, form.shipper.countryCode) })}
+                        placeholder="Number"
+                        spellCheck={false}
+                        autoComplete="off"
+                      />
+                      <ThemedSelect aria-label={`Tax number ${i + 1} issuing country`} className={sel} style={{ maxWidth: 200 }} value={r.issuerCountryCode} onChange={(e) => setTaxRow(i, { issuerCountryCode: e.target.value })}>
+                        {countryOptions(r.issuerCountryCode).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                      </ThemedSelect>
+                      <button type="button" className="wp-link" style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "#b32d2e" }} onClick={() => removeTaxRow(i)}>
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  {form.shipper.registrationNumbers.length < MAX_REGISTRATION_NUMBERS && (
+                    <button type="button" className="wp-btn" style={{ alignSelf: "flex-start" }} onClick={addTaxRow}>
+                      + Add a tax number
+                    </button>
+                  )}
+                </div>
               </FRow>
             </div>
           </section>
