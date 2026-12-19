@@ -66,25 +66,22 @@ export function PaymentMark({ mark, className = "h-[30px] w-12" }) {
   );
 }
 
-/** The footer's row: the padlock badge and the payment logos. */
+/** The padlock badge and the payment logos, side by side: the middle of the footer's bottom line. */
 export default function PaymentMarks({ marks = [], secure = true, className = "" }) {
   if (!marks.length && !secure) return null;
   return (
-    <div className={`flex flex-col items-center gap-5 md:flex-row md:justify-between ${className}`}>
+    <div className={`flex flex-col items-center gap-x-5 gap-y-4 sm:flex-row ${className}`}>
       {secure && (
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-400/50 text-emerald-400">
-            <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-400/50 text-emerald-400">
+            <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <p className="text-[12px] leading-snug text-white/60">
-            <span className="block font-bold text-white">SSL secure checkout</span>
-            Your payment details are encrypted
-          </p>
+          <p className="whitespace-nowrap text-[11px] font-bold text-white">SSL secure checkout</p>
         </div>
       )}
       {marks.length > 0 && (
-        <ul className="flex flex-wrap items-center justify-center gap-2" aria-label="Payment methods we accept">
-          {marks.map((m) => <li key={m.key} className="leading-none"><PaymentMark mark={m} /></li>)}
+        <ul className="flex flex-wrap items-center justify-center gap-1.5" aria-label="Payment methods we accept">
+          {marks.map((m) => <li key={m.key} className="leading-none"><PaymentMark mark={m} className="h-[25px] w-10" /></li>)}
         </ul>
       )}
     </div>

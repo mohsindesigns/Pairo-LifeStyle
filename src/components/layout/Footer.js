@@ -438,12 +438,13 @@ export default function Footer() {
       </div>
 
       <div className="container mx-auto px-2 sm:px-4 md:px-8 relative z-20">
-        <PaymentMarks marks={paymentMarks} secure={showSecureBadge} className="py-8 border-t border-white/10" />
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-white/10">
-          <p className="text-white/50 text-[9px] font-bold tracking-widest">
+        {/* One line on wide screens; stacked and centred below that. */}
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-6 pt-10 border-t border-white/10">
+          <p className="text-white/50 text-[9px] font-bold tracking-widest text-center">
             <span className="normal-case">{copyrightText}</span> | Designed by <a href="https://mohsindesigns.com/" target="_blank" rel="noopener noreferrer" className="hover:text-white underline transition-colors">Mohsin Designs</a>
           </p>
-          <div className="flex flex-wrap items-center gap-6 sm:gap-10">
+          <PaymentMarks marks={paymentMarks} secure={showSecureBadge} />
+          <div className="flex flex-wrap items-center justify-center gap-6">
             {showPrivacy && (
               <Link href={privacyUrl} className="text-white/50 hover:text-white text-[9px] font-bold uppercase tracking-widest transition-colors">
                 {privacyLabel}
