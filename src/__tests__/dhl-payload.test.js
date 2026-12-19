@@ -5,6 +5,7 @@ import {
   plannedShippingTimestamp,
   normalizePackages,
   buildCustomsLines,
+  goodsValueToShip,
   customsPreview,
   buildShipmentRequest,
   buildRateRequest,
@@ -80,6 +81,20 @@ describe("customs lines", () => {
     const sum = lineItems.reduce((s, l) => s + l.price * l.quantity.value, 0);
     expect(Math.round(sum * 100) / 100).toBe(100.01);
     expect(lineItems.reduce((s, l) => s + l.quantity.value, 0)).toBe(3);
+  });
+
+  it("declares what was paid after the discounts, not the full prices", () => {
+    const sale = ({ ...order({}, [{ name: "Jacket", priceAtPurchase: 349.99, quantity: 1 }]), financials: { subtotal: 349.99, discountTotal: 105, total: 244.99 } });
+    expect(goodsValueToShip(sale)).toBe(244.99);
+    const { lineItems, declaredValue } = buildCustomsLines(sale, { totalWeight: 2 });
+    expect(declaredValue).toBe(244.99);
+    expect(lineItems[0].price).toBe(244.99);
+    expect(buildCustomsLines(sale, { totalWeight: 2, declaredValue: 200 }).declaredValue).toBe(200); // staff's own amount wins
+
+    // Referral discounts count too, shipping doesn't, and a refunded unit takes its share of the discount with it.
+    const part = { ...order({}, [{ name: "Jacket", priceAtPurchase: 100, quantity: 2, refundedQuantity: 1 }]), financials: { subtotal: 200, discountTotal: 30, affiliateDiscountAmount: 10, shippingCost: 25, total: 185 } };
+    expect(goodsValueToShip(part)).toBe(80);
+    expect(goodsValueToShip({ ...order({}, [{ name: "Jacket", priceAtPurchase: 50, quantity: 2 }]), financials: {} })).toBe(100);
   });
 
   it("leaves out refunded units and lines with nothing left to ship", () => {

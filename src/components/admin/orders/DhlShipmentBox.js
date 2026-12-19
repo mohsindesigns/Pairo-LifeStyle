@@ -599,7 +599,7 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
             />
             {currency && <span className="wp-muted">{currency}</span>}
           </div>
-          <p className="wp-muted wp-ship-hint">What the customer paid for the items. DHL prints it on the customs invoice.</p>
+          <p className="wp-muted wp-ship-hint">What the customer paid for the items, after discounts. DHL prints it on the customs invoice.</p>
         </Row>
       )}
 

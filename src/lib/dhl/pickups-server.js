@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import Order from "@/models/Order";
 import DhlPickup from "@/models/DhlPickup";
 import { bookDhlPickup, updateDhlPickup, cancelDhlPickup, resolveCountryCode } from "./client";
-import { isDomestic } from "./payload";
+import { goodsValueToShip, isDomestic } from "./payload";
 import { buildPickupRequest, buildPickupUpdate, readPickupResponse, pickupFormError, shipperToday, splitPickupTimestamp } from "./pickup";
 
 /** A pickup request the admin can fix (bad form, nothing to collect...): its message is shown as it is. */
@@ -16,15 +16,6 @@ const DAYS_LISTED = 14;
 function staffOf(session) {
   const id = session?.user?.id;
   return { staffId: mongoose.isValidObjectId(id) ? id : undefined, name: session?.user?.name || "" };
-}
-
-/** What the goods still to ship are worth: each line's paid unit price × the units not refunded. */
-function goodsValue(order) {
-  const total = (order?.items || []).reduce((sum, it) => {
-    const units = Math.max(0, (Number(it.quantity) || 0) - (Number(it.refundedQuantity) || 0));
-    return sum + Math.max(0, Number(it.priceAtPurchase) || 0) * units;
-  }, 0);
-  return Math.round(total * 100) / 100;
 }
 
 /** The pickup as the admin screens show it. */
@@ -66,7 +57,7 @@ async function shipmentInput(order, settings) {
     productCode: order.dhl.productCode,
     packages: order.dhl.packages || [],
     international: !!code && !isDomestic(settings.shipper.countryCode, code),
-    declaredValue: goodsValue(order),
+    declaredValue: goodsValueToShip(order),
     currency: order.financials?.currency || "USD",
   };
 }
