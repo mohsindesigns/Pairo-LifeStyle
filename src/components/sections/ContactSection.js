@@ -8,6 +8,7 @@ import { useSiteData } from "@/context/SiteContext";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
+import { socialHref } from "@/lib/socialLinks";
 
 const InstagramIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -304,7 +305,7 @@ export default function ContactSection({
                       return (
                         <a
                           key={i}
-                          href={s.url}
+                          href={s.url === "#" ? s.url : socialHref(s.platform, s.url) || "#"}
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={s.platform}

@@ -100,6 +100,9 @@ const SiteConfigSchema = new mongoose.Schema({
     sitemapLabel: { type: String, default: 'Sitemap' },
     sitemapUrl: { type: String, default: '/sitemap' },
     showSitemapLink: { type: Boolean, default: true },
+    // ── Payment logos and SSL badge (src/lib/paymentMarks.js); no saved list = all logos ──
+    paymentMarks: { type: [String], default: undefined },
+    showSecureBadge: { type: Boolean, default: true },
     // ── Legacy fields (backward compat — used when footerColumns is empty) ──
     newsletterHeading: { type: String, default: 'Elite List' },
     newsletterDescription: { type: String, default: '' },

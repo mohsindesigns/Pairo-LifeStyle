@@ -1,4 +1,5 @@
 import { normalizePath } from "./redirect-resolver";
+import { visibleSocials } from "./socialLinks";
 import { isSoldOut } from "./stock";
 import { guaranteedPrice } from "./displayPricing";
 
@@ -168,12 +169,15 @@ export async function resolveSEOMetadata(options = {}) {
   const firstSlideImage = sectionFirstSlideImage || siteConfig?.hero?.slides?.[0]?.image || "/hero-image.png";
   const heroImageUrl = firstSlideImage.startsWith("http") ? firstSlideImage : `${SITE_URL}${firstSlideImage.startsWith("/") ? "" : "/"}${firstSlideImage}`;
 
-  const socials = [
+  // The profiles ticked in Settings › General › Social Links, or the store's known ones when none is.
+  const configured = visibleSocials(siteConfig?.socialLinks).filter((s) => s.platform !== "whatsapp").map((s) => s.href);
+  const socials = configured.length ? configured : [
     "https://www.facebook.com/pairolifestyle/",
     "https://www.instagram.com/pairo.lifestyle",
     "https://www.youtube.com/@PairoLifestyle",
     "https://www.tiktok.com/@pairo.lifestyle",
-    "https://x.com/Pairolifestyle"
+    "https://x.com/Pairolifestyle",
+    "https://www.pinterest.com/pairolifestyle"
   ];
 
   const orgSchema = {
