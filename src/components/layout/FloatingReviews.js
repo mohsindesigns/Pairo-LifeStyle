@@ -13,6 +13,9 @@ function formatDate(value) {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+// Theme heading look for the titles in this panel, which are plain <p>s so they stay out of every page's heading outline.
+const HEADING_STYLE = { fontFamily: "var(--brand-font)", letterSpacing: "-0.02em" };
+
 export default function FloatingReviews() {
   const siteData = useSiteData();
   const pathname = usePathname();
@@ -87,7 +90,7 @@ export default function FloatingReviews() {
         >
           <div className="flex items-center justify-between gap-3 px-5 py-4 bg-white border-b border-black/5">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-bold uppercase tracking-tight text-black truncate">{label}</h2>
+              <p style={HEADING_STYLE} className="text-sm font-semibold uppercase text-black truncate">{label}</p>
               <span className="text-[11px] text-black/40 font-bold">({reviews.length})</span>
             </div>
             <button
@@ -120,7 +123,7 @@ export default function FloatingReviews() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-black font-bold text-[13px] heading-font tracking-tight uppercase truncate">{name}</h3>
+                        <p style={HEADING_STYLE} className="text-black font-semibold text-[13px] uppercase truncate">{name}</p>
                         {date && <span className="text-black/40 text-[10px] font-medium">{date}</span>}
                         {review?.product && <span className="block text-black/50 text-[10px] font-medium truncate">on {review.product}</span>}
                       </div>

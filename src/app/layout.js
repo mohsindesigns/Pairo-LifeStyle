@@ -159,7 +159,7 @@ export default async function RootLayout({ children }) {
 
     // Compute product counts in a single aggregation pipeline to avoid N+1 queries
     const categoryCounts = await Product.aggregate([
-      { $match: { isDeleted: false, status: 'Published' } },
+      { $match: { isDeleted: { $ne: true }, status: 'Published' } },
       { $unwind: '$categories' },
       { $group: { _id: '$categories', count: { $sum: 1 } } }
     ]);

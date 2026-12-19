@@ -511,6 +511,19 @@ export default function ShopContentClient({ initialCategory = null, initialType 
     });
   };
 
+  // Store-wide number of products in a category. `products` holds only the open category's items on a category page,
+  // so it can't be counted for the other categories; it is the fallback when the stored count is missing.
+  const countInCategory = (cat, dbCat) => {
+    if (typeof dbCat?.productCount === 'number') return dbCat.productCount;
+    return products.filter(p => {
+      const matchesString = (p.category || '').toLowerCase() === cat.toLowerCase();
+      const matchesId = dbCat && (p.categories || []).some(c =>
+        (typeof c === 'object' && c !== null ? c._id === dbCat._id : c === dbCat._id)
+      );
+      return matchesString || matchesId;
+    }).length;
+  };
+
   const handleCategorySelect = (catName) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTimeout(() => {
@@ -643,15 +656,7 @@ export default function ShopContentClient({ initialCategory = null, initialType 
                 >
                   <span className="font-semibold uppercase tracking-wider text-[11px] sm:text-xs">{cat}</span>
                   <span className="text-foreground/50 text-[10px] sm:text-[11px]">
-                    {products.filter(p => {
-                      const pCat = p.category || '';
-                      const pCats = p.categories || [];
-                      const matchesString = pCat.toLowerCase() === cat.toLowerCase();
-                      const matchesId = dbCat && pCats.some(c =>
-                        (typeof c === 'object' && c !== null ? c._id === dbCat._id : c === dbCat._id)
-                      );
-                      return matchesString || matchesId;
-                    }).length}
+                    {countInCategory(cat, dbCat)}
                   </span>
                 </button>
               );
