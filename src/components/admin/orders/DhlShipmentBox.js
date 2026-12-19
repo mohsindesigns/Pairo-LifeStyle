@@ -16,7 +16,7 @@ import OffsiteLink from "@/components/ui/OffsiteLink";
 import { toast } from "react-hot-toast";
 import HsCodePicker, { useHsCodes } from "@/components/admin/HsCodePicker";
 import { hsCodeText, hsCodeError } from "@/lib/customs";
-import DhlPickupFields, { pickupFormFrom, pickupWhen } from "@/components/admin/orders/DhlPickupFields";
+import DhlPickupFields, { pickupFormFrom, pickupWhen, pickupProgress } from "@/components/admin/orders/DhlPickupFields";
 
 const MAX_PARCELS = 10;
 const DIMS = ["length", "width", "height"];
@@ -686,13 +686,14 @@ function RatesTable({ rates, selected, onUse }) {
 
 const PICKUP_KIND = { label: "booked with the label", order: "for this label", day: "shared with the day's labels" };
 
-/** The label's courier pickup: what is booked (book / change / cancel), or nothing yet (book one). */
+/** The label's courier pickup: what is booked (book / change / cancel) or was collected, or nothing yet (book one). */
 function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
   const pickup = info.pickup || null;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const progress = pickupProgress(pickup, orderId);
   const others = pickup ? Math.max(0, (pickup.shipments || []).length - 1) : 0;
 
   const open = () => {
@@ -751,7 +752,10 @@ function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
             <strong>{pickupWhen(pickup)}</strong>
             <span className="wp-muted" style={{ fontFamily: MONO }}>#{pickup.confirmationNumber}</span>
             {pickup.environment !== "production" && <Badge>TEST: no courier comes</Badge>}
+            {progress.locked && <strong style={{ color: GREEN }}>Collected</strong>}
           </div>
+          {progress.note && <p style={{ margin: "2px 0 0" }}>{progress.note}</p>}
+          {progress.warning && <p role="alert" style={{ margin: "4px 0 0", color: RED, fontWeight: 600 }}>{progress.warning}</p>}
           <p className="wp-muted" style={{ margin: "2px 0 0" }}>
             {PICKUP_KIND[pickup.kind] || ""}
             {others ? ` (${plural(others, "other label")} in the same pickup)` : ""}
@@ -777,8 +781,8 @@ function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
       {error && <ErrorText>{error}</ErrorText>}
       {canEdit && !editing && (
         <div style={{ ...ROW_FLEX, marginTop: 6 }}>
-          <button type="button" className="wp-btn" onClick={open}>{pickup ? "Change pickup" : "Book pickup"}</button>
-          {pickup && (
+          {!progress.locked && <button type="button" className="wp-btn" onClick={open}>{pickup ? "Change pickup" : "Book pickup"}</button>}
+          {pickup && !progress.locked && (
             <button type="button" className="wp-link" style={{ ...LINK_BTN, color: RED }} onClick={cancel} disabled={busy === "cancel"}>
               {busy === "cancel" ? "Cancelling…" : "Cancel pickup"}
             </button>
@@ -821,6 +825,7 @@ function ShipmentView({ orderId, info, shipment, canEdit, onPickupChanged, onDis
       const { ok, data } = await callDhl(orderId, { path: "/track" });
       if (!ok) return setTrackError(data.error || "DHL tracking could not be loaded.");
       setTracking(data.tracking || { events: [] });
+      if (data.pickupUpdated) onPickupChanged?.();
     } catch {
       setTrackError("DHL tracking could not be loaded. Please try again.");
     } finally {

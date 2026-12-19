@@ -25,6 +25,7 @@ import {
   PickupError,
   pickupJSON,
   activePickupFor,
+  pickupForOrder,
   bookPickup,
   changePickup,
   cancelPickup,
@@ -117,8 +118,8 @@ export async function GET(req, { params }) {
       products: DHL_PRODUCTS,
       customs,
       shipment: shipmentOf(order),
-      // The courier pickup collecting this order's label, and the settings' defaults for booking one.
-      pickup: pickupJSON(await activePickupFor(order._id)),
+      // The courier pickup collecting (or that collected) this order's label, and the settings' defaults for booking one.
+      pickup: pickupJSON(await pickupForOrder(order)),
       pickupDefaults: settings.pickup,
       today: shipperToday(settings.shipper.countryCode),
     });
