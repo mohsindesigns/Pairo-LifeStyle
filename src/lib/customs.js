@@ -1,9 +1,18 @@
 // A product's customs details (Product › Customs): its HS code, the description customs reads and where it was made.
 // Pure, so the product editor, the products API and the DHL label (src/lib/dhl/payload.js) share one set of rules.
 
-/** The digits of an HS code as carriers want them ("4203.10.00" → "42031000"). */
+/** The digits of an HS code, to check and compare codes ("4203.10.00" → "42031000"). */
 export function hsCodeDigits(value) {
   return String(value ?? "").replace(/\D/g, "");
+}
+
+/**
+ * An HS code as it goes to DHL and onto the customs invoice: written with the dots staff typed ("6202.90.0090"), without
+ * spaces or dashes. DHL takes 18 characters at most, so a longer one goes as its digits.
+ */
+export function hsCodeText(value) {
+  const text = String(value ?? "").replace(/[^\d.]/g, "").replace(/\.{2,}/g, ".").replace(/^\.|\.$/g, "");
+  return text.length > 18 ? hsCodeDigits(text) : text;
 }
 
 /** Why an HS code can't be saved, as a sentence for the admin; "" when it's fine (an empty code is fine). */
@@ -35,8 +44,8 @@ export function normalizeProductCustoms(raw) {
  */
 export function lineCustoms(item, productCustoms, store = {}) {
   const own = normalizeProductCustoms(productCustoms?.[String(item?.productId ?? "")]);
-  const ownHs = hsCodeDigits(own.hsCode);
-  const storeHs = hsCodeDigits(store.hsCode);
+  const ownHs = hsCodeText(own.hsCode);
+  const storeHs = hsCodeText(store.hsCode);
   return {
     hsCode: ownHs || storeHs,
     hsSource: ownHs ? "product" : storeHs ? "store" : "",

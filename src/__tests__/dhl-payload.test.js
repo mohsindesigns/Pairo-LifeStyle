@@ -118,13 +118,13 @@ describe("customs lines", () => {
 
   it("gives each line its product's HS code, description and country, and the store's where the product has none", () => {
     const { lineItems } = buildCustomsLines(mixed(), { totalWeight: 2, hsCode: "4203.10", manufacturerCountry: "PK", productCustoms });
-    expect(lineItems[0]).toMatchObject({ description: "Men's textile jacket", commodityCodes: [{ typeCode: "outbound", value: "620140" }], manufacturerCountry: "CN" });
-    expect(lineItems[1]).toMatchObject({ description: "Leather Gloves", commodityCodes: [{ typeCode: "outbound", value: "420310" }], manufacturerCountry: "PK" });
+    expect(lineItems[0]).toMatchObject({ description: "Men's textile jacket", commodityCodes: [{ typeCode: "outbound", value: "6201.40" }], manufacturerCountry: "CN" });
+    expect(lineItems[1]).toMatchObject({ description: "Leather Gloves", commodityCodes: [{ typeCode: "outbound", value: "4203.10" }], manufacturerCountry: "PK" });
   });
 
   it("sends no commodity code for a line with no HS code anywhere", () => {
     const { lineItems } = buildCustomsLines(mixed(), { totalWeight: 2, productCustoms });
-    expect(lineItems[0].commodityCodes[0].value).toBe("620140");
+    expect(lineItems[0].commodityCodes[0].value).toBe("6201.40");
     expect(lineItems[1]).not.toHaveProperty("commodityCodes");
   });
 
@@ -134,15 +134,15 @@ describe("customs lines", () => {
       { totalWeight: 2, declaredValue: 100.01, productCustoms },
     );
     expect(lineItems).toHaveLength(2);
-    lineItems.forEach((l) => expect(l.commodityCodes[0].value).toBe("620140"));
+    lineItems.forEach((l) => expect(l.commodityCodes[0].value).toBe("6201.40"));
   });
 
   it("previews each line's HS code and where it comes from, without refunded lines", () => {
     const o = mixed();
     o.items.push({ productId: "p-textile", name: "Refunded", priceAtPurchase: 10, quantity: 1, refundedQuantity: 1 });
     expect(customsPreview(o, { hsCode: "4203.10", manufacturerCountry: "PK" }, productCustoms)).toEqual([
-      { productId: "p-textile", name: "Nylon Bomber - L", quantity: 1, description: "Men's textile jacket", hsCode: "620140", hsSource: "product", manufacturerCountry: "CN" },
-      { productId: "p-gloves", name: "Leather Gloves", quantity: 2, description: "", hsCode: "420310", hsSource: "store", manufacturerCountry: "PK" },
+      { productId: "p-textile", name: "Nylon Bomber - L", quantity: 1, description: "Men's textile jacket", hsCode: "6201.40", hsSource: "product", manufacturerCountry: "CN" },
+      { productId: "p-gloves", name: "Leather Gloves", quantity: 2, description: "", hsCode: "4203.10", hsSource: "store", manufacturerCountry: "PK" },
     ]);
   });
 });
@@ -154,7 +154,7 @@ describe("shipment request", () => {
     expect(body.accounts).toEqual([{ typeCode: "shipper", number: "123456789" }]);
     expect(body.content.isCustomsDeclarable).toBe(true);
     expect(body.content.declaredValue).toBe(249.99);
-    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("420310");
+    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("4203.10");
     expect(body.outputImageProperties.imageOptions.map((o) => o.typeCode)).toEqual(["label", "invoice"]);
     expect(body.customerDetails.receiverDetails.postalAddress.countryCode).toBe("GB");
   });
@@ -168,7 +168,7 @@ describe("shipment request", () => {
       productCustoms: { p1: { hsCode: "6201.40" } },
       now: NOW,
     });
-    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("620140");
+    expect(body.content.exportDeclaration.lineItems[0].commodityCodes[0].value).toBe("6201.40");
   });
 
   it("builds a domestic shipment without customs", () => {

@@ -15,7 +15,7 @@ import { downloadUrl, openPreview, printUrl } from "@/components/ui/preview-pane
 import OffsiteLink from "@/components/ui/OffsiteLink";
 import { toast } from "react-hot-toast";
 import HsCodePicker, { useHsCodes } from "@/components/admin/HsCodePicker";
-import { hsCodeDigits, hsCodeError } from "@/lib/customs";
+import { hsCodeText, hsCodeError } from "@/lib/customs";
 import DhlPickupFields, { pickupFormFrom, pickupWhen } from "@/components/admin/orders/DhlPickupFields";
 
 const MAX_PARCELS = 10;
@@ -209,8 +209,8 @@ function CustomsLines({ lines: initialLines, canEdit }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setError(data.error || "The customs details could not be saved.");
       // Every line of this product now goes out with the saved details (no code: the store default, if there is one).
-      const own = hsCodeDigits(data.hsCode);
-      const store = hsCodeDigits(hsCodes.storeDefault);
+      const own = hsCodeText(data.hsCode);
+      const store = hsCodeText(hsCodes.storeDefault);
       setLines((list) => list.map((l) => (l.productId === editing.productId
         ? { ...l, description: data.description || "", hsCode: own || store, hsSource: own ? "product" : store ? "store" : "" }
         : l)));

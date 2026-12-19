@@ -396,7 +396,9 @@ export function buildShipmentRequest({ settings, order, receiverCountryCode, pac
       invoice: { number: reference || "INVOICE", date: invoiceDate },
       exportReason: "sale",
     };
-    imageOptions.push({ typeCode: "invoice", isRequested: true, invoiceType: "commercial" });
+    // The landscape layout: the same invoice as DHL's default, with room for a dotted HS code on one line. DHL prints
+    // "OB:" (outbound, the export code) before the code itself.
+    imageOptions.push({ typeCode: "invoice", isRequested: true, invoiceType: "commercial", templateName: "COMMERCIAL_INVOICE_L_10" });
   }
 
   return {

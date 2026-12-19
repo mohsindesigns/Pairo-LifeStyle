@@ -83,7 +83,7 @@ describe("product customs details", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     if (data.domestic) return; // a local store set up to ship from the UK has no customs invoice to London
-    expect(data.customs[0]).toMatchObject({ productId: String(own._id), hsCode: "620140", hsSource: "product", description: "Men's textile jacket", manufacturerCountry: "CN" });
+    expect(data.customs[0]).toMatchObject({ productId: String(own._id), hsCode: "6201.40", hsSource: "product", description: "Men's textile jacket", manufacturerCountry: "CN" });
     expect(data.customs[1]).toMatchObject({ productId: String(none._id), quantity: 2 });
     expect(["store", ""]).toContain(data.customs[1].hsSource); // the store default, or none when the store has no default
   });
