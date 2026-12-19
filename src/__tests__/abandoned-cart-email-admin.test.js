@@ -380,6 +380,18 @@ describe("admin API: abandoned-cart recovery emails", () => {
     expect([bigRes.status, (await json(bigRes)).error]).toEqual([409, expect.stringMatching(/conditions/i)]);
     expect((await sendPicked(jumper._id.toString(), "nope")).status).toBe(400);
     expect(sent).toHaveLength(0);
+    // An email without a code of its own shows the price checkout gives now: the site-wide sale, while it runs.
+    const plain = await CartReminder.create({ name: `${TAG} plain`, subject: "x", active: true, delay: { value: 9, unit: "days" }, contentMode: "html", html: "{{cart_items}}{{unsubscribe_link}}" });
+    const sale = await Discount.create({ code: `${TAG}SALE`.toUpperCase(), type: "percentage", value: 30, isActive: true, autoApply: true, autoApplyLabel: "New Year Sale", startDate: new Date(Date.now() - 60_000), endDate: new Date(Date.now() + 3_600_000) });
+    const shopper = await makeCart("Sally Sale", emailOf("sale"), { idleMinutes: 2 });
+    expect((await sendPicked(shopper._id.toString(), plain._id.toString())).status).toBe(200);
+    const saleText = sent.pop().html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(saleText).toContain("Subtotal $200.00 New Year Sale (30% off) -$60.00 Your price $140.00");
+    await Discount.deleteOne({ _id: sale._id });
+    expect((await sendPicked(shopper._id.toString(), plain._id.toString())).status).toBe(200);
+    expect(sent.pop().html).not.toMatch(/Your price|New Year Sale/);
+    await CartReminder.deleteOne({ _id: plain._id });
+
     // A picked email whose coupon is gone sends nothing and leaves no trace: the automatic emails carry on.
     const dead = await CartReminder.create({ name: `${TAG} dead`, subject: "x", active: true, delay: { value: 9, unit: "days" }, blocks: [], discount: { mode: "coupon", couponId: new mongoose.Types.ObjectId() } });
     const fresh = await makeCart("Cora Coupon", emailOf("coupon"), { idleMinutes: 2 });

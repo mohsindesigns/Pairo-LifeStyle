@@ -109,8 +109,8 @@ export function linesTotal(lines) {
   return Math.round(lines.reduce((s, l) => s + l.lineTotal, 0) * 100) / 100;
 }
 
-/** The {{cart_items}} table (email-safe HTML, inline styles). */
-export function cartItemsHtml(lines) {
+/** The {{cart_items}} table (email-safe HTML, inline styles). savings: from cartSavings() in ./pricing.js, or null. */
+export function cartItemsHtml(lines, savings = null) {
   const rows = lines.map((l, i) => {
     const thumb = l.image
       ? `<img src="${escapeHtmlValue(l.image)}" width="52" alt="" style="display:block;width:52px;height:auto;border-radius:8px;border:0;">`
@@ -119,6 +119,13 @@ export function cartItemsHtml(lines) {
     return `<tr><td width="64" style="padding:14px 0;border-top:1px solid #E3DACB;width:64px;vertical-align:middle;">${thumb}</td><td style="padding:14px 8px;border-top:1px solid #E3DACB;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#4A2E1D;"><div style="font-weight:700;">${escapeHtmlValue(l.name)}</div><div style="color:#6F655B;font-size:13px;margin-top:3px;">${detail}</div></td><td align="right" style="padding:14px 0;border-top:1px solid #E3DACB;vertical-align:middle;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:#4A2E1D;white-space:nowrap;">${money(l.lineTotal)}</td></tr>`;
   });
   rows.push(`<tr><td style="border-top:1px solid #4A2E1D;"></td><td style="padding:14px 8px;border-top:1px solid #4A2E1D;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:#4A2E1D;">Subtotal</td><td align="right" style="padding:14px 0;border-top:1px solid #4A2E1D;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:#4A2E1D;white-space:nowrap;">${money(linesTotal(lines))}</td></tr>`);
+  if (savings) {
+    const font = "font-family:Arial,Helvetica,sans-serif;";
+    for (const r of savings.rows) {
+      rows.push(`<tr><td></td><td style="padding:0 8px 10px;${font}font-size:14px;color:#9A5B2B;">${escapeHtmlValue(r.label)}</td><td align="right" style="padding:0 0 10px;text-align:right;${font}font-size:14px;font-weight:700;color:#9A5B2B;white-space:nowrap;">-${money(r.amount)}</td></tr>`);
+    }
+    rows.push(`<tr><td style="border-top:1px solid #E3DACB;"></td><td style="padding:14px 8px;border-top:1px solid #E3DACB;${font}font-size:17px;font-weight:700;color:#4A2E1D;">Your price</td><td align="right" style="padding:14px 0;border-top:1px solid #E3DACB;text-align:right;${font}font-size:17px;font-weight:700;color:#4A2E1D;white-space:nowrap;">${money(savings.total)}</td></tr>`);
+  }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">${rows.join("")}</table>`;
 }
 
@@ -190,15 +197,15 @@ export function isSendable(reminder) {
 
 /**
  * The tag values for one cart.
- * @param {{ cart, lines, discount: { code, label, expiresAt } | null, settings, checkoutUrl, now }} o
+ * @param {{ cart, lines, discount: { code, label, expiresAt } | null, savings, settings, checkoutUrl, now }} o
  */
-export function buildTags({ cart, lines, discount, settings, checkoutUrl, now = new Date() }) {
+export function buildTags({ cart, lines, discount, savings = null, settings, checkoutUrl, now = new Date() }) {
   const fullName = String(cart?.shippingAddress?.fullName || "").trim();
   const firstName = String(cart?.contact?.firstName || "").trim() || fullName.split(/\s+/)[0] || "";
   return {
     first_name: firstName,
-    cart_items: cartItemsHtml(lines),
-    cart_items_text: lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ""} x ${l.quantity}: ${money(l.lineTotal)}`).join("\n") + `\nSubtotal: ${money(linesTotal(lines))}`,
+    cart_items: cartItemsHtml(lines, savings),
+    cart_items_text: lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ""} x ${l.quantity}: ${money(l.lineTotal)}`).join("\n") + `\nSubtotal: ${money(linesTotal(lines))}` + (savings ? savings.rows.map((r) => `\n${r.label}: -${money(r.amount)}`).join("") + `\nYour price: ${money(savings.total)}` : ""),
     cart_total: money(linesTotal(lines)),
     discount_code: discount?.code || "",
     discount_label: discount?.label || "",
