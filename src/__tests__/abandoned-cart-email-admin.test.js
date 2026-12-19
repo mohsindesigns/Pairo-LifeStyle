@@ -86,7 +86,7 @@ const makeCart = async (name, email, { idleMinutes = 5, extra = {} } = {}) => {
 describe("admin API: abandoned-cart recovery emails", () => {
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) await mongoose.connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/pairo");
-    product = await Product.create({ name: `${TAG} Test Jacket`, price: 100, status: "Published", stock: 50 });
+    product = await Product.create({ name: `${TAG} Test Jacket`, price: 100, status: "Published", stock: 50, images: ["/uploads/test jacket.png"] });
     // Start like a store that has never opened the reminder emails: the starter emails are created on first use,
     // and sending is live (SMTP is set up and Pairo's earlier emails were on).
     await Promise.all([CartReminder.deleteMany({}), CartReminderSettings.deleteMany({}), MarketingSettings.deleteMany({})]);
@@ -334,6 +334,7 @@ describe("admin API: abandoned-cart recovery emails", () => {
     expect(body.result.code).toMatch(/^NINA15[A-Z0-9]*$/); // Pairo-style personal code
     expect(sent).toHaveLength(1);
     expect(sent[0].email).toBe(email);
+    expect(sent[0].html).toMatch(/<img src="https?:\/\/[^"/]+\/uploads\/test%20jacket\.png\?em=1"/); // a photo an inbox can open
     const code = body.result.code;
     expect(await Discount.findOne({ code }).lean()).toMatchObject({ type: "percentage", value: 15, usageLimit: 1, specificCustomerEmails: [email], source: "abandoned-cart" });
 

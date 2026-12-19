@@ -45,9 +45,18 @@ function shortCode(name) {
   return first.replace(/[^A-Za-z0-9+]/g, "").slice(0, 4).toUpperCase() || "•";
 }
 
+// The first usable picture as a full web address: our own are stored as "/uploads/...", which an inbox can't open.
+// ?em=1 lets webmail apps past the hotlink guard in src/middleware.js.
 function firstWebImage(...list) {
   for (const s of list.flat()) {
-    if (typeof s === "string" && /^https?:\/\//i.test(s.trim())) return s.trim();
+    const src = typeof s === "string" ? s.trim() : "";
+    if (!/^(https?:\/\/|\/(?!\/))/i.test(src)) continue;
+    try {
+      const base = new URL(marketingBaseUrl());
+      const url = new URL(src, base);
+      if (url.origin === base.origin && url.pathname.startsWith("/uploads/")) url.searchParams.set("em", "1");
+      return url.href;
+    } catch { /* not an address: try the next picture */ }
   }
   return "";
 }
@@ -104,7 +113,7 @@ export function linesTotal(lines) {
 export function cartItemsHtml(lines) {
   const rows = lines.map((l, i) => {
     const thumb = l.image
-      ? `<img src="${escapeHtmlValue(l.image)}" width="52" height="52" alt="" style="display:block;width:52px;height:52px;border-radius:8px;object-fit:cover;border:0;">`
+      ? `<img src="${escapeHtmlValue(l.image)}" width="52" alt="" style="display:block;width:52px;height:auto;border-radius:8px;border:0;">`
       : `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="52" height="52" align="center" valign="middle" style="width:52px;height:52px;border-radius:8px;background:${TINTS[i % TINTS.length]};font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;color:#4A2E1D;">${escapeHtmlValue(shortCode(l.name))}</td></tr></table>`;
     const detail = [l.size ? escapeHtmlValue(l.size).replace(/ · /g, " &middot; ") : "", `Qty ${l.quantity}`].filter(Boolean).join(" &middot; ");
     return `<tr><td width="64" style="padding:14px 0;border-top:1px solid #E3DACB;width:64px;vertical-align:middle;">${thumb}</td><td style="padding:14px 8px;border-top:1px solid #E3DACB;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#4A2E1D;"><div style="font-weight:700;">${escapeHtmlValue(l.name)}</div><div style="color:#6F655B;font-size:13px;margin-top:3px;">${detail}</div></td><td align="right" style="padding:14px 0;border-top:1px solid #E3DACB;vertical-align:middle;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:#4A2E1D;white-space:nowrap;">${money(l.lineTotal)}</td></tr>`;
