@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef, Fragment } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Mail, Phone, MapPin, Clock } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { ChevronLeft, ChevronRight, Mail, Phone, MapPin, Clock, Send } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Page, PageHeader, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
 import { usePopup } from "@/context/PopupContext";
@@ -10,11 +11,13 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
 import { CartsNavTabs } from "@/components/admin/cart-reminders/parts";
+import SendReminderDialog from "@/components/admin/cart-reminders/SendReminderDialog";
+import { can } from "@/lib/rbac";
 import { JOURNEY_STEPS, STOP_FILTERS, cartStop } from "@/lib/journeyStage";
 import OffsiteLink from "@/components/ui/OffsiteLink";
 
 // Read-mostly screen: the records are written by the storefront checkout. The admin can
-// view them and move them to the Trash (no Add new / Duplicate — they are shopper data).
+// view them, email the shopper a reminder and move them to the Trash (no Add new / Duplicate — they are shopper data).
 const VIEWS = [
   { value: "active", label: "Not Yet Completed" },
   { value: "errors", label: "Hit an error" },
@@ -163,6 +166,8 @@ function CheckoutAttempts({ errors }) {
 
 export default function AbandonedCartsPage() {
   const { showConfirm } = usePopup();
+  const { data: session } = useSession();
+  const canSend = can(session?.user, "orders.update") || can(session?.user, "orders.edit");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -178,6 +183,7 @@ export default function AbandonedCartsPage() {
   // ?cart=<id> (the journey drawer's "Open the abandoned cart" link): that one cart, opened.
   const [onlyCart, setOnlyCart] = useState(null);
   const [journeyCart, setJourneyCart] = useState(null);
+  const [remindCart, setRemindCart] = useState(null); // the cart of the open "Send reminder" popup
   const searchTimer = useRef(null);
 
   const isTrash = view === "trash";
@@ -598,6 +604,11 @@ export default function AbandonedCartsPage() {
                             const n = (item.reminders || []).filter((r) => r.status === "sent").length + (item.recoveryEmail?.sent ? 1 : 0) + (item.reminderEmail?.sent ? 1 : 0);
                             return n > 0 ? <div className="wp-muted wp-small" style={{ marginTop: 4 }}>{n} reminder email{n === 1 ? "" : "s"} sent</div> : null;
                           })()}
+                          {canSend && !isTrash && item.status === "active" && item.contact?.email && (
+                            <button type="button" className="wp-btn" style={{ marginTop: 6, whiteSpace: "nowrap" }} aria-label={`Send a reminder email to ${name}`} onClick={() => setRemindCart(item)}>
+                              <Send className="w-3 h-3" aria-hidden="true" /> Send reminder
+                            </button>
+                          )}
                         </td>
                         <td>
                           <StoppedAt item={item} />
@@ -699,6 +710,15 @@ export default function AbandonedCartsPage() {
           <span className="wp-spacer" />
           {pager}
         </div>
+
+        {remindCart && (
+          <SendReminderDialog
+            cartId={remindCart._id}
+            name={cartName(remindCart)}
+            onClose={() => setRemindCart(null)}
+            onSent={() => { setRemindCart(null); fetchItems(pagination.currentPage); }}
+          />
+        )}
 
         {journeyCart && (
           <VisitorJourneyDrawer cartId={journeyCart} onClose={() => setJourneyCart(null)} onOpenCart={openCartFromJourney} />

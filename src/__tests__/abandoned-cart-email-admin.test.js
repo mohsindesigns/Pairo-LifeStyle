@@ -351,6 +351,48 @@ describe("admin API: abandoned-cart recovery emails", () => {
     expect(res.status).toBe(409);
     expect((await json(res)).error).toMatch(/already gone to this cart/i);
 
+    // Staff can pick an active email themselves, even one that already went: same code, no second one.
+    const { GET } = await import("@/app/api/admin/abandoned-carts/[id]/send/route");
+    const ctx = { params: Promise.resolve({ id: cart._id.toString() }) };
+    const sendPicked = (id, reminderId) => call(POST, `/api/admin/abandoned-carts/${id}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reminderId }) }, { params: Promise.resolve({ id }) });
+    const list = await json(await call(GET, `/api/admin/abandoned-carts/${cart._id}/send`, undefined, ctx));
+    expect(list).toMatchObject({ success: true, to: email, deliveryMode: "live" });
+    expect(list.emails.length).toBeGreaterThanOrEqual(2);
+    expect(list.emails.slice(0, 2).map((e) => [e.status, e.fits])).toEqual([["sent", true], ["sent", true]]);
+    sent.length = 0;
+    const again = await json(await sendPicked(cart._id.toString(), list.emails[0].id));
+    expect(again).toMatchObject({ success: true, result: { result: "sent", reminderName: "Your cart is waiting, with 15% off", code } });
+    expect(sent.map((m) => m.email)).toEqual([email]);
+    expect(await Discount.countDocuments({ specificCustomerEmails: email })).toBe(1);
+    const entries = (await AbandonedCart.findById(cart._id).lean()).reminders;
+    expect(entries.map((r) => r.status)).toEqual(["sent", "sent"]); // still one entry per email
+
+    // Out of order works too; an email that is off, or that this cart doesn't qualify for, is refused.
+    const jumper = await makeCart("Jo Jumper", emailOf("jump"), { idleMinutes: 2 });
+    expect(await json(await sendPicked(jumper._id.toString(), list.emails[1].id))).toMatchObject({ success: true, result: { reminderName: list.emails[1].name } });
+    const off = await CartReminder.create({ name: `${TAG} off`, subject: "x", active: false, blocks: [] });
+    const big = await CartReminder.create({ name: `${TAG} big`, subject: "x", active: true, delay: { value: 9, unit: "days" }, blocks: [], cartTotal: { op: "at_least", amount: 100000 } });
+    sent.length = 0;
+    const offRes = await sendPicked(jumper._id.toString(), off._id.toString());
+    expect([offRes.status, (await json(offRes)).error]).toEqual([409, expect.stringMatching(/no longer active/i)]);
+    const bigRes = await sendPicked(jumper._id.toString(), big._id.toString());
+    expect([bigRes.status, (await json(bigRes)).error]).toEqual([409, expect.stringMatching(/conditions/i)]);
+    expect((await sendPicked(jumper._id.toString(), "nope")).status).toBe(400);
+    expect(sent).toHaveLength(0);
+    // A picked email whose coupon is gone sends nothing and leaves no trace: the automatic emails carry on.
+    const dead = await CartReminder.create({ name: `${TAG} dead`, subject: "x", active: true, delay: { value: 9, unit: "days" }, blocks: [], discount: { mode: "coupon", couponId: new mongoose.Types.ObjectId() } });
+    const fresh = await makeCart("Cora Coupon", emailOf("coupon"), { idleMinutes: 2 });
+    const deadRes = await sendPicked(fresh._id.toString(), dead._id.toString());
+    expect([deadRes.status, (await json(deadRes)).error]).toEqual([409, expect.stringMatching(/coupon/i)]);
+    const untouched = await AbandonedCart.findById(fresh._id).lean();
+    expect([untouched.reminders.length, untouched.sequenceStartedAt, untouched.reminderTo]).toEqual([0, undefined, undefined]);
+    expect(sent).toHaveLength(0);
+    // Two presses at once send one email.
+    const both = await Promise.all([1, 2].map(() => sendPicked(cart._id.toString(), list.emails[0].id)));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(sent.filter((m) => m.email === email)).toHaveLength(1);
+    await CartReminder.deleteMany({ _id: { $in: [off._id, big._id, dead._id] } });
+
     // A mail server refusing the email is reported with its message.
     const { sendMarketingTransport } = await import("@/lib/email");
     sendMarketingTransport.mockImplementationOnce(async () => {
