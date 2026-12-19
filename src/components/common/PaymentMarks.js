@@ -80,7 +80,7 @@ export default function PaymentMarks({ marks = [], secure = true, className = ""
         </div>
       )}
       {marks.length > 0 && (
-        <ul className="flex flex-wrap items-center justify-center gap-1.5" aria-label="Payment methods we accept">
+        <ul className="flex flex-wrap items-center justify-center gap-1.5 xl:flex-nowrap" aria-label="Payment methods we accept">
           {marks.map((m) => <li key={m.key} className="leading-none"><PaymentMark mark={m} className="h-[25px] w-10" /></li>)}
         </ul>
       )}
