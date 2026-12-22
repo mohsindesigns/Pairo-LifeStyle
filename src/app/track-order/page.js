@@ -59,62 +59,73 @@ export default function TrackOrderPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-6 py-32">
-      <div className="max-w-md w-full space-y-12">
-        
-        <div className="text-center space-y-4">
-          <div className="w-16 h-16 bg-black text-white rounded-2xl mx-auto flex items-center justify-center mb-8">
-             <Package className="w-8 h-8" />
+    <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+      <div className="max-w-[420px] w-full mx-auto">
+
+        <div className="text-center mb-10">
+          <div className="w-14 h-14 rounded-full border border-line flex items-center justify-center mx-auto mb-6">
+            <Package className="w-6 h-6 text-ink" strokeWidth={1.5} />
           </div>
-          <h1 className="text-2xl md:text-4xl font-bold tracking-tight uppercase">Track Order</h1>
-          <p className="text-[10px] font-bold text-black/30 uppercase tracking-[0.2em]">Enter your details to retrieve order intelligence</p>
+          <p className="pl-eyebrow mb-4">Order status</p>
+          <h1 className="pl-display-l text-ink">Track your order</h1>
+          <p className="mt-3 text-[15px] text-stone">Enter the email you ordered with and your order number, from your confirmation email.</p>
         </div>
 
         <form onSubmit={handleTrack} className="space-y-6">
-           <div className="space-y-2">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-black/40 ml-1">Email Address</label>
-              <input 
-                type="email" 
+          <div className="space-y-5">
+            <div>
+              <label htmlFor="track-email" className="block text-[12px] text-stone mb-1.5">Email address</label>
+              <input
+                id="track-email"
+                type="email"
                 required
+                autoComplete="email"
                 placeholder="email@example.com"
-                className="w-full bg-gray-50 border border-neutral-200 rounded-2xl px-6 py-4 text-sm focus:border-black outline-none transition-all"
+                className="pl-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-           </div>
-           <div className="space-y-2">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-black/40 ml-1">Order Number</label>
-              <input 
-                type="text" 
+            </div>
+            <div>
+              <label htmlFor="track-number" className="block text-[12px] text-stone mb-1.5">Order number</label>
+              <input
+                id="track-number"
+                type="text"
                 required
                 placeholder="PAI-1001"
-                className="w-full bg-gray-50 border border-neutral-200 rounded-2xl px-6 py-4 text-sm focus:border-black outline-none transition-all"
+                className="pl-input uppercase"
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
               />
-           </div>
+            </div>
+          </div>
 
-           <TurnstileWidget
-             ref={turnstileRef}
-             onVerify={(token) => setTurnstileToken(token)}
-             onExpire={() => setTurnstileToken("")}
-           />
+          <TurnstileWidget
+            ref={turnstileRef}
+            onVerify={(token) => setTurnstileToken(token)}
+            onExpire={() => setTurnstileToken("")}
+          />
 
-           {error && <p className="text-xs text-red-500 font-medium text-center">{error}</p>}
+          {error && (
+            <p role="alert" className="text-[13px] text-[#7f2a22] bg-[#f8ecea] border border-[#e8c9c4] p-4">{error}</p>
+          )}
 
-           <button 
+          <button
             type="submit"
             disabled={loading}
-            className="w-full bg-black text-white py-5 rounded-2xl font-bold text-[10px] uppercase tracking-[0.3em] shadow-xl flex items-center justify-center gap-3 hover:bg-black/90 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
-           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Track Order <ChevronRight className="w-4 h-4" /></>}
-           </button>
+            className="pl-btn pl-btn-primary pl-btn-block h-14 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} aria-label="Looking up your order" /> : <>Track order <ChevronRight className="w-4 h-4" strokeWidth={1.5} /></>}
+          </button>
         </form>
 
-        <div className="text-center">
-           <Link href="/" className="text-[10px] font-bold uppercase tracking-widest text-black/20 hover:text-black transition-colors flex items-center justify-center gap-2">
-              <ArrowLeft className="w-3 h-3" /> Return to Home
-           </Link>
+        <div className="mt-8 pt-6 border-t border-line text-center space-y-3">
+          <p className="text-[14px] text-stone">
+            Have an account? <Link href="/login" className="pl-link ml-1">Sign in to see all orders</Link>
+          </p>
+          <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-stone hover:text-ink transition-colors">
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} /> Return to home
+          </Link>
         </div>
 
       </div>

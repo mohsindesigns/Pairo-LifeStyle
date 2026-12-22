@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 const DhlPickupSchema = new mongoose.Schema({
   confirmationNumber: { type: String, required: true, index: true }, // DHL's dispatchConfirmationNumber
   environment: { type: String, enum: ['test', 'production'], default: 'test' }, // a Test pickup sends no courier
-  status: { type: String, enum: ['booked', 'cancelled'], default: 'booked', index: true },
+  status: { type: String, enum: ['booked', 'collected', 'cancelled'], default: 'booked', index: true },
   kind: { type: String, enum: ['label', 'order', 'day'], default: 'order' }, // with the label | one order | a day's labels
   date: { type: String, required: true },        // "YYYY-MM-DD", the shipper's day
   readyTime: { type: String, default: '' },      // "HH:mm"
@@ -19,10 +19,16 @@ const DhlPickupSchema = new mongoose.Schema({
     orderNumber: String,
     trackingNumber: String,
     parcels: Number,
+    collectedAt: Date,      // DHL's first scan of this label (src/lib/dhl/pickupTracking.js)
+    scan: String,           // what that scan said
   }],
   readyByTime: String,      // what DHL answered
   nextPickupDate: String,
   warnings: [String],
+  collectedAt: Date,        // the first scan of any of its labels
+  missedAt: Date,           // the window closed and labels without collectedAt had no scan
+  checkStartedAt: Date,     // last automatic check (also the claim against checking twice)
+  lastCheckedAt: Date,      // last time DHL answered for every label
   bookedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },
   changedAt: Date,
   changedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },

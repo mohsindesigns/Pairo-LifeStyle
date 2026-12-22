@@ -21,6 +21,20 @@
   --color-gray-800: var(--foreground);
   --color-gray-900: var(--foreground);
 
+  /* ── Storefront revamp tokens (docs/revamp/design-system.md). Storefront only: the admin keeps its own wp-* styles. */
+  --color-ink: #16120f;
+  --color-ink-soft: #2b241f;
+  --color-paper: #faf7f2;
+  --color-bone: #f1ebe2;
+  --color-sand: #e4dacb;
+  --color-line: #e2d9cc;
+  --color-stone: #73675c;
+  --color-saddle: #6b4430;
+  --color-brass: #8e6235;
+  --font-display: var(--font-instrument), "Instrument Serif", Georgia, serif;
+  --font-ui: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* Extra small breakpoint for admin mobile layouts (300px-479px is the base range) */
   --breakpoint-xs: 30rem;
 
@@ -32,6 +46,10 @@
 
 :root {
   color-scheme: light;
+  /* The revamp fonts, also on :root: Tailwind drops @theme variables that are only read through var(). */
+  --font-display: var(--font-instrument), "Instrument Serif", Georgia, serif;
+  --font-ui: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
   
   /* --- BRAND PALETTE DEFAULT FALLBACK (Admin & Initial Load) --- */
   --brand-font: var(--font-poppins), sans-serif;
@@ -54,8 +72,10 @@ html {
   scrollbar-gutter: stable;
 }
 
-h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4 {
-  font-family: var(--brand-font, var(--font-poppins)), sans-serif;
+@layer base {
+  h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4 {
+    font-family: var(--brand-font, var(--font-poppins)), sans-serif;
+  }
 }
 
 body {
@@ -76,6 +96,55 @@ body {
   .font-montserrat {
     font-family: var(--font-montserrat), 'Montserrat', sans-serif !important;
   }
+}
+
+/* ── Storefront revamp: shared building blocks (docs/revamp/design-system.md) ─────────────────────────── */
+@layer components {
+  .pl-container { width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: 20px; }
+  @media (min-width: 768px) { .pl-container { padding-inline: 40px; } }
+  .pl-section { padding-block: 72px; }
+  @media (min-width: 1024px) { .pl-section { padding-block: 120px; } }
+  .pl-eyebrow { font-family: var(--font-ui); font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-stone); }
+  .pl-display-xl { font-family: var(--font-display); font-weight: 400; font-size: clamp(3rem, 7.2vw, 7rem); line-height: 0.95; letter-spacing: -0.02em; }
+  .pl-display-l { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: 1; letter-spacing: -0.015em; }
+  .pl-display-m { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.05; letter-spacing: -0.01em; }
+  .pl-display-s { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1.15; }
+  .pl-body { font-family: var(--font-ui); font-size: 15px; line-height: 1.65; color: var(--color-ink-soft); }
+  .pl-prose { font-family: var(--font-ui); font-size: 15px; line-height: 1.7; color: var(--color-ink-soft); max-width: 68ch; }
+  .pl-prose h2, .pl-prose h3 { font-family: var(--font-display); font-weight: 400; color: var(--color-ink); letter-spacing: -0.01em; margin: 1.6em 0 0.5em; }
+  .pl-prose h2 { font-size: 1.9rem; line-height: 1.1; }
+  .pl-prose h3 { font-size: 1.45rem; line-height: 1.2; }
+  .pl-prose p { margin: 0 0 1em; }
+  .pl-prose ul, .pl-prose ol { margin: 0 0 1em 1.2em; }
+  .pl-prose ul { list-style: disc; }
+  .pl-prose ol { list-style: decimal; }
+  .pl-prose li { margin: 0.3em 0; }
+  .pl-prose a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-sand); }
+  .pl-prose a:hover { text-decoration-color: var(--color-ink); }
+  .pl-prose strong { color: var(--color-ink); font-weight: 600; }
+  .pl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding-inline: 28px; font-family: var(--font-ui); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; border: 1px solid transparent; border-radius: 0; transition: background-color 0.35s var(--ease-lux), color 0.35s var(--ease-lux), border-color 0.35s var(--ease-lux); white-space: nowrap; cursor: pointer; }
+  .pl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pl-btn:focus-visible { outline: 2px solid var(--color-brass); outline-offset: 3px; }
+  .pl-btn-primary { background: var(--color-ink); color: var(--color-paper); }
+  .pl-btn-primary:hover:not(:disabled) { background: var(--color-saddle); }
+  .pl-btn-secondary { background: transparent; color: var(--color-ink); border-color: var(--color-ink); }
+  .pl-btn-secondary:hover:not(:disabled) { background: var(--color-ink); color: var(--color-paper); }
+  .pl-btn-light { background: var(--color-paper); color: var(--color-ink); }
+  .pl-btn-light:hover:not(:disabled) { background: var(--color-bone); }
+  .pl-btn-ghost-light { background: transparent; color: var(--color-paper); border-color: rgba(250, 247, 242, 0.7); }
+  .pl-btn-ghost-light:hover:not(:disabled) { background: var(--color-paper); color: var(--color-ink); }
+  .pl-btn-block { width: 100%; }
+  .pl-link { font-family: var(--font-ui); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--color-sand); transition: text-decoration-color 0.3s; }
+  .pl-link:hover { text-decoration-color: var(--color-ink); }
+  .pl-input { height: 48px; width: 100%; padding-inline: 16px; background: transparent; border: 1px solid var(--color-line); border-radius: 0; font-family: var(--font-ui); font-size: 15px; color: var(--color-ink); transition: border-color 0.3s; }
+  .pl-input:focus { outline: none; border-color: var(--color-ink); }
+  .pl-input::placeholder { color: var(--color-stone); }
+  .pl-hairline { border-color: var(--color-line); }
+  .pl-img-zoom { transition: transform 1.2s var(--ease-lux); }
+  .group:hover .pl-img-zoom { transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-img-zoom, .group:hover .pl-img-zoom { transition: none; transform: none; }
 }
 
 .glass {

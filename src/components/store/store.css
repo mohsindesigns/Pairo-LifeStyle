@@ -1,0 +1,215 @@
+/* Storefront preview ("store" direction): bright, product-first, modern sans. Scoped under .st.
+   In Tailwind's components layer, so utility classes (hidden, lg:hidden, transition-*) always win over these. */
+@layer components {
+  .st {
+    --color-white: #ffffff; /* the site theme redefines "white" as cream; the store look uses true white */
+    --st-ink: #0f0f0f;
+    --st-mute: #6e6e73;
+    --st-line: #e8e6e3;
+    --st-surface: #f5f4f2;
+    --st-card: #f3f2f0; /* product photo background */
+    --st-r: 14px; /* cards */
+    --st-r-lg: 24px; /* large tiles and bands */
+    --st-r-btn: 999px;
+    --st-button: var(--st-ink);
+    --st-button-hover: #2a2a2a;
+    --st-sale: #b42318;
+    --st-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --st-display: var(--font-inter), Inter, system-ui, sans-serif; /* the heading font the team preferred */
+    background: #fff;
+    color: var(--st-ink);
+    font-family: var(--font-inter), Inter, system-ui, sans-serif;
+    font-feature-settings: "cv11", "ss03";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* The store theme gives h1–h6 its own font (in @layer base). Only the family is set, so size/weight/tracking
+     utilities still apply. */
+  .st :is(h1, h2, h3, h4, h5, h6) { font-family: var(--st-display); text-transform: none; }
+  .st-display { font-family: var(--st-display); font-weight: 600; letter-spacing: -0.045em; }
+
+  /* Warm look (?look=warm): the live site's own palette and serif, cream, leather brown and Lora. */
+  .st.st--warm {
+    --color-white: #fdfbf7;
+    --st-ink: #2c221e;
+    --st-mute: #7a6a60;
+    --st-line: #e8dfd3;
+    --st-surface: #f5f0e6;
+    --st-card: #efe8dd;
+    --st-button: #4a372d;
+    --st-button-hover: #3a2b23;
+    --st-display: var(--font-lora), Georgia, "Times New Roman", serif;
+    --st-r: 4px;
+    --st-r-lg: 6px;
+    --st-r-btn: 3px;
+    background: #fdfbf7;
+    position: relative;
+  }
+  /* A faint grain over the cream, like paper or hide, so the page doesn't read as flat screen colour. */
+  .st--warm::before {
+    content: ""; position: fixed; inset: 0; z-index: 80; pointer-events: none; opacity: 0.05; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .st--warm .st-eyebrow { text-transform: uppercase; letter-spacing: 0.18em; font-size: 11px; font-weight: 600; }
+  .st--warm .st-btn { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; font-weight: 600; height: 52px; padding: 0 30px; }
+  /* Bold look (?look=bold): heavy condensed capitals on cream with chocolate bands, like the
+     Urbanix / Cozy Hood references. */
+  .st.st--bold {
+    --color-white: #f4efe6;
+    --st-ink: #1f1410;
+    --st-mute: #6f6258;
+    --st-line: #ddd2c3;
+    --st-surface: #e9e1d5;
+    --st-card: #e6ded1;
+    --st-button: #4a1f10;
+    --st-button-hover: #331509;
+    --st-brand: #4a1f10;
+    --st-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+    --st-r: 4px;
+    --st-r-lg: 6px;
+    --st-r-btn: 999px;
+    background: #f4efe6;
+  }
+  .st--bold .st-display, .st--bold :is(h1, h2, h3) { font-weight: 400 !important; letter-spacing: -0.005em !important; text-transform: uppercase; line-height: 0.92; }
+  .st--bold .st-eyebrow { text-transform: uppercase; letter-spacing: 0.16em; font-size: 11px; font-weight: 600; }
+  .st--bold .st-btn { text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; font-weight: 600; height: 50px; padding: 0 28px; }
+  /* "Italic" words become outlined letters: Anton has no italic, and outline type is the look of the references. */
+  .st--bold .st-em { font-style: normal; -webkit-text-fill-color: transparent; -webkit-text-stroke: 0.025em currentColor; }
+  .st--bold h3.st-ui { font-family: var(--st-display); text-transform: uppercase; font-size: 17px; letter-spacing: 0.01em !important; font-weight: 400; }
+
+  .st.st--warm { --st-brand: #4a372d; }
+  .st-outline { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px currentColor; }
+  /* Running offer band */
+  .st-marquee { display: flex; width: max-content; animation: st-marquee 38s linear infinite; }
+  .st-marquee:hover { animation-play-state: paused; }
+
+  .st .st-ui { font-family: var(--font-inter), Inter, system-ui, sans-serif; font-weight: 500; letter-spacing: -0.005em !important; }
+  .st-em { font-style: normal; }
+  .st--warm .st-em { font-style: italic; }
+  .st--warm .st-em { font-weight: 400; color: inherit; }
+  /* A serif wants looser spacing and a lighter weight than the sans; !important so it wins over the
+     tracking utilities on each heading (important declarations in an earlier layer beat later layers). */
+  .st--warm .st-display, .st--warm :is(h1, h2, h3) { font-weight: 500 !important; letter-spacing: -0.02em !important; }
+
+  /* "Leather" concept (/preview/leather). Every colour is the site's own theme (Admin > Theme, written as CSS
+     variables by ThemeStyle): background, foreground, primary, muted, secondary, card, radius. Shades in between
+     are mixes of those, never new colours. */
+  .st.st--leather {
+    --color-white: var(--card);
+    --st-page: var(--background);
+    --st-ink: var(--foreground);
+    --st-mute: color-mix(in srgb, var(--foreground) 62%, var(--background));
+    --st-line: color-mix(in srgb, var(--foreground) 13%, var(--background));
+    --st-surface: var(--muted);
+    --st-card: var(--muted);
+    --st-button: var(--primary);
+    --st-button-hover: color-mix(in srgb, var(--primary) 82%, black);
+    --st-sale: var(--primary);
+    --st-r: var(--radius);
+    --st-r-lg: var(--radius);
+    --lx-dark: var(--primary);
+    --lx-deep: color-mix(in srgb, var(--primary) 70%, black);
+    --lx-on-dark: var(--background);
+    --lx-soft-on-dark: var(--muted);
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .st--leather .st-arrow { background: transparent; border: 1px solid var(--st-line); }
+  .st--leather .st-arrow:hover { background: var(--primary); color: var(--background); border-color: var(--primary); }
+  .lx-btn { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 28px; border-radius: var(--radius); font-size: 14.5px; font-weight: 500; letter-spacing: -0.005em; white-space: nowrap;
+    transition: background-color 0.35s var(--st-ease), color 0.35s var(--st-ease), border-color 0.35s var(--st-ease); }
+  .lx-btn svg { transition: transform 0.4s var(--st-ease); }
+  .lx-btn:hover svg { transform: translateX(3px); }
+  .lx-btn--primary { background: var(--primary); color: var(--background); }
+  .lx-btn--primary:hover { background: var(--st-button-hover); }
+  .lx-btn--light { background: var(--background); color: var(--primary); }
+  .lx-btn--light:hover { background: var(--muted); }
+  .lx-btn--line { border: 1px solid color-mix(in srgb, var(--background) 55%, transparent); color: var(--background); }
+  .lx-btn--line:hover { background: var(--background); color: var(--primary); border-color: var(--background); }
+  .lx-round { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--st-line); transition: background-color 0.3s, color 0.3s, border-color 0.3s; }
+  .lx-round:hover { background: var(--primary); border-color: var(--primary); color: var(--background); }
+  /* Photo shades, tinted with the theme's primary instead of plain black */
+  .lx-shade-hero { background: linear-gradient(90deg, color-mix(in srgb, var(--lx-deep) 88%, transparent) 0%, color-mix(in srgb, var(--lx-deep) 50%, transparent) 40%, transparent 72%); }
+  .lx-shade-up { background: linear-gradient(to top, color-mix(in srgb, var(--lx-deep) 82%, transparent) 0%, color-mix(in srgb, var(--lx-deep) 12%, transparent) 55%, transparent 100%); }
+  /* Category filmstrip: photos edge to edge with a hairline between them */
+  .lx-strip { display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lx-strip::-webkit-scrollbar { display: none; }
+  .lx-strip > * { scroll-snap-align: start; }
+  /* A faint grain on the dark sections, like the surface of a hide */
+  .lx-grain::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay; z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .lx-grain > * { position: relative; z-index: 2; }
+  /* Newsletter on the dark footer */
+  .lx-news form { background: transparent !important; border-color: color-mix(in srgb, var(--background) 30%, transparent) !important; border-radius: var(--radius) !important; }
+  .lx-news form:focus-within { border-color: var(--background) !important; }
+  .lx-news input { color: var(--background); }
+  .lx-news input::placeholder { color: color-mix(in srgb, var(--background) 50%, transparent) !important; }
+  .lx-news .st-btn { background: var(--background); color: var(--primary); border-radius: var(--radius); }
+  .lx-news .st-btn:hover { background: var(--muted); }
+
+  .st-wrap { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: clamp(16px, 3.2vw, 56px); }
+
+  /* Buttons: pill, with an arrow that nudges on hover */
+  .st-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; padding: 0 26px;
+    border-radius: var(--st-r-btn); font-size: 14.5px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap;
+    transition: background-color 0.35s var(--st-ease), color 0.35s var(--st-ease), border-color 0.35s var(--st-ease), transform 0.35s var(--st-ease), box-shadow 0.35s var(--st-ease);
+  }
+  .st-btn svg { transition: transform 0.4s var(--st-ease); }
+  .st-btn:hover svg { transform: translateX(3px); }
+  .st-btn:active { transform: scale(0.97); }
+  .st-btn--dark { background: var(--st-button); color: #fff; }
+  .st-btn--dark:hover { background: var(--st-button-hover); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.45); }
+  .st-btn--light { background: #fff; color: var(--st-ink); }
+  .st-btn--light:hover { background: #f0f0f0; box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.35); }
+  .st-btn--outline { border: 1px solid #d2d2d2; color: var(--st-ink); }
+  .st-btn--outline:hover { border-color: var(--st-ink); }
+  .st-btn--glass { background: rgba(255, 255, 255, 0.14); color: #fff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.3); }
+  .st-btn--glass:hover { background: rgba(255, 255, 255, 0.26); }
+
+  /* Round icon button (rail arrows, header icons) */
+  .st-icon-btn {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 999px;
+    transition: background-color 0.25s var(--st-ease), opacity 0.25s, color 0.4s var(--st-ease);
+  }
+  .st-icon-btn:hover { background: rgba(0, 0, 0, 0.05); }
+  .st-icon-btn:disabled { opacity: 0.3; pointer-events: none; }
+  .st-arrow { background: var(--st-surface); }
+  .st-arrow:hover { background: #e9e7e4; }
+
+  /* Header over the hero: clear with white text until the page scrolls */
+  .st-header { transition: background-color 0.5s var(--st-ease), border-color 0.5s var(--st-ease), color 0.5s var(--st-ease), transform 0.6s var(--st-ease); }
+  .st-header--clear { background: transparent; border-color: transparent; color: #fff; }
+  .st-header--clear .st-logo { filter: brightness(0) invert(1); }
+  .st-header--clear .st-icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+  .st-header--hidden { transform: translateY(-100%); }
+  .st-logo { transition: filter 0.5s var(--st-ease); }
+
+  /* Horizontal rails */
+  .st-rail { display: flex; gap: clamp(12px, 1.2vw, 20px); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    scrollbar-width: none; padding-inline: clamp(16px, 3.2vw, 56px); scroll-padding-inline: clamp(16px, 3.2vw, 56px); }
+  .st-rail::-webkit-scrollbar { display: none; }
+  .st-rail > * { scroll-snap-align: start; flex-shrink: 0; }
+
+  /* Text link with a sliding underline */
+  .st-link { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.45s var(--st-ease); padding-bottom: 1px; }
+  .st-link:hover, .group:hover .st-link { background-size: 100% 1px; }
+
+  /* Images fade in once loaded (Img sets data-loaded); hover zoom inside a .group */
+  .st-img { opacity: 0; transition: opacity 0.9s var(--st-ease), transform 1.2s var(--st-ease); }
+  .st-img[data-loaded="1"] { opacity: 1; }
+  .st-zoom { transition: transform 1.2s var(--st-ease), opacity 0.8s var(--st-ease); }
+  .group:hover .st-zoom { transform: scale(1.045); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .st *, .st *::before, .st *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+}
+
+@keyframes st-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@keyframes st-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .st-marquee { animation: none !important; } }
+
+.st-line-up { animation: st-line-up 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes st-line-up { from { transform: translateY(105%); } to { transform: translateY(0); } }

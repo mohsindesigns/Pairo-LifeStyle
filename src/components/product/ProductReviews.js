@@ -2,21 +2,16 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
-import { 
-  Star, 
-  ThumbsUp, 
-  ThumbsDown, 
-  Flag, 
-  CheckCircle, 
-  MessageSquare, 
-  Plus, 
-  X, 
-  AlertTriangle,
+import {
+  Star,
+  ThumbsUp,
+  ThumbsDown,
+  Flag,
+  CheckCircle,
+  X,
   ChevronDown,
   ChevronUp,
-  Image as ImageIcon,
   Edit2,
-  Trash2,
   UploadCloud,
   Loader
 } from "lucide-react";
@@ -24,31 +19,42 @@ import { toast } from "react-hot-toast";
 import { usePopup } from "@/context/PopupContext";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 
-// Helper to generate initials from customer name
-const getInitials = (name) => {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return name.substring(0, 2).toUpperCase();
-};
+// Product page reviews (revamp): summary column (score, bars, write a review) beside the list, customer photos as a
+// square grid, ink stars, square corners. Data, voting, reporting, editing and uploads are unchanged.
+const DRAWER_OVERLAY = "fixed inset-0 bg-ink/40 z-[200] flex items-stretch justify-end";
+const DRAWER_PANEL = "w-full max-w-xl bg-paper h-full p-6 md:p-10 flex flex-col justify-between overflow-y-auto animate-slide-in";
+const LABEL = "pl-eyebrow block mb-2";
 
-// Helper to generate color theme based on name hashing
-const getAvatarColor = (name) => {
-  if (!name) return "bg-[#FAF7F0] text-[#6F655B]/60 border-[#E3DACB]";
-  const colors = [
-    "bg-[#FAF7F0] text-[#1E1B19] border-[#E3DACB]",
-    "bg-[#F2EBDD] text-[#1E1B19] border-[#C7B9A1]",
-    "bg-[#FAF7F0] text-[#6F655B] border-[#E3DACB]/50",
-    "bg-[#F5EFE6] text-[#43302A] border-[#C7B9A1]/40",
-    "bg-[#EAE3D2] text-[#1E1B19] border-[#C7B9A1]/60"
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const index = Math.abs(hash) % colors.length;
-  return colors[index];
-};
+function Stars({ value = 0, className = "w-4 h-4" }) {
+  const full = Math.round(Number(value) || 0);
+  return (
+    <span className="inline-flex gap-1" role="img" aria-label={`${(Number(value) || 0).toFixed(1)} out of 5 stars`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Star key={i} className={`${className} ${i < full ? "fill-ink text-ink" : "fill-sand text-sand"}`} strokeWidth={1} aria-hidden="true" />
+      ))}
+    </span>
+  );
+}
+
+function StarPicker({ value, onChange }) {
+  return (
+    <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          role="radio"
+          aria-checked={value === star}
+          aria-label={`${star} star${star > 1 ? "s" : ""}`}
+          onClick={() => onChange(star)}
+          className="p-1 transition-transform hover:scale-110"
+        >
+          <Star className={`w-7 h-7 ${star <= value ? "fill-ink text-ink" : "fill-sand text-sand"}`} strokeWidth={1} />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function ProductReviews({ productId, productName, autoOpen = false }) {
   const { data: session } = useSession();
@@ -107,6 +113,7 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
   // Sync autoOpen prop changes
   useEffect(() => {
     if (autoOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- open the form when the caller asks for it after mount
       setIsFormOpen(true);
     }
   }, [autoOpen]);
@@ -372,206 +379,364 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
 
   // Star breakdown math helper
   const totalStarVotes = Object.values(stats.ratingBreakdown || {}).reduce((a, b) => a + b, 0);
+  // Photos customers added to the reviews loaded so far, shown together above the list.
+  const customerPhotos = reviews.flatMap((r) =>
+    (r.media || []).filter((m) => m.type !== "video" && m.url).map((m) => ({ url: m.url, name: r.customerName }))
+  );
+  const noReviews = !loading && reviews.length === 0 && !(stats.reviewCount > 0);
 
   return (
-    <div className="w-full bg-white border border-[#E3DACB] rounded-[var(--radius,0px)] p-6 md:p-10 font-sans">
-      <div className="flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between border-b border-black/5 pb-8 mb-8">
-        <div>
-          <h2 className="text-lg sm:text-xl md:text-2xl font-medium tracking-tight uppercase heading-font text-[#1E1B19] mb-1">
-            Ratings & Reviews
-          </h2>
-          <p className="text-xs text-[#6F655B]/60 uppercase tracking-widest font-medium">
-            Verified purchases from Pairo store
+    <div className="w-full font-[family-name:var(--font-ui)]">
+      {noReviews ? (
+        <div className="max-w-xl">
+          <p className="pl-display-s text-ink mb-3">No reviews yet</p>
+          <p className="text-[15px] leading-[1.7] text-stone mb-8">
+            Own this piece? Tell other shoppers how it fits and wears.
           </p>
+          <button type="button" onClick={() => setIsFormOpen(true)} className="pl-btn pl-btn-secondary">
+            Write a review
+          </button>
         </div>
-        <button
-          onClick={() => setIsFormOpen(true)}
-          className="flex items-center gap-2 bg-accent text-white hover:opacity-90 transition-colors px-6 py-3.5 rounded-[var(--radius,0px)] text-xs font-medium uppercase tracking-[0.2em]"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Write a Review
-        </button>
-      </div>
-
-      {/* Ratings Dashboard & Breakdown */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12 items-center bg-white rounded-[var(--radius,0px)] p-6 border border-[#E3DACB]">
-        <div className="text-center md:border-r border-[#E3DACB] py-4">
-          <div className="text-5xl font-light heading-font text-[#1E1B19] mb-2 flex items-center justify-center gap-1">
-            {stats.rating.toFixed(1)}
-            <span className="text-lg text-neutral-400 font-normal">/5</span>
-          </div>
-          <div className="flex justify-center gap-1.5 mb-2">
-                          {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-5 h-5 ${
-                  i < Math.floor(stats.rating) ? "fill-accent text-accent" : "fill-neutral-200 text-neutral-200"
-                }`}
-              />
-            ))}
-          </div>
-          <div className="text-xs font-medium text-[#6F655B]/60 uppercase tracking-wider">
-            Based on {stats.reviewCount} reviews
-          </div>
-        </div>
-
-        {/* Star breakdown bars */}
-        <div className="col-span-2 space-y-2 px-0 md:px-4">
-          {[5, 4, 3, 2, 1].map(stars => {
-            const count = stats.ratingBreakdown[stars] || 0;
-            const percent = totalStarVotes > 0 ? (count / totalStarVotes) * 100 : 0;
-            return (
-              <div key={stars} className="flex items-center gap-3 text-xs text-[#6F655B]">
-                <span className="w-12 font-medium text-right whitespace-nowrap">{stars} Star</span>
-                <div className="flex-1 bg-[#E3DACB]/30 h-1.5 rounded-[var(--radius,0px)] overflow-hidden">
-                  <div
-                    className="bg-accent h-full rounded-[var(--radius,0px)] transition-all duration-500"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-                <span className="w-6 font-medium text-[#6F655B]/60 text-left">{count}</span>
+      ) : (
+        <div className="grid lg:grid-cols-12 gap-12 lg:gap-10">
+          {/* Summary */}
+          <div className="lg:col-span-4">
+            <div className="lg:sticky lg:top-28">
+              <div className="flex items-end gap-3 mb-3">
+                <span className="font-[family-name:var(--font-display)] text-[64px] leading-[0.9] text-ink tabular-nums">{stats.rating.toFixed(1)}</span>
+                <span className="pb-1.5 text-[14px] text-stone">out of 5</span>
               </div>
-            );
-          })}
+              <Stars value={stats.rating} className="w-4 h-4" />
+              <p className="mt-3 text-[13px] text-stone">
+                Based on {stats.reviewCount} {stats.reviewCount === 1 ? "review" : "reviews"}
+              </p>
+
+              <dl className="mt-8 space-y-2.5">
+                {[5, 4, 3, 2, 1].map((stars) => {
+                  const count = stats.ratingBreakdown[stars] || 0;
+                  const percent = totalStarVotes > 0 ? (count / totalStarVotes) * 100 : 0;
+                  return (
+                    <div key={stars} className="flex items-center gap-3 text-[13px] text-stone">
+                      <dt className="w-10 shrink-0 tabular-nums">{stars} star</dt>
+                      <dd className="flex-1 h-[3px] bg-sand overflow-hidden" aria-label={`${count} reviews`}>
+                        <div className="bg-ink h-full transition-[width] duration-700" style={{ width: `${percent}%` }} />
+                      </dd>
+                      <span className="w-6 text-right tabular-nums" aria-hidden="true">{count}</span>
+                    </div>
+                  );
+                })}
+              </dl>
+
+              <button type="button" onClick={() => setIsFormOpen(true)} className="pl-btn pl-btn-secondary pl-btn-block mt-10">
+                Write a review
+              </button>
+            </div>
+          </div>
+
+          {/* List */}
+          <div className="lg:col-span-8 min-w-0">
+            {customerPhotos.length > 0 && (
+              <div className="mb-12">
+                <p className="pl-eyebrow mb-4">Customer photos</p>
+                <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                  {customerPhotos.slice(0, 12).map((p, i) => (
+                    <li key={`${p.url}-${i}`} className="aspect-square overflow-hidden bg-bone">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.url} alt={p.name ? `Photo from ${p.name}` : "Customer photo"} className="w-full h-full object-cover" loading="lazy" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {reviews.length > 0 && (
+              <div className="flex justify-between items-center gap-4 border-b border-line pb-4">
+                <span className="text-[13px] text-stone">
+                  Showing {reviews.length} of {pagination.total}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="pl-eyebrow">Sort</span>
+                  <ThemedSelect
+                    value={sort}
+                    onChange={e => setSort(e.target.value)}
+                    className="border-none bg-transparent text-[13px] text-ink focus:ring-0 outline-none p-1 pr-6 cursor-pointer"
+                  >
+                    <option value="newest">Newest</option>
+                    <option value="most_helpful">Most helpful</option>
+                    <option value="highest_rated">Highest rated</option>
+                    <option value="lowest_rated">Lowest rated</option>
+                  </ThemedSelect>
+                </div>
+              </div>
+            )}
+
+            {loading ? (
+              <div className="divide-y divide-line" role="status" aria-label="Loading reviews">
+                {[...Array(3)].map((_, idx) => (
+                  <div key={idx} className="py-8 space-y-3 animate-pulse">
+                    <div className="h-3 bg-sand w-24" />
+                    <div className="h-4 bg-bone w-1/3" />
+                    <div className="h-3 bg-bone w-full" />
+                    <div className="h-3 bg-bone w-5/6" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {reviews.map(review => {
+                  const isExpanded = expandedReviews[review._id] || false;
+                  const needsTruncation = review.comment && review.comment.length > 280;
+                  const displayComment = needsTruncation && !isExpanded
+                    ? `${review.comment.substring(0, 280)}...`
+                    : review.comment;
+
+                  // The server says whether this review belongs to the signed-in visitor (it no longer sends authors' emails).
+                  const isOwner = !!session && !!review.isOwner;
+
+                  return (
+                    <article key={review._id} className="py-8 md:py-10 grid md:grid-cols-[180px_1fr] gap-4 md:gap-8">
+                      <div className="text-[13px]">
+                        <h3 className="text-ink font-medium">{review.customerName}</h3>
+                        {review.verifiedPurchase && (
+                          <p className="mt-1 flex items-center gap-1.5 text-stone">
+                            <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" /> Verified purchase
+                          </p>
+                        )}
+                        <p className="mt-1 text-stone">
+                          {new Date(review.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                      </div>
+
+                      <div className="min-w-0 space-y-4">
+                        <div>
+                          <Stars value={review.rating} className="w-3.5 h-3.5" />
+                          {review.title && (
+                            <p className="mt-3 font-[family-name:var(--font-display)] text-[22px] leading-[1.25] text-ink">{review.title}</p>
+                          )}
+                        </div>
+
+                        {review.comment && (
+                          <div className="text-[15px] leading-[1.7] text-ink-soft max-w-[68ch]">
+                            <p>{displayComment}</p>
+                            {needsTruncation && (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpandReview(review._id)}
+                                className="mt-2 inline-flex items-center gap-1 text-[13px] text-ink underline underline-offset-4 decoration-sand hover:decoration-ink"
+                              >
+                                {isExpanded ? <>Read less <ChevronUp className="w-3.5 h-3.5" /></> : <>Read more <ChevronDown className="w-3.5 h-3.5" /></>}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <p className="text-[13px] text-stone">
+                          {review.recommend ? "Recommends this piece" : "Does not recommend this piece"}
+                        </p>
+
+                        {/* Photos / video the customer added (shown only after the review was approved) */}
+                        {review.media && review.media.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {review.media.map((m, i) => (
+                              m.type === "video" ? (
+                                <video key={i} src={m.url} controls playsInline preload="metadata" className="w-full max-w-sm bg-ink aspect-video" />
+                              ) : (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img key={i} src={m.url} alt="Customer photo" className="h-28 w-28 object-cover bg-bone" />
+                              )
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Store reply */}
+                        {review.replies && review.replies.length > 0 && (
+                          <div className="bg-bone p-5 space-y-2">
+                            <p className="pl-eyebrow">Reply from {review.replies[0].staffName || "Pairo"}</p>
+                            <p className="text-[14px] leading-[1.7] text-ink-soft">{review.replies[0].comment}</p>
+                          </div>
+                        )}
+
+                        {/* Helpful, Edit & Report actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[13px] text-stone">
+                          <div className="flex items-center gap-3">
+                            <span>Helpful?</span>
+                            <button
+                              type="button"
+                              onClick={() => handleVote(review._id, "helpful")}
+                              disabled={votingIds[review._id]}
+                              aria-label="Helpful"
+                              aria-pressed={votedReviews[review._id] === "helpful"}
+                              className={`inline-flex items-center gap-1.5 transition-colors hover:text-ink ${votedReviews[review._id] === "helpful" ? "text-ink" : ""}`}
+                            >
+                              {votingIds[review._id] && votedReviews[review._id] === "helpful" ? (
+                                <Loader className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.5} />
+                              )}
+                              <span className="tabular-nums">{review.helpfulVotes || 0}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleVote(review._id, "unhelpful")}
+                              disabled={votingIds[review._id]}
+                              aria-label="Not helpful"
+                              aria-pressed={votedReviews[review._id] === "unhelpful"}
+                              className={`inline-flex items-center gap-1.5 transition-colors hover:text-ink ${votedReviews[review._id] === "unhelpful" ? "text-ink" : ""}`}
+                            >
+                              {votingIds[review._id] && votedReviews[review._id] === "unhelpful" ? (
+                                <Loader className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <ThumbsDown className="w-3.5 h-3.5" strokeWidth={1.5} />
+                              )}
+                              <span className="tabular-nums">{review.unhelpfulVotes || 0}</span>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            {/* Customer editing option - only the owning logged-in customer can edit */}
+                            {isOwner && (
+                              <button type="button" onClick={() => handleOpenEdit(review)} className="inline-flex items-center gap-1.5 hover:text-ink transition-colors">
+                                <Edit2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Edit
+                              </button>
+                            )}
+                            <button type="button" onClick={() => handleReport(review._id)} className="inline-flex items-center gap-1.5 hover:text-ink transition-colors">
+                              <Flag className="w-3.5 h-3.5" strokeWidth={1.5} /> Report
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {!loading && pagination.totalPages > 1 && (
+              <div className="flex justify-between items-center gap-4 pt-8 border-t border-line">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1}
+                  onClick={() => fetchReviews(pagination.page - 1)}
+                  className="pl-btn pl-btn-secondary h-11 px-6"
+                >
+                  Previous
+                </button>
+                <span className="text-[13px] text-stone tabular-nums">
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => fetchReviews(pagination.page + 1)}
+                  className="pl-btn pl-btn-secondary h-11 px-6"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Review Submission Form Drawer */}
       {isFormOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-end transition-opacity duration-300">
-          <div className="w-full max-w-xl bg-white h-full shadow-2xl p-6 md:p-8 flex flex-col justify-between overflow-y-auto animate-slide-in">
+        <div className={DRAWER_OVERLAY} role="dialog" aria-modal="true" aria-label="Write a review">
+          <div className={DRAWER_PANEL}>
             <div>
-              <div className="flex justify-between items-center border-b border-neutral-100 pb-4 mb-6">
+              <div className="flex justify-between items-start gap-4 border-b border-line pb-5 mb-8">
                 <div>
-                  <h3 className="text-lg font-black heading-font uppercase text-black">
-                    Submit Review
-                  </h3>
-                  <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mt-0.5">
-                    For {productName}
-                  </p>
+                  <p className="pl-eyebrow mb-2">Write a review</p>
+                  <h3 className="pl-display-s text-ink">{productName}</h3>
                 </div>
-                <button
-                  onClick={() => setIsFormOpen(false)}
-                  className="p-2 hover:bg-neutral-100 rounded-full transition-colors"
-                >
-                  <X className="w-5 h-5 text-neutral-500" />
+                <button type="button" onClick={() => setIsFormOpen(false)} className="p-2 -m-2 text-stone hover:text-ink transition-colors" aria-label="Close">
+                  <X className="w-5 h-5" strokeWidth={1.5} />
                 </button>
               </div>
 
               <form onSubmit={handleSubmit} id="review-submit-form" className="space-y-6">
-                {/* Rating selection */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Product Rating
-                  </label>
-                  <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map(star => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, rating: star }))}
-                        className="p-1 hover:scale-110 transition-transform"
-                      >
-                        <Star
-                          className={`w-8 h-8 ${
-                            star <= formData.rating ? "fill-accent text-accent" : "fill-neutral-200 text-neutral-200"
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
+                <div>
+                  <span className={LABEL}>Your rating</span>
+                  <StarPicker value={formData.rating} onChange={(star) => setFormData(prev => ({ ...prev, rating: star }))} />
                 </div>
 
-                                {/* Customer name */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Your Name
-                  </label>
+                <div>
+                  <label htmlFor="review-name" className={LABEL}>Your name</label>
                   <input
+                    id="review-name"
                     required
                     type="text"
                     placeholder="e.g. John Doe"
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors"
+                    className="pl-input"
                     value={formData.customerName}
                     onChange={e => setFormData(prev => ({ ...prev, customerName: e.target.value }))}
                   />
                 </div>
 
-                {/* Email address */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Your Email
-                  </label>
+                <div>
+                  <label htmlFor="review-email" className={LABEL}>Your email</label>
                   <input
+                    id="review-email"
                     required
                     type="email"
                     placeholder="e.g. name@domain.com"
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors"
+                    className="pl-input"
                     value={formData.email}
                     onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
                   />
                 </div>
 
-                {/* Review title */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Review Title
-                  </label>
+                <div>
+                  <label htmlFor="review-title" className={LABEL}>Title</label>
                   <input
+                    id="review-title"
                     type="text"
-                    placeholder="Summarize your experience..."
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors"
+                    placeholder="Sum it up in a few words"
+                    className="pl-input"
                     value={formData.title}
                     onChange={e => setFormData(prev => ({ ...prev, title: e.target.value }))}
                   />
                 </div>
 
-                {/* Review comment */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Review Description
-                  </label>
+                <div>
+                  <label htmlFor="review-comment" className={LABEL}>Your review</label>
                   <textarea
-                    rows={4}
-                    placeholder="Tell us what you liked or disliked about this product..."
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors resize-none"
+                    id="review-comment"
+                    rows={5}
+                    placeholder="How does it fit, feel and wear?"
+                    className="pl-input h-auto py-3 resize-none"
                     value={formData.comment}
                     onChange={e => setFormData(prev => ({ ...prev, comment: e.target.value }))}
                   />
                 </div>
 
-                {/* Recommend toggle */}
-                <div className="flex items-center gap-3">
+                <label htmlFor="recommend" className="flex items-center gap-3 text-[14px] text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     id="recommend"
-                    className="rounded text-black focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer"
+                    className="w-4 h-4 accent-[var(--color-ink)] cursor-pointer"
                     checked={formData.recommend}
                     onChange={e => setFormData(prev => ({ ...prev, recommend: e.target.checked }))}
                   />
-                  <label htmlFor="recommend" className="text-xs text-neutral-600 font-bold uppercase tracking-wider cursor-pointer">
-                    I recommend this product
-                  </label>
-                </div>
+                  I recommend this piece
+                </label>
 
                 {/* Photo / video upload: the review is only shown on the site once our team has approved it */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Add a video or photos (optional)
-                  </label>
+                <div>
+                  <span className={LABEL}>Photos or a video (optional)</span>
                   <div
                     onDragEnter={handleDrag}
                     onDragOver={handleDrag}
                     onDragLeave={handleDrag}
                     onDrop={handleDrop}
-                    className={`border-2 border-dashed rounded-xl p-6 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
-                      dragActive ? "border-black bg-neutral-50 scale-[0.99]" : "border-neutral-200 hover:border-black bg-white"
+                    className={`border border-dashed p-6 transition-colors flex flex-col items-center justify-center gap-2 cursor-pointer text-center ${
+                      dragActive ? "border-ink bg-bone" : "border-line hover:border-ink"
                     }`}
                     onClick={() => document.getElementById("fileUploadInput").click()}
                   >
-                    <UploadCloud className="w-8 h-8 text-neutral-400 animate-bounce" />
-                    <span className="text-xs font-bold text-neutral-700">Drag your video or photos here, or click to choose</span>
-                    <span className="text-[10px] text-neutral-400 text-center">Video: MP4, MOV or WebM up to 20 MB · Photos: JPG, PNG or WebP up to 5 MB · up to 3 files. Your review appears after our team approves it.</span>
+                    <UploadCloud className="w-6 h-6 text-stone" strokeWidth={1.25} />
+                    <span className="text-[14px] text-ink">Drop files here, or click to choose</span>
+                    <span className="text-[12px] text-stone">Video: MP4, MOV or WebM up to 20 MB · Photos: JPG, PNG or WebP up to 5 MB · up to 3 files. Your review appears after our team approves it.</span>
                     <input
                       id="fileUploadInput"
                       type="file"
@@ -582,14 +747,12 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
                     />
                   </div>
 
-                  {/* Previews */}
                   {media.length > 0 && (
-                    <div className="grid grid-cols-3 gap-3 pt-2">
+                    <div className="grid grid-cols-3 gap-2 pt-3">
                       {media.map((file, idx) => (
-                        <div key={file.key || idx} className="relative aspect-square rounded-lg border border-neutral-100 overflow-hidden bg-neutral-50 group">
+                        <div key={file.key || idx} className="relative aspect-square overflow-hidden bg-bone">
                           {file.uploading ? (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                            <div className="absolute inset-0 flex items-center justify-center text-[12px] text-stone animate-pulse">
                               Uploading…
                             </div>
                           ) : file.type === "video" ? (
@@ -603,9 +766,9 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
                               type="button"
                               aria-label="Remove this file"
                               onClick={(e) => { e.stopPropagation(); removeMedia(idx); }}
-                              className="absolute top-1 right-1 p-1 bg-black/60 hover:bg-black text-white rounded-full transition-colors"
+                              className="absolute top-1.5 right-1.5 w-6 h-6 flex items-center justify-center bg-paper text-ink hover:bg-ink hover:text-paper transition-colors"
                             >
-                              <X className="w-3 h-3" />
+                              <X className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -616,21 +779,17 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
               </form>
             </div>
 
-            <div className="border-t border-neutral-100 pt-4 mt-8 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setIsFormOpen(false)}
-                className="w-1/3 border border-neutral-200 hover:bg-neutral-50 px-4 py-3 rounded-full text-xs font-bold uppercase tracking-[0.1em] text-neutral-600"
-              >
+            <div className="border-t border-line pt-5 mt-10 flex gap-3">
+              <button type="button" onClick={() => setIsFormOpen(false)} className="pl-btn pl-btn-secondary px-6">
                 Cancel
               </button>
               <button
                 type="submit"
                 form="review-submit-form"
                 disabled={submitting || uploading}
-                className="w-2/3 bg-black text-white hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors px-4 py-3 rounded-full text-xs font-bold uppercase tracking-[0.2em]"
+                className="pl-btn pl-btn-primary flex-1"
               >
-                {submitting ? "Submitting..." : uploading ? "Uploading…" : "Submit Review"}
+                {submitting ? "Submitting…" : uploading ? "Uploading…" : "Submit review"}
               </button>
             </div>
           </div>
@@ -639,375 +798,71 @@ export default function ProductReviews({ productId, productName, autoOpen = fals
 
       {/* Customer Edit Review Drawer */}
       {isEditOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-end transition-opacity duration-300">
-          <div className="w-full max-w-xl bg-white h-full shadow-2xl p-6 md:p-8 flex flex-col justify-between overflow-y-auto animate-slide-in">
+        <div className={DRAWER_OVERLAY} role="dialog" aria-modal="true" aria-label="Edit your review">
+          <div className={DRAWER_PANEL}>
             <div>
-              <div className="flex justify-between items-center border-b border-neutral-100 pb-4 mb-6">
+              <div className="flex justify-between items-start gap-4 border-b border-line pb-5 mb-8">
                 <div>
-                  <h3 className="text-lg font-black heading-font uppercase text-black">
-                    Edit Review
-                  </h3>
-                  <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mt-0.5">
-                    Modifying review for {productName}
-                  </p>
+                  <p className="pl-eyebrow mb-2">Edit your review</p>
+                  <h3 className="pl-display-s text-ink">{productName}</h3>
                 </div>
-                <button
-                  onClick={() => { setIsEditOpen(false); setEditingReviewId(null); }}
-                  className="p-2 hover:bg-neutral-100 rounded-full transition-colors"
-                >
-                  <X className="w-5 h-5 text-neutral-500" />
+                <button type="button" onClick={() => { setIsEditOpen(false); setEditingReviewId(null); }} className="p-2 -m-2 text-stone hover:text-ink transition-colors" aria-label="Close">
+                  <X className="w-5 h-5" strokeWidth={1.5} />
                 </button>
               </div>
 
               <form onSubmit={handleEditSubmit} className="space-y-6">
-                {/* Rating selection */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Product Rating
-                  </label>
-                  <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map(star => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setEditFormData(prev => ({ ...prev, rating: star }))}
-                        className="p-1 hover:scale-110 transition-transform"
-                      >
-                        <Star
-                          className={`w-8 h-8 ${
-                            star <= editFormData.rating ? "fill-accent text-accent" : "fill-neutral-200 text-neutral-200"
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
+                <div>
+                  <span className={LABEL}>Your rating</span>
+                  <StarPicker value={editFormData.rating} onChange={(star) => setEditFormData(prev => ({ ...prev, rating: star }))} />
                 </div>
 
-                {/* Review title */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Review Title
-                  </label>
+                <div>
+                  <label htmlFor="edit-review-title" className={LABEL}>Title</label>
                   <input
+                    id="edit-review-title"
                     type="text"
-                    placeholder="Summarize your experience..."
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors"
+                    placeholder="Sum it up in a few words"
+                    className="pl-input"
                     value={editFormData.title}
                     onChange={e => setEditFormData(prev => ({ ...prev, title: e.target.value }))}
                   />
                 </div>
 
-                {/* Review comment */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest block">
-                    Review Description
-                  </label>
+                <div>
+                  <label htmlFor="edit-review-comment" className={LABEL}>Your review</label>
                   <textarea
-                    rows={4}
-                    placeholder="Tell us what you liked or disliked about this product..."
-                    className="w-full border border-neutral-200 rounded-lg p-3 text-xs outline-none focus:border-black transition-colors resize-none"
+                    id="edit-review-comment"
+                    rows={5}
+                    placeholder="How does it fit, feel and wear?"
+                    className="pl-input h-auto py-3 resize-none"
                     value={editFormData.comment}
                     onChange={e => setEditFormData(prev => ({ ...prev, comment: e.target.value }))}
                   />
                 </div>
 
-                {/* Recommend toggle */}
-                <div className="flex items-center gap-3">
+                <label htmlFor="editRecommend" className="flex items-center gap-3 text-[14px] text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     id="editRecommend"
-                    className="rounded text-black focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer"
+                    className="w-4 h-4 accent-[var(--color-ink)] cursor-pointer"
                     checked={editFormData.recommend}
                     onChange={e => setEditFormData(prev => ({ ...prev, recommend: e.target.checked }))}
                   />
-                  <label htmlFor="editRecommend" className="text-xs text-neutral-600 font-bold uppercase tracking-wider cursor-pointer">
-                    I recommend this product
-                  </label>
-                </div>
+                  I recommend this piece
+                </label>
               </form>
             </div>
 
-            <div className="border-t border-neutral-100 pt-4 mt-8 flex gap-3">
-              <button
-                type="button"
-                onClick={() => { setIsEditOpen(false); setEditingReviewId(null); }}
-                className="w-1/3 border border-neutral-200 hover:bg-neutral-50 px-4 py-3 rounded-full text-xs font-bold uppercase tracking-[0.1em] text-neutral-600"
-              >
+            <div className="border-t border-line pt-5 mt-10 flex gap-3">
+              <button type="button" onClick={() => { setIsEditOpen(false); setEditingReviewId(null); }} className="pl-btn pl-btn-secondary px-6">
                 Cancel
               </button>
-              <button
-                onClick={handleEditSubmit}
-                disabled={submitting}
-                className="w-2/3 bg-black text-white hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors px-4 py-3 rounded-full text-xs font-bold uppercase tracking-[0.2em]"
-              >
-                {submitting ? "Updating..." : "Save Changes"}
+              <button type="button" onClick={handleEditSubmit} disabled={submitting} className="pl-btn pl-btn-primary flex-1">
+                {submitting ? "Saving…" : "Save changes"}
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Sorting & Filter section */}
-      {reviews.length > 0 && (
-        <div className="flex justify-between items-center border-b border-black/5 pb-4 mb-6">
-          <span className="text-[10px] font-black uppercase text-black/40 tracking-wider">
-            Showing {reviews.length} of {pagination.total} reviews
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-neutral-400 uppercase tracking-widest">Sort:</span>
-            <ThemedSelect
-              value={sort}
-              onChange={e => setSort(e.target.value)}
-              className="border-none bg-transparent text-xs font-bold text-black uppercase tracking-wider focus:ring-0 outline-none p-1 pr-6 cursor-pointer"
-            >
-              <option value="newest">Newest</option>
-              <option value="most_helpful">Most Helpful</option>
-              <option value="highest_rated">Highest Rated</option>
-              <option value="lowest_rated">Lowest Rated</option>
-            </ThemedSelect>
-          </div>
-        </div>
-      )}
-
-      {/* Loading state with Animated Skeleton Loaders */}
-      {loading ? (
-        <div className="space-y-6">
-          {[...Array(3)].map((_, idx) => (
-            <div key={idx} className="border-b border-black/5 pb-8 last:border-0 space-y-4 animate-pulse">
-              <div className="flex justify-between items-start">
-                <div className="space-y-2 w-1/3">
-                  <div className="h-4 bg-neutral-200 rounded w-2/3" />
-                  <div className="h-3 bg-neutral-100 rounded w-1/2" />
-                </div>
-                <div className="h-3 bg-neutral-150 rounded w-16" />
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-neutral-200" />
-                <div className="h-3.5 bg-neutral-100 rounded w-24" />
-              </div>
-              <div className="space-y-2">
-                <div className="h-3.5 bg-neutral-100 rounded w-full" />
-                <div className="h-3.5 bg-neutral-100 rounded w-5/6" />
-              </div>
-              <div className="flex justify-between pt-2">
-                <div className="h-6 bg-neutral-150 rounded-full w-28" />
-                <div className="h-4 bg-neutral-100 rounded w-12" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : reviews.length === 0 ? (
-        /* Empty state */
-        <div className="py-16 text-center border border-dashed border-[#E3DACB] rounded-[var(--radius,0px)] bg-[#FAF7F0]/30">
-          <MessageSquare className="w-10 h-10 text-[#6F655B]/40 mx-auto mb-4" />
-          <p className="text-xs sm:text-sm font-medium uppercase tracking-wider text-[#1E1B19] mb-1">No reviews yet</p>
-          <p className="text-xs text-[#6F655B]/60 max-w-sm mx-auto leading-relaxed mb-6">
-            Be the first to review this product! Share your feedback with other shoppers.
-          </p>
-          <button
-            onClick={() => setIsFormOpen(true)}
-            className="bg-accent text-white hover:opacity-90 transition-colors px-6 py-3 rounded-[var(--radius,0px)] text-xs font-medium uppercase tracking-[0.2em]"
-          >
-            Review product
-          </button>
-        </div>
-      ) : (
-        /* Reviews List */
-        <div className="space-y-8">
-          {reviews.map(review => {
-            const isExpanded = expandedReviews[review._id] || false;
-            const needsTruncation = review.comment && review.comment.length > 280;
-            const displayComment = needsTruncation && !isExpanded 
-              ? `${review.comment.substring(0, 280)}...` 
-              : review.comment;
-            
-            // The server says whether this review belongs to the signed-in visitor (it no longer sends authors' emails).
-            const isOwner = !!session && !!review.isOwner;
-
-            return (
-              <div key={review._id} className="border-b border-black/5 pb-8 last:border-0 last:pb-0 space-y-4">
-                <div className="flex justify-between items-start">
-                  <div className="space-y-1">
-                    {/* Stars */}
-                    <div className="flex gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < review.rating ? "fill-accent text-accent" : "fill-neutral-200 text-neutral-200"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    {/* Review Title */}
-                    {review.title && (
-                      <p className="text-xs sm:text-sm font-medium uppercase tracking-wide text-[#1E1B19]">
-                        {review.title}
-                      </p>
-                    )}
-                  </div>
-
-                  <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">
-                    {new Date(review.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                  </span>
-                </div>
-
-                {/* Reviewer Details with circular color-coded initials avatar */}
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-[var(--radius,0px)] border flex items-center justify-center text-xs font-medium ${getAvatarColor(review.customerName)} shrink-0 select-none`}>
-                    {getInitials(review.customerName)}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#6F655B]/70 font-medium uppercase tracking-wider">
-                    <h3 className="text-[#1E1B19]">{review.customerName}</h3>
-                    {review.verifiedPurchase && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-[var(--radius,0px)] border border-emerald-100/50 text-[9px] font-medium uppercase tracking-wider select-none">
-                          <CheckCircle className="w-2.5 h-2.5 fill-emerald-600 text-white" />
-                          Verified Purchase
-                        </span>
-                      </div>
-                    )}
-                    {review.recommend ? (
-                      <span className="text-[#6F655B]/50">| Recommends Product</span>
-                    ) : (
-                      <span className="text-[#6F655B]/50">| Does Not Recommend</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Review Message */}
-                {review.comment && (
-                  <div className="text-sm text-[#6F655B] leading-relaxed font-normal">
-                    <p>{displayComment}</p>
-                    {needsTruncation && (
-                      <button
-                        onClick={() => toggleExpandReview(review._id)}
-                        className="text-[10px] font-medium text-[#1E1B19] hover:underline uppercase tracking-wider mt-2 flex items-center gap-0.5"
-                      >
-                        {isExpanded ? (
-                          <>Read Less <ChevronUp className="w-3 h-3" /></>
-                        ) : (
-                          <>Read More <ChevronDown className="w-3 h-3" /></>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Photos / video the customer added (shown only after the review was approved) */}
-                {review.media && review.media.length > 0 && (
-                  <div className="flex flex-wrap gap-3">
-                    {review.media.map((m, i) => (
-                      m.type === "video" ? (
-                        <video key={i} src={m.url} controls playsInline preload="metadata" className="w-full max-w-sm rounded-lg bg-black aspect-video" />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={i} src={m.url} alt="Customer photo" className="h-32 w-32 rounded-lg object-cover" />
-                      )
-                    ))}
-                  </div>
-                )}
-
-                {/* Admin Replies */}
-                {review.replies && review.replies.length > 0 && (
-                  <div className="bg-[#FAF7F0]/60 border-l-2 border-[#1E1B19] p-4 rounded-[var(--radius,0px)] space-y-1.5 ml-4">
-                    <div className="flex items-center gap-2 text-[9px] text-[#1E1B19] font-medium uppercase tracking-wider">
-                      <div className="w-1 h-1 bg-[#1E1B19] rounded-full" />
-                      {review.replies[0].staffName} Response
-                    </div>
-                    <p className="text-xs text-[#6F655B] leading-relaxed font-normal">
-                      {review.replies[0].comment}
-                    </p>
-                  </div>
-                )}
-
-                {/* Helpful, Edit & Report actions */}
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-4">
-                    <span className="text-[10px] text-[#6F655B]/50 font-medium uppercase tracking-widest">
-                      Was this helpful?
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleVote(review._id, "helpful")}
-                        disabled={votingIds[review._id]}
-                        className={`p-1.5 rounded-[var(--radius,0px)] hover:bg-[#FAF7F0] transition-colors flex items-center gap-1.5 text-[#6F655B] hover:text-[#1E1B19] ${
-                          votedReviews[review._id] === "helpful" ? "text-[#1E1B19] bg-[#FAF7F0]" : ""
-                        }`}
-                      >
-                        {votingIds[review._id] && votedReviews[review._id] === "helpful" ? (
-                          <Loader className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <ThumbsUp className="w-3.5 h-3.5" />
-                        )}
-                        <span className="text-xs font-medium">{review.helpfulVotes || 0}</span>
-                      </button>
-                      <button
-                        onClick={() => handleVote(review._id, "unhelpful")}
-                        disabled={votingIds[review._id]}
-                        className={`p-1.5 rounded-[var(--radius,0px)] hover:bg-[#FAF7F0] transition-colors flex items-center gap-1.5 text-[#6F655B] hover:text-red-600 ${
-                          votedReviews[review._id] === "unhelpful" ? "text-red-600 bg-[#FAF7F0]" : ""
-                        }`}
-                      >
-                        {votingIds[review._id] && votedReviews[review._id] === "unhelpful" ? (
-                          <Loader className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <ThumbsDown className="w-3.5 h-3.5" />
-                        )}
-                        <span className="text-xs font-medium">{review.unhelpfulVotes || 0}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    {/* Customer editing option - only the owning logged-in customer can edit */}
-                    {isOwner && (
-                      <button
-                        onClick={() => handleOpenEdit(review)}
-                        className="flex items-center gap-1 text-[10px] text-[#6F655B]/60 hover:text-[#1E1B19] font-medium uppercase tracking-wider"
-                      >
-                        <Edit2 className="w-3 h-3" />
-                        Edit Review
-                      </button>
-                    )}
-
-                    {isOwner && <span className="text-neutral-250 text-xs">|</span>}
-
-                    <button
-                      onClick={() => handleReport(review._id)}
-                      className="flex items-center gap-1 text-[10px] text-[#6F655B]/60 hover:text-[#1E1B19] font-medium uppercase tracking-wider"
-                    >
-                      <Flag className="w-3 h-3" />
-                      Report
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="flex justify-center items-center gap-4 pt-6 border-t border-black/5">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => fetchReviews(pagination.page - 1)}
-                className="px-5 py-2.5 border border-neutral-200 hover:border-black disabled:border-neutral-100 disabled:text-neutral-300 rounded-full text-xs font-bold uppercase tracking-widest transition-all"
-              >
-                Prev
-              </button>
-              <span className="text-xs font-bold uppercase tracking-widest text-neutral-500">
-                Page {pagination.page} of {pagination.totalPages}
-              </span>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => fetchReviews(pagination.page + 1)}
-                className="px-5 py-2.5 border border-neutral-200 hover:border-black disabled:border-neutral-100 disabled:text-neutral-300 rounded-full text-xs font-bold uppercase tracking-widest transition-all"
-              >
-                Next
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

@@ -103,51 +103,46 @@ export default function SignupPage() {
   // ── Check-your-email state ──────────────────────────────────────────
   if (submitted) {
     return (
-      <div className="min-h-screen bg-white flex flex-col justify-center pt-8 pb-20 px-6 sm:px-8 font-sans">
-        <div className="max-w-md w-full mx-auto bg-[#FAF9F6] border border-black/[0.04] p-8 sm:p-10 rounded-[4px] shadow-sm text-center space-y-6">
-          <div className="w-14 h-14 bg-black rounded-full flex items-center justify-center mx-auto">
-            <Mail className="w-6 h-6 text-white" />
+      <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+        <div className="max-w-[420px] w-full mx-auto text-center">
+          <div className="w-14 h-14 rounded-full border border-line flex items-center justify-center mx-auto mb-6">
+            <Mail className="w-6 h-6 text-ink" strokeWidth={1.5} />
           </div>
-          <div className="space-y-2">
-            <h1 className="text-[20px] font-black tracking-wider text-black">Check Your Email</h1>
-            <p className="text-[11px] text-black font-semibold leading-relaxed">
-              We&apos;ve sent a verification link to
-            </p>
-            <p className="text-[13px] font-black text-black">{email}</p>
-          </div>
-          <p className="text-[10px] text-black/70 uppercase tracking-widest leading-relaxed">
-            Click the link in the email to verify your account.<br/>
-            The link expires in 24 hours.
+          <p className="pl-eyebrow mb-4">Almost there</p>
+          <h1 className="pl-display-l text-ink">Check your email</h1>
+          <p className="mt-4 text-[15px] text-stone leading-relaxed">
+            We&apos;ve sent a verification link to
           </p>
-          <div className="border-t border-black/10 pt-5 space-y-3">
-            <p className="text-[10px] text-black/50 uppercase tracking-widest">Didn&apos;t receive it?</p>
+          <p className="mt-1 text-[15px] text-ink break-all">{email}</p>
+          <p className="mt-4 text-[13px] text-stone leading-relaxed">
+            Click the link in the email to verify your account. The link expires in 24 hours.
+          </p>
+          <div className="mt-8 pt-6 border-t border-line space-y-3">
+            <p className="text-[13px] text-stone">Didn&apos;t receive it?</p>
             <button
               type="button"
               onClick={handleResend}
               disabled={resending}
-              className="text-[10px] font-black uppercase tracking-widest text-black underline underline-offset-4 hover:opacity-70 transition cursor-pointer disabled:opacity-50"
+              className="pl-link cursor-pointer disabled:opacity-50"
             >
-              {resending ? "Sending..." : "Resend Verification Email"}
+              {resending ? "Sending\u2026" : "Resend verification email"}
             </button>
             {resendMessage && (
-              <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 p-2.5 rounded-[3px] text-center">
+              <p role="status" className="text-[13px] text-ink bg-bone p-3">
                 {resendMessage}
               </p>
             )}
             {resendError && (
-              <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-[3px] text-center">
+              <p role="alert" className="text-[13px] text-[#7f2a22] bg-[#f8ecea] border border-[#e8c9c4] p-3">
                 {resendError}
               </p>
             )}
-            <p className="text-[9px] text-black/50 leading-relaxed">
-              Be sure to check your <strong>Spam / Junk</strong> folder as verification emails can sometimes land there.
+            <p className="text-[12px] text-stone leading-relaxed">
+              Be sure to check your spam or junk folder: verification emails sometimes land there.
             </p>
           </div>
-          <Link
-            href="/login"
-            className="block text-[9px] text-black/40 uppercase tracking-[0.3em] hover:text-black transition-colors"
-          >
-            Back to Sign In
+          <Link href="/login" className="pl-btn pl-btn-secondary mt-8">
+            Back to sign in
           </Link>
         </div>
       </div>
@@ -156,53 +151,60 @@ export default function SignupPage() {
 
   // ── Signup form ─────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-center pt-8 pb-20 px-6 sm:px-8 font-sans">
-      <div className="max-w-md w-full mx-auto bg-[#FAF9F6] border border-black/[0.04] p-8 sm:p-10 rounded-[4px] shadow-sm">
-        <div className="text-center">
-          <h1 className="text-2xl md:text-3xl font-black tracking-wider text-black">Create Account</h1>
-          <p className="mt-2 text-[10px] font-bold text-black/50 uppercase tracking-widest">Join Pairo Lifestyle</p>
+    <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+      <div className="max-w-[420px] w-full mx-auto">
+        <div className="text-center mb-10">
+          <p className="pl-eyebrow mb-4">Join Pairo Lifestyle</p>
+          <h1 className="pl-display-l text-ink">Create an account</h1>
+          <p className="mt-3 text-[15px] text-stone">Track orders, save addresses and check out faster.</p>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form className="space-y-6" onSubmit={handleSubmit}>
           {error && (
-            <div className="bg-red-50 text-red-600 text-[10px] font-bold p-4 rounded-[4px] text-center uppercase tracking-widest border border-red-100">
+            <div role="alert" className="p-4 text-[13px] border bg-[#f8ecea] text-[#7f2a22] border-[#e8c9c4]">
               {error}
             </div>
           )}
 
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black px-0.5">Full Name</label>
+          <div className="space-y-5">
+            <div>
+              <label htmlFor="signup-name" className="block text-[12px] text-stone mb-1.5">Full name</label>
               <input
+                id="signup-name"
                 type="text"
                 required
-                className="block w-full px-4 py-3 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
-                placeholder="John Doe"
+                autoComplete="name"
+                className="pl-input"
+                placeholder="Your name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black px-0.5">Email Address</label>
+            <div>
+              <label htmlFor="signup-email" className="block text-[12px] text-stone mb-1.5">Email address</label>
               <input
+                id="signup-email"
                 type="email"
                 required
-                className="block w-full px-4 py-3 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                autoComplete="email"
+                className="pl-input"
                 placeholder="email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black px-0.5">Password</label>
+            <div>
+              <label htmlFor="signup-password" className="block text-[12px] text-stone mb-1.5">Password</label>
               <div className="relative">
                 <input
+                  id="signup-password"
                   type={showPassword ? "text" : "password"}
                   required
                   minLength={8}
-                  className="block w-full px-4 py-3 pr-12 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                  autoComplete="new-password"
+                  className="pl-input pr-12"
                   placeholder="Minimum 8 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -210,24 +212,24 @@ export default function SignupPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black transition-colors"
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-stone hover:text-ink transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+          <label className="flex items-start gap-3 cursor-pointer select-none">
             <input
               type="checkbox"
               name="marketingOptIn"
               checked={marketingOptIn}
               onChange={(e) => setMarketingOptIn(e.target.checked)}
-              className="accent-black w-4 h-4 mt-0.5 shrink-0"
+              className="accent-[#16120f] w-4 h-4 mt-0.5 shrink-0"
             />
-            <span className="text-[11px] text-black/70 font-medium leading-relaxed">{OPT_IN_TEXT.signup}</span>
+            <span className="text-[13px] text-stone leading-relaxed">{OPT_IN_TEXT.signup}</span>
           </label>
 
           <input
@@ -248,15 +250,15 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-black text-white rounded-[4px] text-[10px] font-black uppercase tracking-[0.2em] hover:bg-neutral-900 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+            className="pl-btn pl-btn-primary pl-btn-block h-14 disabled:opacity-50"
           >
-            {loading ? "Creating Account..." : "Create Account"}
+            {loading ? "Creating account\u2026" : "Create account"}
           </button>
 
-          <div className="text-center pt-2">
-            <p className="text-[11px] text-black/60 font-medium tracking-wide">
+          <div className="pt-6 border-t border-line text-center">
+            <p className="text-[14px] text-stone">
               Already have an account?{" "}
-              <Link href="/login" className="text-black font-black uppercase tracking-wider hover:underline underline-offset-2 ml-1">Sign in</Link>
+              <Link href="/login" className="pl-link ml-1">Sign in</Link>
             </p>
           </div>
         </form>

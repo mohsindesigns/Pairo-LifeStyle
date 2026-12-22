@@ -15,8 +15,8 @@ import { downloadUrl, openPreview, printUrl } from "@/components/ui/preview-pane
 import OffsiteLink from "@/components/ui/OffsiteLink";
 import { toast } from "react-hot-toast";
 import HsCodePicker, { useHsCodes } from "@/components/admin/HsCodePicker";
-import { hsCodeDigits, hsCodeError } from "@/lib/customs";
-import DhlPickupFields, { pickupFormFrom, pickupWhen } from "@/components/admin/orders/DhlPickupFields";
+import { hsCodeText, hsCodeError } from "@/lib/customs";
+import DhlPickupFields, { pickupFormFrom, pickupWhen, pickupProgress } from "@/components/admin/orders/DhlPickupFields";
 
 const MAX_PARCELS = 10;
 const DIMS = ["length", "width", "height"];
@@ -176,13 +176,13 @@ function Problems({ problems }) {
 const HS_SOURCE = { product: "from the product", store: "store default" };
 
 /**
- * The customs invoice's lines before the label is made: each item's HS code and where it comes from (the product's
- * Customs tab or the store default), so a missing or wrong code is caught while it can still be changed. Staff who can
- * edit pick a code already added to products or type one: it is saved to the product, so later orders have it too.
+ * The customs invoice's lines before the label is made: each item's customs description (else its name) and HS code,
+ * and where the code comes from (the product's Customs tab or the store default), so a wrong one is caught while it can
+ * still be changed. Staff who can edit change both here: they are saved to the product, so later orders have them too.
  */
 function CustomsLines({ lines: initialLines, canEdit }) {
   const [lines, setLines] = useState(() => (Array.isArray(initialLines) ? initialLines : []));
-  const [editing, setEditing] = useState(null); // { index, productId, name, value }
+  const [editing, setEditing] = useState(null); // { index, productId, name, value (HS code), description }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const hsCodes = useHsCodes(!!editing);
@@ -192,7 +192,7 @@ function CustomsLines({ lines: initialLines, canEdit }) {
 
   const startEdit = (l, index) => {
     setError("");
-    setEditing({ index, productId: l.productId, name: l.name, value: l.hsSource === "product" ? l.hsCode : "" });
+    setEditing({ index, productId: l.productId, name: l.name, value: l.hsSource === "product" ? l.hsCode : "", description: l.description || "" });
   };
 
   const save = async () => {
@@ -204,21 +204,21 @@ function CustomsLines({ lines: initialLines, canEdit }) {
       const res = await fetch(`/api/admin/products/${editing.productId}/hs-code`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hsCode: editing.value }),
+        body: JSON.stringify({ hsCode: editing.value, description: editing.description }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return setError(data.error || "The HS code could not be saved.");
-      // Every line of this product now goes out with the saved code (none: the store default, if there is one).
-      const own = hsCodeDigits(data.hsCode);
-      const store = hsCodeDigits(hsCodes.storeDefault);
+      if (!res.ok) return setError(data.error || "The customs details could not be saved.");
+      // Every line of this product now goes out with the saved details (no code: the store default, if there is one).
+      const own = hsCodeText(data.hsCode);
+      const store = hsCodeText(hsCodes.storeDefault);
       setLines((list) => list.map((l) => (l.productId === editing.productId
-        ? { ...l, hsCode: own || store, hsSource: own ? "product" : store ? "store" : "" }
+        ? { ...l, description: data.description || "", hsCode: own || store, hsSource: own ? "product" : store ? "store" : "" }
         : l)));
-      toast.success(own ? `HS code ${data.hsCode} saved to the product` : "HS code removed from the product");
+      toast.success("Customs details saved to the product");
       hsCodes.reload();
       setEditing(null);
     } catch {
-      setError("The HS code could not be saved. Check the connection and try again.");
+      setError("The customs details could not be saved. Check the connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -236,20 +236,35 @@ function CustomsLines({ lines: initialLines, canEdit }) {
               </span>
               <span style={{ fontFamily: MONO, color: l.hsCode ? undefined : RED }}>{l.hsCode ? `HS ${l.hsCode}` : "No HS code"}</span>
               <span className="wp-muted">
-                {[HS_SOURCE[l.hsSource], l.description ? `declared as “${l.description}”` : "", l.manufacturerCountry ? `made in ${l.manufacturerCountry}` : ""]
+                {[HS_SOURCE[l.hsSource], l.description ? `declared as “${l.description}”` : "declared by its product name", l.manufacturerCountry ? `made in ${l.manufacturerCountry}` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
               {editable(l) && editing?.index !== i && (
                 <button type="button" className="wp-link" style={LINK_BTN} onClick={() => startEdit(l, i)}>
-                  {l.hsSource === "product" ? "Change HS code" : "Add HS code"}
+                  Change description / HS code
                 </button>
               )}
             </div>
             {editing?.index === i && (
               <div style={{ margin: "6px 0 4px", padding: "8px 10px", border: "1px solid #dcdcde", background: "#f6f7f7", maxWidth: 460 }}>
+                <label htmlFor={`dhl-desc-${i}`} className="wp-flabel" style={{ display: "block", marginBottom: 4 }}>
+                  Customs description for {editing.name}
+                </label>
+                <input
+                  id={`dhl-desc-${i}`}
+                  className="wp-input"
+                  maxLength={200}
+                  placeholder="e.g. Men's leather jacket"
+                  aria-describedby={`dhl-desc-${i}-hint`}
+                  value={editing.description}
+                  onChange={(e) => { const description = e.target.value; setEditing((s) => ({ ...s, description })); }}
+                />
+                <p id={`dhl-desc-${i}-hint`} className="wp-muted" style={{ margin: "6px 0 10px" }}>
+                  The name DHL prints for this item on the customs invoice. Empty uses the product name.
+                </p>
                 <label htmlFor={`dhl-hs-${i}`} className="wp-flabel" style={{ display: "block", marginBottom: 4 }}>
-                  HS code for {editing.name}
+                  HS code
                 </label>
                 <HsCodePicker
                   id={`dhl-hs-${i}`}
@@ -260,7 +275,7 @@ function CustomsLines({ lines: initialLines, canEdit }) {
                   hsCodes={hsCodes}
                 />
                 <p id={`dhl-hs-${i}-hint`} className="wp-muted" style={{ margin: "6px 0 0" }}>
-                  Saved to the product, so its later orders have it too.
+                  Both are saved to the product, so its later orders have them too.
                 </p>
                 {error && <ErrorText>{error}</ErrorText>}
                 <div style={{ ...ROW_FLEX, marginTop: 8 }}>
@@ -280,7 +295,7 @@ function CustomsLines({ lines: initialLines, canEdit }) {
         <p style={{ margin: "8px 0 0", color: "#614200" }}>
           {missing === lines.length ? "None of these lines has an HS code" : `${plural(missing, "line")} ${missing === 1 ? "has" : "have"} no HS code`}
           , so the customs invoice goes out without one.{" "}
-          {canEdit ? "Use “Add HS code” on the line" : "Add it in the product’s Customs tab"}, or set a store default in{" "}
+          {canEdit ? "Use “Change description / HS code” on the line" : "Add it in the product’s Customs tab"}, or set a store default in{" "}
           <Link href={SETTINGS_HREF} className="wp-link">Settings › Shipping › DHL Express</Link>.
         </p>
       )}
@@ -584,7 +599,7 @@ function CreateForm({ orderId, info, canEdit, onCreated, onSaved, onNotice }) {
             />
             {currency && <span className="wp-muted">{currency}</span>}
           </div>
-          <p className="wp-muted wp-ship-hint">What the customer paid for the items. DHL prints it on the customs invoice.</p>
+          <p className="wp-muted wp-ship-hint">What the customer paid for the items, after discounts. DHL prints it on the customs invoice.</p>
         </Row>
       )}
 
@@ -671,13 +686,14 @@ function RatesTable({ rates, selected, onUse }) {
 
 const PICKUP_KIND = { label: "booked with the label", order: "for this label", day: "shared with the day's labels" };
 
-/** The label's courier pickup: what is booked (book / change / cancel), or nothing yet (book one). */
+/** The label's courier pickup: what is booked (book / change / cancel) or was collected, or nothing yet (book one). */
 function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
   const pickup = info.pickup || null;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const progress = pickupProgress(pickup, orderId);
   const others = pickup ? Math.max(0, (pickup.shipments || []).length - 1) : 0;
 
   const open = () => {
@@ -736,7 +752,10 @@ function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
             <strong>{pickupWhen(pickup)}</strong>
             <span className="wp-muted" style={{ fontFamily: MONO }}>#{pickup.confirmationNumber}</span>
             {pickup.environment !== "production" && <Badge>TEST: no courier comes</Badge>}
+            {progress.locked && <strong style={{ color: GREEN }}>Collected</strong>}
           </div>
+          {progress.note && <p style={{ margin: "2px 0 0" }}>{progress.note}</p>}
+          {progress.warning && <p role="alert" style={{ margin: "4px 0 0", color: RED, fontWeight: 600 }}>{progress.warning}</p>}
           <p className="wp-muted" style={{ margin: "2px 0 0" }}>
             {PICKUP_KIND[pickup.kind] || ""}
             {others ? ` (${plural(others, "other label")} in the same pickup)` : ""}
@@ -762,8 +781,8 @@ function PickupRow({ orderId, info, canEdit, onChanged, onNotice }) {
       {error && <ErrorText>{error}</ErrorText>}
       {canEdit && !editing && (
         <div style={{ ...ROW_FLEX, marginTop: 6 }}>
-          <button type="button" className="wp-btn" onClick={open}>{pickup ? "Change pickup" : "Book pickup"}</button>
-          {pickup && (
+          {!progress.locked && <button type="button" className="wp-btn" onClick={open}>{pickup ? "Change pickup" : "Book pickup"}</button>}
+          {pickup && !progress.locked && (
             <button type="button" className="wp-link" style={{ ...LINK_BTN, color: RED }} onClick={cancel} disabled={busy === "cancel"}>
               {busy === "cancel" ? "Cancelling…" : "Cancel pickup"}
             </button>
@@ -806,6 +825,7 @@ function ShipmentView({ orderId, info, shipment, canEdit, onPickupChanged, onDis
       const { ok, data } = await callDhl(orderId, { path: "/track" });
       if (!ok) return setTrackError(data.error || "DHL tracking could not be loaded.");
       setTracking(data.tracking || { events: [] });
+      if (data.pickupUpdated) onPickupChanged?.();
     } catch {
       setTrackError("DHL tracking could not be loaded. Please try again.");
     } finally {

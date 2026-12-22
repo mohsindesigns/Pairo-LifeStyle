@@ -147,8 +147,11 @@ export default function ProfilePage() {
         const latestItem = latestOrder.items?.[0];
         if (latestItem) {
           const reviewId = `${latestOrder.id}-${latestItem.productId}`;
-          setExpandedOrderId(latestOrder.id);
-          setActiveReviewId(reviewId);
+          // Opened on the next tick, not synchronously inside the effect (react-hooks/set-state-in-effect).
+          setTimeout(() => {
+            setExpandedOrderId(latestOrder.id);
+            setActiveReviewId(reviewId);
+          }, 0);
           // Gently scroll to the order
           setTimeout(() => {
             const el = document.getElementById(`order-row-${latestOrder.id}`);
@@ -191,15 +194,15 @@ export default function ProfilePage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6]">
-        <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-paper">
+        <div className="w-5 h-5 border-2 border-ink border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!session || !userData) return null;
 
-  const inputClass = "w-full bg-white border border-black/10 rounded-[4px] px-4 py-3 text-sm font-medium focus:border-black outline-none transition-all text-black";
+  const inputClass = "w-full h-12 bg-paper border border-line px-4 text-[15px] focus:border-ink outline-none transition-colors text-ink placeholder:text-stone";
 
   const getInitials = (name) => {
     if (!name) return "PA";
@@ -254,20 +257,23 @@ export default function ProfilePage() {
 
   const getStatusColor = (status) => {
     if (status === 'Delivered' || status === 'Completed') {
-      return 'bg-black text-white';
+      return 'bg-ink text-paper';
     }
     if (status === 'Cancelled' || status === 'Refunded') {
-      return 'bg-neutral-50 text-neutral-400 border border-neutral-200/60 line-through';
+      return 'bg-bone text-stone border border-line line-through';
     }
-    return 'bg-neutral-100 text-black border border-black/5';
+    return 'bg-bone text-ink border border-line';
   };
 
   const timelineSteps = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-black font-sans selection:bg-black selection:text-white pt-2 pb-12">
-      <h1 className="sr-only">My Account</h1>
-      <div className="container mx-auto px-2 sm:px-4 md:px-8">
+    <div className="min-h-screen bg-paper text-ink selection:bg-ink selection:text-paper pb-20 md:pb-28">
+      <div className="pl-container">
+        <header className="pt-10 pb-8 md:pt-14 md:pb-10 mb-8 border-b border-line">
+          <p className="pl-eyebrow mb-3">Your account</p>
+          <h1 className="pl-display-l text-ink">My account</h1>
+        </header>
         <div className="w-full mx-auto">
           {/* Main Dashboard Content Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -277,7 +283,7 @@ export default function ProfilePage() {
 
               {/* Feedback alert */}
               {feedback && (
-                <div className={`p-3.5 rounded-[4px] border text-xs font-medium text-center ${
+                <div className={`p-3.5 border text-xs font-medium text-center ${
                   feedback.type === 'success'
                     ? 'bg-green-50 text-green-700 border-green-100'
                     : 'bg-red-50 text-red-600 border-red-100'
@@ -287,32 +293,32 @@ export default function ProfilePage() {
               )}
 
               {/* User Profile Card */}
-              <div className="bg-white border border-neutral-100 p-6 rounded-[4px]">
+              <div className="bg-paper border border-line p-6">
                 <div className="flex flex-col items-center text-center gap-3 pb-5">
                   {/* Initials Avatar */}
-                  <div className="w-12 h-12 rounded-full bg-black text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-ink text-paper flex items-center justify-center text-sm font-semibold shrink-0">
                     {initials}
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-black">{userData.name}</h2>
+                    <h2 className="pl-display-s text-ink">{userData.name}</h2>
                     {userData.addresses?.[0]?.phone && (
-                      <p className="text-sm text-neutral-400 mt-0.5">{userData.addresses[0].phone}</p>
+                      <p className="text-sm text-stone mt-0.5">{userData.addresses[0].phone}</p>
                     )}
-                    <p className="text-sm text-neutral-400 mt-0.5">{userData.email}</p>
+                    <p className="text-sm text-stone mt-0.5">{userData.email}</p>
                     {userData.pendingEmail && (
-                      <div className="mt-3 p-3 bg-amber-50 border border-amber-200 text-amber-700 rounded-[4px] text-[8px] font-bold uppercase tracking-wider leading-relaxed shadow-sm">
+                      <div className="mt-3 p-3 bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-medium uppercase tracking-wider leading-relaxed">
                         Verification pending for:<br/>
-                        <span className="font-mono lowercase text-[9px] block mt-0.5 font-bold text-amber-800">{userData.pendingEmail}</span>
+                        <span className="tabular-nums lowercase text-[11px] block mt-0.5 font-medium text-amber-800">{userData.pendingEmail}</span>
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-neutral-100">
+                <div className="pt-4 border-t border-line">
                   {editingInfo ? (
                     <div className="space-y-3">
                       <div className="space-y-1">
-                        <label className="text-sm text-neutral-500">Full Name</label>
+                        <label className="text-sm text-stone">Full Name</label>
                         <input
                           className={inputClass}
                           value={infoForm.name}
@@ -321,7 +327,7 @@ export default function ProfilePage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-sm text-neutral-500">Email Address</label>
+                        <label className="text-sm text-stone">Email Address</label>
                         <input
                           className={inputClass}
                           value={infoForm.email}
@@ -332,13 +338,13 @@ export default function ProfilePage() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleAction("updateInfo", infoForm)}
-                          className="flex-1 bg-black text-white py-2.5 rounded-[4px] text-sm font-medium hover:bg-neutral-800 transition-all cursor-pointer"
+                          className="flex-1 bg-ink text-paper py-2.5 text-sm font-medium hover:bg-ink-soft transition-all cursor-pointer"
                         >
                           Save
                         </button>
                         <button
                           onClick={() => setEditingInfo(false)}
-                          className="flex-1 border border-neutral-200 text-neutral-600 hover:bg-neutral-50 py-2.5 rounded-[4px] text-sm font-medium transition-all cursor-pointer"
+                          className="flex-1 border border-line text-stone hover:bg-bone py-2.5 text-sm font-medium transition-all cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -348,13 +354,13 @@ export default function ProfilePage() {
                     <div className="flex flex-col gap-2">
                       <button
                         onClick={() => setEditingInfo(true)}
-                        className="w-full border border-neutral-200 text-black hover:bg-neutral-50 py-2.5 rounded-[4px] text-sm font-medium transition-all cursor-pointer flex items-center justify-center gap-2"
+                        className="w-full border border-line text-ink hover:bg-bone py-2.5 text-sm font-medium transition-all cursor-pointer flex items-center justify-center gap-2"
                       >
                         <User className="w-4 h-4" /> Edit Profile
                       </button>
                       <button
                         onClick={() => signOut({ callbackUrl: "/" })}
-                        className="w-full bg-black text-white hover:bg-neutral-800 py-2.5 rounded-[4px] text-sm font-medium transition-all cursor-pointer flex items-center justify-center gap-2"
+                        className="w-full bg-ink text-paper hover:bg-ink-soft py-2.5 text-sm font-medium transition-all cursor-pointer flex items-center justify-center gap-2"
                       >
                         <LogOut className="w-4 h-4" /> Sign Out
                       </button>
@@ -364,34 +370,34 @@ export default function ProfilePage() {
               </div>
 
               {/* Order Statistics Block (2x2 Grid) */}
-              <div className="bg-white border border-neutral-100 rounded-[4px] overflow-hidden">
-                <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 text-center">
+              <div className="bg-paper border border-line overflow-hidden">
+                <div className="grid grid-cols-2 divide-x divide-y divide-line text-center">
                   <div className="p-4 space-y-1">
-                    <p className="text-2xl font-semibold text-black">{pendingCount}</p>
-                    <p className="text-xs text-neutral-400">Pending</p>
+                    <p className="text-2xl font-semibold text-ink">{pendingCount}</p>
+                    <p className="text-xs text-stone">Pending</p>
                   </div>
                   <div className="p-4 space-y-1">
-                    <p className="text-2xl font-semibold text-black">{confirmedCount}</p>
-                    <p className="text-xs text-neutral-400">Confirmed</p>
+                    <p className="text-2xl font-semibold text-ink">{confirmedCount}</p>
+                    <p className="text-xs text-stone">Confirmed</p>
                   </div>
                   <div className="p-4 space-y-1">
-                    <p className="text-2xl font-semibold text-black">{dispatchedCount}</p>
-                    <p className="text-xs text-neutral-400">Dispatched</p>
+                    <p className="text-2xl font-semibold text-ink">{dispatchedCount}</p>
+                    <p className="text-xs text-stone">Dispatched</p>
                   </div>
                   <div className="p-4 space-y-1">
-                    <p className="text-2xl font-semibold text-black">{deliveredCount}</p>
-                    <p className="text-xs text-neutral-400">Delivered</p>
+                    <p className="text-2xl font-semibold text-ink">{deliveredCount}</p>
+                    <p className="text-xs text-stone">Delivered</p>
                   </div>
                 </div>
               </div>
 
               {/* Saved Locations Block */}
-              <div className="space-y-4 bg-white border border-neutral-100 p-6 rounded-[4px]">
+              <div className="space-y-4 bg-paper border border-line p-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-black flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> Saved Addresses</h2>
+                  <h2 className="text-[13px] font-medium text-ink flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" strokeWidth={1.5} /> Saved addresses</h2>
                   <button
                     onClick={() => setShowAddressForm(!showAddressForm)}
-                    className="text-sm text-neutral-400 hover:text-black transition-colors cursor-pointer"
+                    className="text-sm text-stone hover:text-ink transition-colors cursor-pointer"
                   >
                     {showAddressForm ? "Cancel" : "+ Add"}
                   </button>
@@ -405,28 +411,28 @@ export default function ProfilePage() {
                       exit={{ height: 0, opacity: 0 }}
                       className="overflow-hidden"
                     >
-                      <div className="p-4 bg-neutral-50 rounded-[4px] border border-neutral-100 space-y-3">
+                      <div className="p-4 bg-bone border border-line space-y-3">
                         <div className="space-y-1">
-                          <label className="text-sm text-neutral-500">Recipient Name</label>
+                          <label className="text-sm text-stone">Recipient Name</label>
                           <input placeholder="Full Name" className={inputClass} value={addressForm.fullName} onChange={e => setAddressForm({ ...addressForm, fullName: e.target.value })} />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-sm text-neutral-500">Street Address</label>
+                          <label className="text-sm text-stone">Street Address</label>
                           <input placeholder="Street" className={inputClass} value={addressForm.street} onChange={e => setAddressForm({ ...addressForm, street: e.target.value })} />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <label className="text-sm text-neutral-500">City</label>
+                            <label className="text-sm text-stone">City</label>
                             <input placeholder="City" className={inputClass} value={addressForm.city} onChange={e => setAddressForm({ ...addressForm, city: e.target.value })} />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-sm text-neutral-500">Zip Code</label>
+                            <label className="text-sm text-stone">Zip Code</label>
                             <input placeholder="Zip Code" className={inputClass} value={addressForm.zipCode} onChange={e => setAddressForm({ ...addressForm, zipCode: e.target.value })} />
                           </div>
                         </div>
                         <button
                           onClick={() => handleAction("addAddress", addressForm)}
-                          className="w-full bg-black text-white py-2.5 rounded-[4px] text-sm font-medium hover:bg-neutral-800 transition-all cursor-pointer"
+                          className="w-full bg-ink text-paper py-2.5 text-sm font-medium hover:bg-ink-soft transition-all cursor-pointer"
                         >
                           Save Address
                         </button>
@@ -437,21 +443,21 @@ export default function ProfilePage() {
 
                 <div className="space-y-2">
                   {!userData.addresses?.length ? (
-                    <p className="text-sm text-neutral-400 text-center py-4">
+                    <p className="text-sm text-stone text-center py-4">
                       No addresses saved yet.
                     </p>
                   ) : (
                     (userData.addresses || []).map((addr) => (
-                      <div key={addr._id} className="p-3.5 bg-neutral-50 border border-neutral-100 rounded-[4px] flex justify-between items-start">
+                      <div key={addr._id} className="p-3.5 bg-bone border border-line flex justify-between items-start">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-black truncate">{addr.fullName}</p>
-                          <p className="text-sm text-neutral-400 leading-relaxed mt-0.5 truncate">
+                          <p className="text-sm font-medium text-ink truncate">{addr.fullName}</p>
+                          <p className="text-sm text-stone leading-relaxed mt-0.5 truncate">
                             {addr.street}, {addr.city}
                           </p>
                         </div>
                         <button
                           onClick={() => handleAction("deleteAddress", { id: addr._id })}
-                          className="text-neutral-300 hover:text-red-500 transition-colors p-1 cursor-pointer shrink-0"
+                          className="text-stone/70 hover:text-red-500 transition-colors p-1 cursor-pointer shrink-0"
                           aria-label="Delete address"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -468,24 +474,24 @@ export default function ProfilePage() {
             <div className="lg:col-span-9 space-y-4">
 
               {/* Header Navigation Tab + Search Bar */}
-              <div className="bg-white p-3 rounded-[4px] border border-neutral-100 flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-                <div className="flex gap-1 p-1 bg-neutral-50 rounded-[4px]">
+              <div className="bg-paper p-3 border border-line flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+                <div className="flex gap-1 p-1 bg-bone">
                   <button
                     onClick={() => setActiveTab("active")}
-                    className={`px-4 py-2 text-sm font-medium rounded-[3px] transition-all cursor-pointer ${
+                    className={`px-4 py-2 text-sm font-medium transition-all cursor-pointer ${
                       activeTab === "active"
-                        ? "bg-black text-white"
-                        : "text-neutral-400 hover:text-black"
+                        ? "bg-ink text-paper"
+                        : "text-stone hover:text-ink"
                     }`}
                   >
                     Active Orders
                   </button>
                   <button
                     onClick={() => setActiveTab("previous")}
-                    className={`px-4 py-2 text-sm font-medium rounded-[3px] transition-all cursor-pointer ${
+                    className={`px-4 py-2 text-sm font-medium transition-all cursor-pointer ${
                       activeTab === "previous"
-                        ? "bg-black text-white"
-                        : "text-neutral-400 hover:text-black"
+                        ? "bg-ink text-paper"
+                        : "text-stone hover:text-ink"
                     }`}
                   >
                     Previous Orders
@@ -494,13 +500,13 @@ export default function ProfilePage() {
 
                 {/* Search Bar */}
                 <div className="relative w-full sm:w-56">
-                  <Search className="w-3.5 h-3.5 text-neutral-300 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-stone/70 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search orders..."
-                    className="w-full bg-neutral-50 border border-neutral-100 rounded-[4px] pl-9 pr-4 py-2 text-sm font-medium placeholder:text-neutral-300 focus:border-neutral-300 outline-none transition-colors text-black"
+                    className="w-full bg-bone border border-line pl-9 pr-4 py-2 text-sm font-medium placeholder:text-stone focus:border-ink outline-none transition-colors text-ink"
                   />
                 </div>
               </div>
@@ -508,9 +514,9 @@ export default function ProfilePage() {
               {/* Order List Rows */}
               <div className="space-y-3">
                 {filteredOrders.length === 0 ? (
-                  <div className="py-16 text-center border border-dashed border-neutral-100 rounded-[4px] bg-white space-y-3">
-                    <ShoppingBag className="w-10 h-10 text-neutral-200 mx-auto" />
-                    <p className="text-xs text-neutral-400">No orders matched your criteria.</p>
+                  <div className="py-16 text-center border border-dashed border-line bg-paper space-y-3">
+                    <ShoppingBag className="w-10 h-10 text-sand mx-auto" />
+                    <p className="text-xs text-stone">No orders matched your criteria.</p>
                   </div>
                 ) : (
                   filteredOrders.map((order, i) => {
@@ -530,36 +536,36 @@ export default function ProfilePage() {
                       <div
                         key={order.id}
                         id={`order-row-${order.id}`}
-                        className={`border rounded-[4px] bg-white transition-all overflow-hidden ${
-                          isExpanded ? 'border-neutral-200' : 'border-neutral-100 hover:border-neutral-200'
+                        className={`border bg-paper transition-all overflow-hidden ${
+                          isExpanded ? 'border-line' : 'border-line hover:border-stone'
                         }`}
                       >
                         {/* Summary Header Row */}
                         <div
                           onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
-                          className="px-5 py-4 grid grid-cols-2 md:grid-cols-12 items-center gap-4 cursor-pointer hover:bg-neutral-50/50 transition-colors select-none text-left"
+                          className="px-5 py-4 grid grid-cols-2 md:grid-cols-12 items-center gap-4 cursor-pointer hover:bg-bone/50 transition-colors select-none text-left"
                         >
                           {/* Col 1: Order Number */}
                           <div className="space-y-0.5 md:col-span-2 min-w-0">
-                            <p className="text-xs text-neutral-400">Order</p>
-                            <p className="text-sm font-semibold text-black font-mono">#{order.orderNumber}</p>
+                            <p className="text-xs text-stone">Order</p>
+                            <p className="text-sm font-semibold text-ink tabular-nums">#{order.orderNumber}</p>
                           </div>
 
                           {/* Col 2: Tracking ID */}
                           <div className="space-y-0.5 md:col-span-3 min-w-0">
-                            <p className="text-xs text-neutral-400">Tracking</p>
-                            <p className="text-sm font-medium text-black font-mono truncate" title={order.trackingId}>{order.trackingId || "—"}</p>
+                            <p className="text-xs text-stone">Tracking</p>
+                            <p className="text-sm font-medium text-ink tabular-nums truncate" title={order.trackingId}>{order.trackingId || "—"}</p>
                           </div>
 
                           {/* Col 3: Creation Date */}
                           <div className="space-y-0.5 md:col-span-3 min-w-0">
-                            <p className="text-xs text-neutral-400">Date</p>
-                            <p className="text-sm font-medium text-black">{formatOrderDate(order.date)}</p>
+                            <p className="text-xs text-stone">Date</p>
+                            <p className="text-sm font-medium text-ink">{formatOrderDate(order.date)}</p>
                           </div>
 
                           {/* Col 4: Product Rating */}
                           <div className="space-y-0.5 col-span-2 md:col-span-2 min-w-0">
-                            <p className="text-xs text-neutral-400">Rating</p>
+                            <p className="text-xs text-stone">Rating</p>
                             <div
                               className="flex items-center gap-0.5"
                               onMouseLeave={() => setOrderHoverRatings(prev => ({ ...prev, [order.id]: 0 }))}
@@ -597,7 +603,7 @@ export default function ProfilePage() {
                                     }`}
                                   >
                                     <Star className={`w-3 h-3 transition-colors ${
-                                      isFilled ? 'fill-yellow-400 text-yellow-400' : 'fill-none text-black/20'
+                                      isFilled ? 'fill-[#8e6235] text-brass' : 'fill-none text-stone/70'
                                     }`} />
                                   </button>
                                 );
@@ -607,28 +613,28 @@ export default function ProfilePage() {
 
                           {/* Col 5: Status Badge */}
                           <div className="flex md:col-span-1 md:justify-center min-w-0">
-                            <span className={`inline-block px-3 py-1 text-[9px] font-black uppercase tracking-[0.15em] rounded-[2px] ${getStatusColor(order.status)}`}>
+                            <span className={`inline-block px-3 py-1 text-[11px] font-medium uppercase tracking-[0.15em] ${getStatusColor(order.status)}`}>
                               {order.status}
                             </span>
                           </div>
 
                           {/* Col 6: Chevron */}
-                          <div className="flex md:col-span-1 justify-end text-black min-w-0">
+                          <div className="flex md:col-span-1 justify-end text-ink min-w-0">
                             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </div>
                         </div>
 
                         {/* Expanded Items & Info Area */}
                         {isExpanded && (
-                          <div className="border-t border-neutral-100 bg-neutral-50/50 p-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
+                          <div className="border-t border-line bg-bone/50 p-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
                             
                             {/* Left Column: ORDER DETAIL */}
                             <div className="space-y-4">
-                              <h4 className="text-sm font-semibold text-black border-b border-neutral-100 pb-2">Order Items</h4>
+                              <h4 className="text-sm font-semibold text-ink border-b border-line pb-2">Order Items</h4>
                               
                               {/* Line Items */}
                               <div className="space-y-3">
-                                <div className="divide-y divide-neutral-100 bg-white border border-neutral-100 rounded-[4px] p-4 space-y-4">
+                                <div className="divide-y divide-line bg-paper border border-line p-4 space-y-4">
                                   {(order.items || []).map((item, idx) => {
                                     const reviewId = `${order.id}-${item.productId}`;
                                     const showForm = activeReviewId === reviewId;
@@ -636,7 +642,7 @@ export default function ProfilePage() {
                                       <div key={idx} className="pt-4 first:pt-0 space-y-3">
                                         <div className="flex justify-between items-center gap-4">
                                           <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-14 h-14 rounded-[8px] border border-neutral-200 overflow-hidden bg-white shrink-0 flex items-center justify-center p-1">
+                                            <div className="w-14 h-14 border border-line overflow-hidden bg-paper shrink-0 flex items-center justify-center p-1">
                                               <img
                                                 src={resolveImageUrl(item.image)}
                                                 alt={item.name || "Product image"}
@@ -648,32 +654,32 @@ export default function ProfilePage() {
                                               />
                                             </div>
                                             <div className="min-w-0">
-                                              <p className="text-sm font-medium text-black truncate">{item.name}</p>
+                                              <p className="text-sm font-medium text-ink truncate">{item.name}</p>
                                               
                                               {/* Product Variant Details */}
                                               {item.selectedVariant && (
-                                                <p className="text-xs text-neutral-400 mt-0.5">
+                                                <p className="text-xs text-stone mt-0.5">
                                                   {item.selectedVariant.title || 
                                                     (item.selectedVariant.options ? Object.entries(item.selectedVariant.options).map(([k, v]) => `${k}: ${v}`).join(' · ') : '')
                                                   }
                                                 </p>
                                               )}
                                               {item.sku && (
-                                                <p className="text-xs text-neutral-400 mt-0.5">SKU: {item.sku}</p>
+                                                <p className="text-xs text-stone mt-0.5">SKU: {item.sku}</p>
                                               )}
                                               
-                                              <p className="text-xs text-neutral-400 mt-0.5">Qty {item.quantity}</p>
+                                              <p className="text-xs text-stone mt-0.5">Qty {item.quantity}</p>
                                               
                                               {/* Product Star Rating under Title */}
                                               <div className="flex items-center gap-0.5 mt-1">
                                                 {[1, 2, 3, 4, 5].map((star) => (
-                                                  <Star key={star} className={`w-2.5 h-2.5 ${star <= (item.rating || 5) ? 'fill-yellow-400 text-yellow-400' : 'fill-none text-neutral-200'}`} />
+                                                  <Star key={star} className={`w-2.5 h-2.5 ${star <= (item.rating || 5) ? 'fill-[#8e6235] text-brass' : 'fill-none text-sand'}`} />
                                                 ))}
                                               </div>
                                             </div>
                                           </div>
                                           <div className="text-right shrink-0">
-                                              <p className="text-sm font-medium text-black">
+                                              <p className="text-sm font-medium text-ink">
                                                 {formatCurrency(order.financials?.currency)}{((item.priceAtPurchase || 0) * (item.quantity || 0)).toLocaleString()}
                                               </p>
                                              {isDelivered && (
@@ -686,7 +692,7 @@ export default function ProfilePage() {
                                                      setReviewForm({ rating: 5, title: "", comment: "", customerName: userData.name, recommend: true });
                                                    }
                                                  }}
-                                                 className="text-xs border border-neutral-200 text-neutral-500 hover:text-black hover:border-neutral-400 px-2 py-1 rounded-[4px] font-medium cursor-pointer transition-colors mt-2 block ml-auto"
+                                                 className="text-xs border border-line text-stone hover:text-ink hover:border-stone px-2 py-1 font-medium cursor-pointer transition-colors mt-2 block ml-auto"
                                                >
                                                  {showForm ? "Cancel" : "Review"}
                                                </button>
@@ -696,18 +702,18 @@ export default function ProfilePage() {
 
                                         {/* Review Form */}
                                         {showForm && (
-                                          <div className="bg-neutral-50 border border-neutral-200 rounded-[12px] p-4 mt-2 space-y-4">
-                                            <span className="text-[9px] font-semibold uppercase tracking-wide text-black flex items-center gap-1.5">
+                                          <div className="bg-bone border border-line p-4 mt-2 space-y-4">
+                                            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink flex items-center gap-1.5">
                                               <Check className="w-3.5 h-3.5 text-green-600" /> Verified Purchase Review
                                             </span>
                                             {reviewSuccessMessage ? (
-                                              <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-[10px] uppercase font-bold tracking-widest text-center rounded-[2px]">
+                                              <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-[10px] uppercase font-medium tracking-[0.14em] text-center">
                                                 {reviewSuccessMessage}
                                               </div>
                                             ) : (
                                               <form onSubmit={(e) => handleReviewSubmit(e, item.productId, order.orderNumber)} className="space-y-3">
                                                 <div className="space-y-1">
-                                                  <label className="text-[8px] font-bold uppercase tracking-wider text-black block">Rating</label>
+                                                  <label className="text-[10px] font-medium uppercase tracking-wider text-ink block">Rating</label>
                                                   <div className="flex items-center gap-1">
                                                     {[1, 2, 3, 4, 5].map((star) => (
                                                       <button
@@ -716,15 +722,15 @@ export default function ProfilePage() {
                                                         onClick={() => setReviewForm(prev => ({ ...prev, rating: star }))}
                                                         className="p-1 cursor-pointer hover:scale-110 transition-transform"
                                                       >
-                                                        <Star className={`w-5 h-5 ${star <= reviewForm.rating ? 'fill-yellow-400 text-yellow-400' : 'fill-none text-neutral-200'}`} />
+                                                        <Star className={`w-5 h-5 ${star <= reviewForm.rating ? 'fill-[#8e6235] text-brass' : 'fill-none text-sand'}`} />
                                                       </button>
                                                     ))}
                                                   </div>
                                                 </div>
                                                 <div className="space-y-1">
-                                                  <label className="text-[8px] font-bold uppercase tracking-wider text-black block">Review Title</label>
+                                                  <label className="text-[10px] font-medium uppercase tracking-wider text-ink block">Review Title</label>
                                                   <input
-                                                    className="w-full bg-white border border-neutral-200 rounded-[4px] px-3 py-2 text-[10px] font-semibold outline-none focus:border-black text-black"
+                                                    className="w-full bg-paper border border-line px-3 py-2 text-[10px] font-semibold outline-none focus:border-ink text-ink"
                                                     placeholder="Example: Great quality!"
                                                     value={reviewForm.title}
                                                     onChange={e => setReviewForm({ ...reviewForm, title: e.target.value })}
@@ -732,9 +738,9 @@ export default function ProfilePage() {
                                                   />
                                                 </div>
                                                 <div className="space-y-1">
-                                                  <label className="text-[8px] font-bold uppercase tracking-wider text-black block">Comments</label>
+                                                  <label className="text-[10px] font-medium uppercase tracking-wider text-ink block">Comments</label>
                                                   <textarea
-                                                    className="w-full bg-white border border-neutral-200 rounded-[4px] px-3 py-2 text-[10px] font-semibold outline-none focus:border-black text-black min-h-[60px] resize-y"
+                                                    className="w-full bg-paper border border-line px-3 py-2 text-[10px] font-semibold outline-none focus:border-ink text-ink min-h-[60px] resize-y"
                                                     placeholder="Tell us what you liked or disliked..."
                                                     value={reviewForm.comment}
                                                     onChange={e => setReviewForm({ ...reviewForm, comment: e.target.value })}
@@ -744,7 +750,7 @@ export default function ProfilePage() {
                                                 <button
                                                   type="submit"
                                                   disabled={submittingReview}
-                                                  className="w-full bg-black text-white hover:bg-neutral-800 py-2.5 rounded-[4px] text-[9px] font-black uppercase tracking-widest transition-colors cursor-pointer"
+                                                  className="w-full bg-ink text-paper hover:bg-ink-soft py-2.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors cursor-pointer"
                                                 >
                                                   {submittingReview ? "Submitting..." : "Submit Review"}
                                                 </button>
@@ -758,16 +764,16 @@ export default function ProfilePage() {
                                 </div>
                               </div>
 
-                              <div className="flex justify-between items-center border-t border-neutral-200 pt-4">
-                                <span className="text-[10px] font-black uppercase tracking-[0.1em] text-black">Order Amount</span>
-                                <span className="text-[13px] font-black text-black font-mono">
+                              <div className="flex justify-between items-center border-t border-line pt-4">
+                                <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-ink">Order Amount</span>
+                                <span className="text-[13px] font-medium text-ink tabular-nums">
                                   {formatCurrency(order.financials?.currency)}{(order.total ?? 0).toLocaleString()}
                                 </span>
                               </div>
 
                               <div className="pt-2">
-                                <span className="text-[9px] font-black uppercase tracking-wider text-black block mb-1">Delivery Address</span>
-                                <p className="text-[10px] font-medium text-black uppercase tracking-wider leading-relaxed">
+                                <span className="text-[11px] font-medium uppercase tracking-wider text-ink block mb-1">Delivery Address</span>
+                                <p className="text-[10px] font-medium text-ink uppercase tracking-wider leading-relaxed">
                                   {order.shippingAddress ? (
                                     <>
                                       {order.shippingAddress.fullName}<br/>
@@ -778,20 +784,20 @@ export default function ProfilePage() {
                               </div>
                             </div>
                             {/* Right Column: TRACKING HISTORY */}
-                            <div className="space-y-4 border-t md:border-t-0 md:border-l border-neutral-200 pt-6 md:pt-0 md:pl-8">
-                              <div className="flex justify-between items-center border-b border-neutral-200 pb-1.5">
-                                <h4 className="text-[11px] font-black uppercase tracking-[0.15em] text-black">Tracking History</h4>
-                                <span className="text-[8px] font-bold text-black uppercase tracking-widest">Order: #{order.orderNumber}</span>
+                            <div className="space-y-4 border-t md:border-t-0 md:border-l border-line pt-6 md:pt-0 md:pl-8">
+                              <div className="flex justify-between items-center border-b border-line pb-1.5">
+                                <h4 className="text-[11px] font-medium uppercase tracking-[0.15em] text-ink">Tracking History</h4>
+                                <span className="text-[10px] font-medium text-ink uppercase tracking-[0.14em]">Order: #{order.orderNumber}</span>
                               </div>
 
                               <div className="space-y-5">
                                 {/* Current status badge */}
                                 <div className="flex items-center gap-2">
-                                  <span className={`inline-block px-3 py-1 text-[9px] font-black uppercase tracking-[0.15em] rounded-[2px] ${getStatusColor(order.status)}`}>
+                                  <span className={`inline-block px-3 py-1 text-[11px] font-medium uppercase tracking-[0.15em] ${getStatusColor(order.status)}`}>
                                     {order.status}
                                   </span>
                                   {!['Cancelled', 'Refunded'].includes(order.status) && (
-                                    <span className="text-[9px] text-neutral-400 font-medium">
+                                    <span className="text-[11px] text-stone font-medium">
                                       Step {Math.max(currentStepIndex + 1, 1)} of {stepperSteps.length}
                                     </span>
                                   )}
@@ -799,8 +805,8 @@ export default function ProfilePage() {
 
                                 {/* Cancelled / Refunded message */}
                                 {['Cancelled', 'Refunded'].includes(order.status) && (
-                                  <div className="p-3 bg-neutral-50 border border-neutral-100 rounded-[4px]">
-                                    <p className="text-[10px] font-medium text-neutral-500 uppercase tracking-wide">
+                                  <div className="p-3 bg-bone border border-line">
+                                    <p className="text-[10px] font-medium text-stone uppercase tracking-wide">
                                       This order has been {order.status.toLowerCase()}.
                                     </p>
                                   </div>
@@ -829,26 +835,26 @@ export default function ProfilePage() {
                                             {/* Step circle */}
                                             <div className={`relative z-10 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-300 ${
                                               isCurrent
-                                                ? 'bg-black border-black text-white shadow-[0_0_0_5px_rgba(0,0,0,0.07)]'
+                                                ? 'bg-ink border-ink text-paper shadow-[0_0_0_5px_rgba(22,18,15,0.07)]'
                                                 : isCompleted
-                                                  ? 'bg-black border-black text-white'
-                                                  : 'bg-white border-neutral-200 text-neutral-300'
+                                                  ? 'bg-ink border-ink text-paper'
+                                                  : 'bg-paper border-line text-stone/70'
                                             }`}>
                                               {isCompleted ? (
                                                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                                                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                                 </svg>
                                               ) : isCurrent ? (
-                                                <span className="w-2 h-2 rounded-full bg-white block" />
+                                                <span className="w-2 h-2 rounded-full bg-paper block" />
                                               ) : (
-                                                <span className="w-1.5 h-1.5 rounded-full bg-neutral-200 block" />
+                                                <span className="w-1.5 h-1.5 rounded-full bg-sand block" />
                                               )}
                                             </div>
                                             {/* Vertical connector line (hidden for last item) */}
                                             {!isLast && (
                                               <div
                                                 className={`w-[2px] flex-1 mt-0 transition-colors duration-500 ${
-                                                  isCompleted ? 'bg-black' : 'bg-neutral-100'
+                                                  isCompleted ? 'bg-ink' : 'bg-bone'
                                                 }`}
                                                 style={{ minHeight: '28px' }}
                                               />
@@ -858,25 +864,25 @@ export default function ProfilePage() {
                                           {/* Right column: step label + date */}
                                           <div className={`flex-1 min-w-0 ${isLast ? 'pb-0' : 'pb-4'}`}>
                                             <div className="flex items-center gap-2 flex-wrap">
-                                              <p className={`text-[11px] font-bold uppercase tracking-[0.1em] leading-tight transition-colors ${
-                                                isCurrent ? 'text-black' :
-                                                isCompleted ? 'text-black' :
-                                                'text-neutral-400'
+                                              <p className={`text-[11px] font-medium uppercase tracking-[0.1em] leading-tight transition-colors ${
+                                                isCurrent ? 'text-ink' :
+                                                isCompleted ? 'text-ink' :
+                                                'text-stone'
                                               }`}>
                                                 {step}
                                               </p>
                                               {isCurrent && (
-                                                <span className="inline-block px-1.5 py-0.5 bg-black text-white text-[7px] font-black uppercase tracking-widest rounded-[2px]">
+                                                <span className="inline-block px-1.5 py-0.5 bg-ink text-paper text-[7px] font-medium uppercase tracking-[0.14em]">
                                                   Now
                                                 </span>
                                               )}
                                             </div>
-                                            <p className={`text-[9px] mt-0.5 font-medium transition-colors ${
+                                            <p className={`text-[11px] mt-0.5 font-medium transition-colors ${
                                               stepDate
                                                 ? isCurrent
-                                                  ? 'text-neutral-600'
-                                                  : 'text-neutral-500'
-                                                : 'text-neutral-400'
+                                                  ? 'text-stone'
+                                                  : 'text-stone'
+                                                : 'text-stone'
                                             }`}>
                                               {stepDate || (isCurrent ? 'In progress...' : '—')}
                                             </p>
@@ -896,7 +902,7 @@ export default function ProfilePage() {
                                         e.stopPropagation();
                                         handleAction("cancelOrder", { orderId: order.id });
                                       }}
-                                      className="text-[9px] font-black bg-red-50 text-red-600 border border-red-200 px-4 py-2 rounded-[4px] uppercase tracking-widest hover:bg-red-100 transition-all cursor-pointer"
+                                      className="text-[11px] font-medium bg-red-50 text-red-600 border border-red-200 px-4 py-2 uppercase tracking-[0.14em] hover:bg-red-100 transition-all cursor-pointer"
                                     >
                                       Request Cancellation
                                     </button>

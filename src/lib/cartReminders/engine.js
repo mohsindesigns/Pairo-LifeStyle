@@ -14,6 +14,7 @@ import { delayMinutes } from "./content";
 import { getCartReminderSettings, ensureSeeded, isExcluded } from "./settings";
 import { loadCartLines, linesTotal, buildTags, renderForCart, restoreCartUrl, isSendable } from "./render";
 import { resolveDiscount } from "./discounts";
+import { cartSavings } from "./pricing";
 
 // The reminder sequence, run by /api/cron/abandoned-carts (every 15 minutes from the server's
 // crontab). For every cart that has an email and was left (no activity for "counts as left after"
@@ -113,9 +114,8 @@ export async function attributeRecoveries(now = new Date()) {
   }).select("reminders reminderTo contact createdAt status").limit(500).lean();
   let attributed = 0;
   for (const cart of list) {
-    const ids = (cart.reminders || []).filter((r) => r.status === "sent" && r.messageId).map((r) => r.messageId);
-    if (!ids.length) continue;
-    const msgs = await EmailMessage.find({ _id: { $in: ids }, clickedAt: { $exists: true } }).select("cartReminderId clickedAt clicks").lean();
+    // By cart, not by the entries' messageId: an email staff sent again keeps only its latest one there.
+    const msgs = await EmailMessage.find({ cartId: cart._id, kind: "cart_reminder", status: "sent", clickedAt: { $exists: true } }).select("cartReminderId clickedAt clicks").lean();
     const clicks = [];
     for (const m of msgs) {
       const times = [m.clickedAt, ...(m.clicks || []).map((c) => c.at)].filter(Boolean).map((t) => new Date(t));
@@ -266,8 +266,15 @@ async function processCart(cart, ctx) {
     await logActivity(cart, { status: "skipped", reason: "empty_cart", ctx });
     return { ...res, result: "stop", reason: "empty_cart" };
   }
-  const next = reminders.find((r) => !done.has(String(r._id)) && r.delayMin >= lastDelay && isSendable(r) && conditionsMatch(r, cart, lines));
+  // Staff picked the email (the carts list's "Send reminder"): that one, out of order and even if it already went.
+  const picked = ctx.reminderId ? reminders.find((r) => String(r._id) === String(ctx.reminderId)) : null;
+  if (ctx.reminderId && !picked) return { ...res, result: "skip", reason: "not_active" };
+  if (picked && !isSendable(picked)) return { ...res, result: "skip", reason: "no_content" };
+  if (picked && !conditionsMatch(picked, cart, lines)) return { ...res, result: "skip", reason: "conditions" };
+  const next = picked || reminders.find((r) => !done.has(String(r._id)) && r.delayMin >= lastDelay && isSendable(r) && conditionsMatch(r, cart, lines));
   if (!next) return { ...res, result: "done" };
+  // The cart's entry of an email being sent again: put back as it was if this send never gets as far as an email.
+  const previous = picked ? entries.find((e) => String(e.reminderId) === String(next._id)) || null : null;
 
   const leftAt = new Date(cart.updatedAt).getTime() + settings.idleMinutes * 60_000;
   let dueAt = leftAt + next.delayMin * 60_000;
@@ -291,26 +298,42 @@ async function processCart(cart, ctx) {
   }
 
   // Atomic claim: only one run can add this reminder to this cart.
-  const claim = await carts().updateOne(
-    { _id: cart._id, status: "active", "reminders.reminderId": { $ne: next._id } },
-    {
-      $push: { reminders: { reminderId: next._id, delayMinutes: next.delayMin, status: "sending", claimedAt: now } },
-      $set: { reminderTo: email },
-      $min: { sequenceStartedAt: now },
-    }
-  );
+  const claim = previous
+    ? await carts().updateOne(
+        { _id: cart._id, status: "active", reminders: { $elemMatch: { reminderId: next._id, status: { $in: ["sent", "failed", "skipped"] }, claimedAt: previous.claimedAt ?? null } } },
+        { $set: { "reminders.$.status": "sending", "reminders.$.claimedAt": now, reminderTo: email } }
+      )
+    : await carts().updateOne(
+        { _id: cart._id, status: "active", "reminders.reminderId": { $ne: next._id } },
+        {
+          $push: { reminders: { reminderId: next._id, delayMinutes: next.delayMin, status: "sending", claimedAt: now } },
+          $set: { reminderTo: email },
+          $min: { sequenceStartedAt: now },
+        }
+      );
   if (claim.modifiedCount !== 1) return { ...res, result: "skip", reason: "already_claimed" };
+
+  // Takes a first-time claim back, as if this email had never been tried on the cart.
+  const releaseClaim = async () => {
+    await carts().updateOne({ _id: cart._id }, { $pull: { reminders: { reminderId: next._id, messageId: { $exists: false } } } });
+    if (!started) await carts().updateOne({ _id: cart._id, reminders: { $size: 0 } }, { $unset: { sequenceStartedAt: "", reminderTo: "" } });
+  };
 
   let messageId = null;
   try {
     const fresh = await AbandonedCart.findById(cart._id).select("reminders").lean();
     const discount = await resolveDiscount(next, { ...cart, reminders: fresh?.reminders || [] }, email, now);
     if (discount?.unavailable) {
-      await setEntry(cart._id, next._id, { status: "skipped", note: "coupon_unavailable" });
+      // An email staff picked leaves no trace, so the cart's automatic emails carry on.
+      if (previous) await setEntry(cart._id, next._id, previous);
+      else if (picked) await releaseClaim();
+      else await setEntry(cart._id, next._id, { status: "skipped", note: "coupon_unavailable" });
       await logActivity(cart, { status: "skipped", reason: "coupon_unavailable", reminder: next, lines, ctx });
       return { ...res, result: "skip", reason: "coupon_unavailable", reminderId: String(next._id) };
     }
-    const tags = buildTags({ cart, lines, discount, settings: mkt, checkoutUrl: await restoreCartUrl(cart._id), now });
+    // An email with its own code already says what that gives; the others show the price checkout has now.
+    const savings = discount ? null : await cartSavings(cart, lines, { email });
+    const tags = buildTags({ cart, lines, discount, savings, settings: mkt, checkoutUrl: await restoreCartUrl(cart._id), now });
     const content = await renderForCart(next, { tags, settings: mkt });
     const msg = await EmailMessage.create({
       kind: "cart_reminder",
@@ -343,7 +366,7 @@ async function processCart(cart, ctx) {
     const sentOk = after?.status === "sent";
     return {
       ...res,
-      result: sentOk ? "sent" : r.status,
+      result: sentOk ? "sent" : after?.status === "queued" ? "queued" : r.status,
       ...(sentOk ? {} : { reason: after?.error || after?.skipReason || r.error || r.skipReason || undefined }),
       reminderId: String(next._id),
       reminderName: next.name,
@@ -351,10 +374,11 @@ async function processCart(cart, ctx) {
       sandbox: r.sandbox || undefined,
     };
   } catch (err) {
-    if (!messageId) {
+    if (!messageId && previous) {
+      await setEntry(cart._id, next._id, previous);
+    } else if (!messageId) {
       // Nothing was created: release the claim so the next run retries this reminder.
-      await carts().updateOne({ _id: cart._id }, { $pull: { reminders: { reminderId: next._id, messageId: { $exists: false } } } });
-      if (!started) await carts().updateOne({ _id: cart._id, reminders: { $size: 0 } }, { $unset: { sequenceStartedAt: "", reminderTo: "" } });
+      await releaseClaim();
     }
     console.error(`[cart reminders] cart ${cart._id} failed:`, err?.message || err);
     await logActivity(cart, { status: "failed", reminder: next, lines, ctx, error: err?.message || String(err) });
@@ -387,9 +411,7 @@ export async function runCartReminders({ now: nowArg, limit = 200, deadlineMs = 
     out.attributed = await attributeRecoveries(now);
     if (!settings.enabled) return out;
 
-    const reminders = (await CartReminder.find({ active: true }).lean())
-      .map((r) => ({ ...r, delayMin: delayMinutes(r.delay) }))
-      .sort((a, b) => a.delayMin - b.delayMin || new Date(a.createdAt) - new Date(b.createdAt));
+    const reminders = await activeReminders();
     if (!reminders.length) return out;
 
     const minDelay = reminders[0].delayMin;
@@ -434,13 +456,39 @@ export async function runCartReminders({ now: nowArg, limit = 200, deadlineMs = 
 }
 
 
+/** The active reminder emails in sequence order, each with `delayMin`. */
+async function activeReminders() {
+  return (await CartReminder.find({ active: true }).lean())
+    .map((r) => ({ ...r, delayMin: delayMinutes(r.delay) }))
+    .sort((a, b) => a.delayMin - b.delayMin || new Date(a.createdAt) - new Date(b.createdAt));
+}
+
+/**
+ * The active reminder emails staff can send to one cart ("Send reminder" in Orders › Abandoned Carts).
+ * fits: the cart meets the email's conditions and the email has content. status/sentAt: what this cart already got.
+ * @returns {Promise<null | { cart, emails: Array<{ reminder, fits, status, sentAt }> }>} null = no such cart
+ */
+export async function remindersForCart(cartId) {
+  await dbConnect();
+  await ensureSeeded();
+  const cart = await AbandonedCart.findOne({ _id: cartId, isDeleted: { $ne: true } }).lean();
+  if (!cart) return null;
+  const [reminders, lines] = await Promise.all([activeReminders(), loadCartLines(cart)]);
+  const emails = reminders.map((reminder) => {
+    const entry = (cart.reminders || []).find((e) => String(e.reminderId) === String(reminder._id));
+    return { reminder, fits: isSendable(reminder) && conditionsMatch(reminder, cart, lines), status: entry?.status || "", sentAt: entry?.sentAt || null };
+  });
+  return { cart, emails };
+}
+
 /**
  * "Send now" on one cart (Orders › Abandoned Carts): sends its next reminder email right away,
- * without waiting for the email's delay. Every other rule still applies (ordered, unsubscribed,
- * excluded, conditions, a reminder never sent twice), and it works while automatic emails are off.
+ * without waiting for the email's delay. With `reminderId`, the email staff picked instead, again if
+ * it already went. Every other rule still applies (ordered, unsubscribed, excluded, conditions), and
+ * it works while automatic emails are off.
  * @returns {Promise<{ result, reason?, reminderId?, code?, sandbox? }>}
  */
-export async function sendNextReminderNow(cartId, { staffId = null } = {}) {
+export async function sendNextReminderNow(cartId, { staffId = null, reminderId = null } = {}) {
   await dbConnect();
   await ensureSeeded();
   const now = new Date();
@@ -449,9 +497,7 @@ export async function sendNextReminderNow(cartId, { staffId = null } = {}) {
   if (cart.status !== "active") return { result: "stop", reason: "ordered" };
   const settings = await getCartReminderSettings();
   const mkt = await getMarketingSettings();
-  const reminders = (await CartReminder.find({ active: true }).lean())
-    .map((r) => ({ ...r, delayMin: delayMinutes(r.delay) }))
-    .sort((a, b) => a.delayMin - b.delayMin || new Date(a.createdAt) - new Date(b.createdAt));
+  const reminders = await activeReminders();
   if (!reminders.length) return { result: "done", reason: "no_active_emails" };
-  return processCart(cart, { now, settings, reminders, mkt, trigger: "manual", staffId, force: true });
+  return processCart(cart, { now, settings, reminders, mkt, trigger: "manual", staffId, reminderId, force: true });
 }

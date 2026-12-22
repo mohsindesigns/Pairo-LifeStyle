@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Minus, ShoppingBag, Check, Ruler, Palette, Shield, Settings } from "lucide-react";
+import { Plus, Minus, Check, Ruler, Palette, ChevronRight } from "lucide-react";
 
 import { useCart } from "@/context/CartContext";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { trackViewItem } from "@/lib/analytics";
 import { flyToCart, isFlying, preloadFlyImage } from "@/lib/flyToCart";
 import SwatchBubble from "@/components/common/SwatchBubble";
 import MadeToMeasureModal from "@/components/product/MadeToMeasureModal";
+import { withSortedSizes } from "@/lib/sizeOrder";
 import CustomizeProductModal from "@/components/product/CustomizeProductModal";
 import SizeGuideModal from "@/components/product/SizeGuideModal";
 import SelectOptionsPopup from "@/components/product/SelectOptionsPopup";
@@ -23,6 +24,8 @@ const STRIKE_STYLE = {
   backgroundImage: "linear-gradient(to top right, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px), currentColor calc(50% + 0.75px), transparent calc(50% + 0.75px))",
 };
 
+const noopSubscribe = () => () => {};
+
 export default function ClientProductActions({ product, onVariantChange, unitPrice, onGiftingExtraChange }) {
   const [selectedOptions, setSelectedOptions] = useState({});
   const [quantity, setQuantity] = useState(1);
@@ -34,7 +37,8 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
   const [m2mOpen, setM2mOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  // true once on the client (the sticky bar and modals are portals into document.body).
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   // Sticky mobile "Add to cart" bar: shown only while the real button is scrolled out of view.
   const ctaRef = useRef(null);
   const [ctaVisible, setCtaVisible] = useState(true);
@@ -61,9 +65,6 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
   const attrRefs = useRef({});
   const highlightTimeoutRef = useRef(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
   useEffect(() => {
     return () => window.clearTimeout(highlightTimeoutRef.current);
   }, []);
@@ -148,7 +149,7 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
   const resolvedSizeChart = getResolvedSizeChart();
   const hasSizeChart = resolvedSizeChart !== null;
 
-  const attributes =
+  const attributes = withSortedSizes(
     product.attributes ||
     product.variants?.map((v) => ({
       name: v.name,
@@ -167,7 +168,8 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
         variantImage: val.variantImage || "",
       })),
     })) ||
-    [];
+    []
+  );
 
   const sizeAttribute = attributes.find(a => a.name.toLowerCase() === "size");
   const isCustomSizeSelected = sizeAttribute && selectedOptions[sizeAttribute.name]?.toLowerCase() === "custom";
@@ -334,10 +336,11 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-6">
         {product.productType === "variable" && attributes.map((attr) => {
           const isColor =
             attr.type === "color" || attr.name.toLowerCase().includes("color");
+          const isSize = attr.name.toLowerCase() === "size";
 
           const isHighlighted = highlightedAttrs.includes(attr.name);
 
@@ -345,59 +348,60 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
             <div
               key={attr.name}
               ref={(el) => { attrRefs.current[attr.name] = el; }}
-              className={`space-y-2.5 -m-2.5 p-2.5 rounded-[var(--radius,0px)] transition-shadow duration-700 ${
-                isHighlighted ? "shadow-[0_0_0_2px_#dc2626] animate-attr-shake" : "shadow-[0_0_0_0px_transparent]"
+              className={`-m-2 p-2 transition-shadow duration-700 ${
+                isHighlighted ? "shadow-[0_0_0_1px_var(--color-brass,#8e6235)] animate-attr-shake" : "shadow-[0_0_0_0px_transparent]"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-baseline gap-2">
-                  <p className={`text-[15px] md:text-[17px] font-bold transition-colors duration-700 ${isHighlighted ? "text-red-600" : "text-primary"}`}>
-                    {attr.name}:
-                  </p>
-                  {selectedOptions[attr.name] && (
-                    <span className="text-[13px] md:text-[14px] font-medium text-primary/60">
-                      {selectedOptions[attr.name]}
-                    </span>
-                  )}
-                </div>
-                {attr.name.toLowerCase() === "size" && hasSizeChart && (
+              <div className="flex items-baseline justify-between gap-4 mb-3">
+                <p className="text-[12px] uppercase tracking-[0.14em] font-medium">
+                  <span className={`transition-colors duration-700 ${isHighlighted ? "text-brass" : "text-stone"}`}>{attr.name}</span>
+                  {selectedOptions[attr.name] ? (
+                    <span className="ml-2 normal-case tracking-normal text-[14px] text-ink">{selectedOptions[attr.name]}</span>
+                  ) : isHighlighted ? (
+                    <span className="ml-2 normal-case tracking-normal text-[13px] text-brass">Please choose</span>
+                  ) : null}
+                </p>
+                {isSize && hasSizeChart && (
                   <button
                     type="button"
                     onClick={() => setSizeGuideOpen(true)}
-                    className="text-[13px] font-medium text-primary underline underline-offset-2 hover:text-primary/70 transition-colors"
+                    className="pl-link text-[13px] inline-flex items-center gap-1.5 shrink-0"
                   >
-                    Size guide
+                    <Ruler className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" /> Size guide
                   </button>
                 )}
               </div>
 
-              {attr.name.toLowerCase() === "size" ? (
-                <div className="inline-flex flex-wrap max-w-full rounded-[var(--radius,8px)] border border-primary/30 overflow-hidden divide-x divide-primary/20">
-                  {(attr.values || []).map((option) => {
-                    const isSelected = selectedOptions[attr.name] === option.label;
-                    const unavailable = isUnavailable(attr.name, option.label);
-                    return (
-                      <button
-                        key={option.label}
-                        type="button"
-                        onClick={() => handleOptionSelect(attr.name, option)}
-                        aria-pressed={isSelected}
-                        aria-disabled={unavailable || undefined}
-                        aria-label={unavailable ? `${option.label} - Out of stock` : undefined}
-                        title={unavailable ? `${option.label} - Out of stock` : undefined}
-                        className={`relative h-11 min-w-[3.25rem] px-4 text-[14px] font-semibold uppercase transition-colors duration-200 ${isSelected
-                          ? "bg-primary text-white"
-                          : "bg-white text-primary hover:bg-primary/5"
-                          } ${unavailable ? "opacity-45 line-through decoration-1" : ""}`}
-                      >
-                        {option.label}
-                        {unavailable && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={STRIKE_STYLE} />}
-                      </button>
-                    );
-                  })}
+              {isSize ? (
+                // One row; on phones it scrolls sideways instead of wrapping 3XL / 4XL onto a second line.
+                <div className="-mx-5 px-5 md:mx-0 md:px-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex gap-2 w-max md:w-auto md:flex-wrap">
+                    {(attr.values || []).map((option) => {
+                      const isSelected = selectedOptions[attr.name] === option.label;
+                      const unavailable = isUnavailable(attr.name, option.label);
+                      return (
+                        <button
+                          key={option.label}
+                          type="button"
+                          onClick={() => handleOptionSelect(attr.name, option)}
+                          aria-pressed={isSelected}
+                          aria-disabled={unavailable || undefined}
+                          aria-label={unavailable ? `${option.label} - Out of stock` : undefined}
+                          title={unavailable ? `${option.label} - Out of stock` : undefined}
+                          className={`relative shrink-0 h-12 min-w-[56px] px-3 border text-[13px] font-medium uppercase tracking-[0.04em] transition-colors duration-200 ${isSelected
+                            ? "bg-ink text-paper border-ink"
+                            : "bg-transparent text-ink border-line hover:border-ink"
+                            } ${unavailable ? "text-stone/70" : ""}`}
+                        >
+                          {option.label}
+                          {unavailable && <span aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-50" style={STRIKE_STYLE} />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {(attr.values || []).map((option) => {
                     const isSelected = selectedOptions[attr.name] === option.label;
                     const unavailable = isUnavailable(attr.name, option.label);
@@ -412,12 +416,13 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
                           type="button"
                           onClick={() => handleOptionSelect(attr.name, option)}
                           title={option.label}
+                          aria-label={option.label}
                           aria-pressed={isSelected}
                           {...unavailableProps}
-                          className={`relative w-10 h-10 md:w-11 md:h-11 rounded-full transition-all duration-200 flex items-center justify-center ${isSelected
-                            ? "ring-2 ring-offset-2 ring-primary"
-                            : "ring-1 ring-black/15 hover:ring-primary/50 hover:scale-105"
-                            } ${unavailable ? "opacity-45" : ""}`}
+                          className={`relative w-9 h-9 rounded-full transition-shadow duration-200 ${isSelected
+                            ? "ring-1 ring-ink ring-offset-[3px] ring-offset-paper"
+                            : "ring-1 ring-line hover:ring-stone ring-offset-[3px] ring-offset-paper"
+                            } ${unavailable ? "opacity-50" : ""}`}
                           style={{
                             backgroundColor: option.hex || "#ddd",
                             backgroundImage: option.image
@@ -427,11 +432,6 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
                           }}
                         >
                           {unavailable && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full" style={STRIKE_STYLE} />}
-                          {isSelected && (
-                            <span className="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full bg-primary border-2 border-white flex items-center justify-center">
-                              <Check className="w-2.5 h-2.5 text-white" strokeWidth={4} />
-                            </span>
-                          )}
                         </button>
                       );
                     }
@@ -443,13 +443,13 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
                         onClick={() => handleOptionSelect(attr.name, option)}
                         aria-pressed={isSelected}
                         {...unavailableProps}
-                        className={`relative h-9 min-w-[2.75rem] px-3 rounded-[var(--radius,0px)] text-[10px] font-medium uppercase tracking-[0.15em] transition-all duration-200 border ${isSelected
-                          ? "bg-black text-white border-black"
-                          : "bg-transparent text-black border-black/30 hover:border-black"
-                          } ${unavailable ? "opacity-45 line-through decoration-1" : ""}`}
+                        className={`relative h-11 min-w-[48px] px-4 border text-[13px] font-medium transition-colors duration-200 ${isSelected
+                          ? "bg-ink text-paper border-ink"
+                          : "bg-transparent text-ink border-line hover:border-ink"
+                          } ${unavailable ? "text-stone/70" : ""}`}
                       >
                         {option.label}
-                        {unavailable && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={STRIKE_STYLE} />}
+                        {unavailable && <span aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-50" style={STRIKE_STYLE} />}
                       </button>
                     );
                   })}
@@ -459,114 +459,112 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
           );
         })}
 
-        {product.productType === "variable" && attributes.length > 0 && (
-          <hr className="border-t border-black/10" />
-        )}
-
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center gap-3">
-            <p className="text-[15px] md:text-[17px] font-bold text-primary">Quantity:</p>
-            <div className="flex items-center justify-center rounded-[var(--radius,8px)] border border-primary/30 gap-2 h-10 min-w-[104px]">
+        <div className="space-y-3">
+          {soldOut ? (
+            <div role="status" className="w-full h-[52px] bg-bone text-stone text-[13px] uppercase tracking-[0.14em] font-medium flex items-center justify-center">
+              Sold out
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <div className="flex items-center h-[52px] border border-line shrink-0" role="group" aria-label="Quantity">
+                <button
+                  type="button"
+                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                  className="h-full w-10 flex items-center justify-center text-ink hover:text-stone transition-colors"
+                  aria-label="Decrease quantity"
+                >
+                  <Minus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </button>
+                <span className="w-6 text-center text-[14px] text-ink tabular-nums select-none" aria-live="polite">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
+                  className="h-full w-10 flex items-center justify-center text-ink hover:text-stone transition-colors"
+                  aria-label="Increase quantity"
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </button>
+              </div>
               <button
+                ref={ctaRef}
                 type="button"
-                onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="text-primary hover:text-primary/70 transition-colors p-1.5"
-                aria-label="Decrease quantity"
+                onClick={(e) => handleAddToCart(true, e)}
+                onPointerEnter={warmFlyImage}
+                onTouchStart={warmFlyImage}
+                className="pl-btn pl-btn-primary flex-1 h-[52px]"
               >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="font-bold text-[14px] w-6 text-center text-primary select-none">{quantity}</span>
-              <button
-                type="button"
-                onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
-                className="text-primary hover:text-primary/70 transition-colors p-1.5"
-                aria-label="Increase quantity"
-              >
-                <Plus className="w-3.5 h-3.5" />
+                {addedFeedback ? (
+                  <>
+                    <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" /> Added to bag
+                  </>
+                ) : (
+                  <>
+                    Add to bag{actionTotal !== null ? <span className="opacity-70 font-normal">&nbsp;·&nbsp;${actionTotal}</span> : null}
+                  </>
+                )}
               </button>
             </div>
-          </div>
-
-          {soldOut && (
-            <div role="status" className="w-full h-14 rounded-[var(--radius,12px)] border-2 border-neutral-300 bg-neutral-100 text-neutral-500 font-bold uppercase tracking-wide text-[15px] flex items-center justify-center">
-              Out of stock
-            </div>
           )}
 
-          {/* Primary CTA — color follows the theme's primary color set in admin */}
           {!soldOut && (
-          <button
-            ref={ctaRef}
-            type="button"
-            onClick={(e) => handleAddToCart(true, e)}
-            onPointerEnter={warmFlyImage}
-            onTouchStart={warmFlyImage}
-            className="w-full h-14 rounded-[var(--radius,12px)] bg-primary text-white font-bold uppercase tracking-wide text-[15px] md:text-[16px] flex items-center justify-center gap-2 shadow-md hover:shadow-lg hover:brightness-110 transition-all duration-200 active:scale-[0.99]"
-          >
-            {addedFeedback ? (
-              <>
-                <Check className="w-5 h-5" strokeWidth={3} /> Added to cart
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-5 h-5" />
-                Add to cart{actionTotal !== null ? ` — $${actionTotal}` : ""}
-              </>
-            )}
-          </button>
-
+            <button
+              type="button"
+              onClick={handleSecureCheckout}
+              onPointerEnter={warmFlyImage}
+              onTouchStart={warmFlyImage}
+              className="pl-btn pl-btn-secondary pl-btn-block h-[52px]"
+            >
+              Buy now
+            </button>
           )}
+        </div>
 
-          {/* Secondary CTA — outlined in the same theme color */}
-          {!soldOut && (
-          <button
-            type="button"
-            onClick={handleSecureCheckout}
-            onPointerEnter={warmFlyImage}
-            onTouchStart={warmFlyImage}
-            className="w-full h-12 rounded-[var(--radius,12px)] border-2 border-primary bg-white text-primary font-bold uppercase tracking-wide text-[15px] hover:bg-primary hover:text-white transition-all duration-200 active:scale-[0.99] flex items-center justify-center"
-          >
-            Buy now
-          </button>
-          )}
-
-          <div className="grid grid-cols-2 gap-2 pt-1">
+        {!soldOut && (
+          <div className="border-t border-line">
             <button
               type="button"
               onClick={handleM2mClick}
-              disabled={soldOut}
-              className="w-full h-10 rounded-[var(--radius,8px)] border border-primary/30 text-primary font-semibold text-[13px] hover:border-primary hover:bg-primary/5 transition-all duration-200 flex items-center justify-center"
+              className="group w-full flex items-center gap-4 py-4 border-b border-line text-left"
             >
-              Made to measure (+$25)
+              <Ruler className="w-5 h-5 text-stone shrink-0" strokeWidth={1.25} aria-hidden="true" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] text-ink">Made to measure <span className="text-stone">· +$25</span></span>
+                <span className="block text-[13px] text-stone">Send your measurements and we cut the piece to them.</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-stone shrink-0 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={1.5} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleCustomizeClick}
-              disabled={soldOut}
-              className="w-full h-10 rounded-[var(--radius,8px)] border border-primary/30 text-primary font-semibold text-[13px] hover:border-primary hover:bg-primary/5 transition-all duration-200 flex items-center justify-center"
+              className="group w-full flex items-center gap-4 py-4 border-b border-line text-left"
             >
-              Customize
+              <Palette className="w-5 h-5 text-stone shrink-0" strokeWidth={1.25} aria-hidden="true" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] text-ink">Customize</span>
+                <span className="block text-[13px] text-stone">Request a different leather, lining, hardware or artwork.</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-stone shrink-0 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
-        </div>
+        )}
       </div>
 
       {mounted && typeof document !== "undefined" && !soldOut && !ctaVisible && createPortal(
         <div
-          className="md:hidden fixed inset-x-0 z-[60] bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] px-3 py-2 flex items-center gap-3"
+          className="md:hidden fixed inset-x-0 z-[60] bg-paper border-t border-line px-5 py-3 flex items-center gap-4"
           style={{ bottom: cookieBarOpen ? 52 : 0 }}
         >
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-neutral-500 truncate">{product.name || product.title}</p>
-            <p className="text-base font-extrabold text-primary leading-tight">{actionTotal !== null ? `$${actionTotal}` : ""}</p>
+            <p className="text-[12px] text-stone truncate">{product.name || product.title}</p>
+            <p className="text-[15px] text-ink leading-tight tabular-nums">{actionTotal !== null ? `$${actionTotal}` : ""}</p>
           </div>
           <button
             type="button"
             onClick={(e) => handleAddToCart(true, e)}
             onTouchStart={warmFlyImage}
-            className="h-11 px-5 rounded-[var(--radius,8px)] bg-primary text-white font-bold uppercase tracking-wide text-[13px] flex items-center gap-2 active:scale-[0.98]"
+            className="pl-btn pl-btn-primary h-11 px-6"
           >
-            <ShoppingBag className="w-4 h-4" /> Add to cart
+            {addedFeedback ? "Added" : "Add to bag"}
           </button>
         </div>,
         document.body

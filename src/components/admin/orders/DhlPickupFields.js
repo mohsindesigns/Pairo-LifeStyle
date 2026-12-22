@@ -30,6 +30,29 @@ export function pickupWhen(p) {
   return `${day}${p.readyTime ? `, ${p.readyTime}–${p.closeTime || "?"}` : ""}${p.location ? ` at ${p.location}` : ""}`;
 }
 
+/**
+ * Where a pickup stands, from DHL's scans of its labels: { collected, locked, warning, note }. "locked": DHL already has
+ * parcels of it, so it can't be changed or cancelled. orderId: only that order's label counts for the note.
+ */
+export function pickupProgress(p, orderId = "") {
+  const list = p?.shipments || [];
+  const missing = list.filter((s) => !s.collectedAt);
+  const locked = p?.status === "collected" || list.some((s) => s.collectedAt);
+  const mine = orderId ? list.find((s) => s.orderId === String(orderId)) : null;
+  const scan = orderId ? mine?.scan || "" : list.length === 1 ? list[0].scan || "" : "";
+  let warning = "";
+  if (p?.status !== "cancelled" && p?.missedAt && missing.length) {
+    const names = missing.map((s) => `#${s.orderNumber || s.trackingNumber}`).join(", ");
+    warning = locked
+      ? `No DHL scan yet for ${names}. Check that the courier took every parcel; you can book another pickup for what is left.`
+      : `Not collected? The window closed at ${p.closeTime} and DHL has not scanned ${list.length === 1 ? "the parcel" : "any of the parcels"}. Check whether the courier came, then change the pickup or cancel it and book a new one.`;
+  }
+  let note = "";
+  if (scan) note = `DHL: ${scan}`;
+  else if (locked && list.length > 1) note = `${list.length - missing.length} of ${list.length} labels scanned by DHL`;
+  return { collected: p?.status === "collected", locked, warning, note };
+}
+
 export default function DhlPickupFields({ idPrefix, value, onChange, today, disabled = false }) {
   const set = (key, v) => onChange({ ...value, [key]: v });
   const id = (k) => `${idPrefix}-${k}`;

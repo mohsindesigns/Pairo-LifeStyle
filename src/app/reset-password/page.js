@@ -1,8 +1,8 @@
 "use client";
-import { Suspense, useState, useEffect, useRef } from "react";
+import { Suspense, useState, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Lock, Eye, EyeOff, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { Lock, Eye, EyeOff, Check, AlertCircle, Loader2 } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 
 function ResetPasswordForm() {
@@ -21,11 +21,8 @@ function ResetPasswordForm() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!token || !email) {
-      setError("This reset link is invalid or missing. Please request a new one.");
-    }
-  }, [token, email]);
+  // A link without its token or email can never work: say so straight away (derived, not stored).
+  const shownError = error || (!token || !email ? "This reset link is invalid or missing. Please request a new one." : "");
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -74,90 +71,89 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-center pt-8 pb-20 px-6 sm:px-8 font-sans">
-      <div className="max-w-md w-full mx-auto bg-[#FAF9F6] border border-black/[0.04] p-8 sm:p-10 rounded-[4px] shadow-sm">
+    <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+      <div className="max-w-[420px] w-full mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-black rounded-full mb-4">
-            <Lock className="w-5 h-5 text-white" />
+        <div className="text-center mb-10">
+          <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-6 ${success ? "bg-ink text-paper" : "border border-line text-ink"}`}>
+            {success ? <Check className="w-6 h-6" strokeWidth={1.75} /> : <Lock className="w-6 h-6" strokeWidth={1.5} />}
           </div>
-          <h1 className="text-2xl md:text-3xl font-black tracking-wider text-black">
-            {success ? "Password Updated" : "Set New Password"}
+          <p className="pl-eyebrow mb-4">{success ? "All set" : "Password reset"}</p>
+          <h1 className="pl-display-l text-ink">
+            {success ? "Password updated" : "Set a new password"}
           </h1>
-          <p className="mt-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest">
-            {success ? "You can now sign in" : "Create a strong new password"}
-          </p>
+          {!success && <p className="mt-3 text-[15px] text-stone">Choose a password of at least 8 characters.</p>}
         </div>
 
         {success ? (
-          <div className="text-center space-y-6">
-            <div className="flex justify-center">
-              <CheckCircle className="w-14 h-14 text-green-500" />
-            </div>
-            <p className="text-sm text-neutral-600 leading-relaxed">
-              Your password has been reset successfully. Redirecting you to Sign In…
+          <div className="text-center space-y-8">
+            <p className="text-[15px] text-stone leading-relaxed" role="status">
+              Your password has been reset. Taking you to sign in…
             </p>
-            <Link
-              href="/login"
-              className="inline-block text-[10px] font-black uppercase tracking-widest text-black hover:underline underline-offset-2 transition-colors"
-            >
-              Sign In Now
+            <Link href="/login" className="pl-btn pl-btn-primary">
+              Sign in now
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <div className="flex items-start gap-3 bg-red-50 border border-red-100 p-4 rounded-[4px]">
-                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                <p className="text-[11px] font-semibold text-red-600">{error}</p>
+            {shownError && (
+              <div role="alert" className="flex items-start gap-3 bg-[#f8ecea] border border-[#e8c9c4] p-4">
+                <AlertCircle className="w-4 h-4 text-[#7f2a22] shrink-0 mt-0.5" strokeWidth={1.5} />
+                <p className="text-[13px] text-[#7f2a22]">{shownError}</p>
               </div>
             )}
 
             {/* New Password */}
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black/60 px-0.5">
-                New Password
+            <div>
+              <label htmlFor="reset-password" className="block text-[12px] text-stone mb-1.5">
+                New password
               </label>
               <div className="relative">
                 <input
+                  id="reset-password"
                   type={showPass ? "text" : "password"}
                   required
                   minLength={8}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min. 8 characters"
-                  className="block w-full px-4 py-3 pr-12 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                  className="pl-input pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(v => !v)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black transition-colors"
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-stone hover:text-ink transition-colors"
                 >
-                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPass ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
 
             {/* Confirm Password */}
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black/60 px-0.5">
-                Confirm Password
+            <div>
+              <label htmlFor="reset-confirm" className="block text-[12px] text-stone mb-1.5">
+                Confirm password
               </label>
               <div className="relative">
                 <input
+                  id="reset-confirm"
                   type={showConfirm ? "text" : "password"}
                   required
+                  autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="Re-enter new password"
-                  className="block w-full px-4 py-3 pr-12 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                  className="pl-input pr-12"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm(v => !v)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black transition-colors"
+                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-stone hover:text-ink transition-colors"
                 >
-                  {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showConfirm ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
@@ -171,23 +167,20 @@ function ResetPasswordForm() {
             <button
               type="submit"
               disabled={loading || !token || !email}
-              className="w-full py-4 bg-black text-white rounded-[4px] text-[10px] font-black uppercase tracking-[0.2em] hover:bg-neutral-900 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="pl-btn pl-btn-primary pl-btn-block h-14 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Updating...
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+                  Updating…
                 </>
               ) : (
-                "Reset Password"
+                "Reset password"
               )}
             </button>
 
-            <div className="text-center pt-1">
-              <Link
-                href="/forgot-password"
-                className="text-[10px] font-bold text-neutral-400 hover:text-black uppercase tracking-widest transition-colors"
-              >
+            <div className="pt-6 border-t border-line text-center">
+              <Link href="/forgot-password" className="pl-link">
                 Request a new link
               </Link>
             </div>
@@ -201,8 +194,8 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
+      <div className="min-h-[80vh] bg-paper flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-stone" strokeWidth={1.5} />
       </div>
     }>
       <ResetPasswordForm />

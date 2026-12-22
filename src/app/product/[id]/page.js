@@ -1,12 +1,7 @@
-import Image from "next/image";
-import { Star, ChevronRight, ScrollText } from "lucide-react";
-import ProductSection from "@/components/home/ProductSection";
 import dbConnect from "@/lib/db";
 import Product from "@/models/Product";
 import "@/models/Category";
 import "@/models/SizeChart";
-import Link from "next/link";
-import ClientProductActions from "@/components/product/ClientProductActions";
 import ClientTabSystem from "@/components/product/ClientTabSystem";
 import ProductMainSection from "@/components/product/ProductMainSection";
 import ProductProcessSection from "@/components/product/ProductProcessSection";
@@ -16,7 +11,10 @@ import { sanitizeRichHtml } from "@/lib/sanitize";
 import Review from "@/models/Review";
 import mongoose from "mongoose";
 import { permanentRedirect, notFound } from "next/navigation";
-import { getProductPrimaryCategorySlug } from "@/lib/routes";
+import { getCategoryUrl } from "@/lib/routes";
+import Accordion from "@/components/storefront/product/Accordion";
+import RelatedProducts from "@/components/storefront/product/RelatedProducts";
+import { productRichHtml, hasText } from "@/components/storefront/product/richText";
 
 export const dynamic = "force-dynamic";
 
@@ -223,59 +221,69 @@ export default async function ProductDetailPage({ params, searchParams }) {
       }
     : null;
 
+  const descriptionHtml = productRichHtml(product.description);
+  const narrativeHtml = product.narrative?.content ? sanitizeRichHtml(product.narrative.content).replace(/\n/g, "<br/>") : "";
+  const faqs = (product.faqs || []).filter((f) => f?.question && f?.answer);
+
   return (
-    <div className="bg-white min-h-screen font-sans overflow-x-visible">
+    <div className="bg-paper text-ink min-h-screen">
       {structuredData && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: escapeJsonLd(structuredData) }}
         />
       )}
-      <div className="container mx-auto px-2 sm:px-4 md:px-8 py-2 md:py-4">
 
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px] md:text-[14px] text-primary/60 pb-4">
-          <Link href="/" className="hover:text-primary hover:underline underline-offset-2">Home</Link>
-          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-          {primaryCategory && (
-            <>
-              <Link href={`/${primaryCategory.slug}`} className="hover:text-primary hover:underline underline-offset-2">
-                {primaryCategory.name}
-              </Link>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            </>
-          )}
-          <span className="text-primary font-medium">{product.name}</span>
-        </nav>
+      <div className="pl-container pt-4 md:pt-8 pb-16 lg:pb-24">
+        <ProductMainSection product={sanitizedProduct} topReview={topReview} category={primaryCategory ? { name: primaryCategory.name, slug: primaryCategory.slug } : null} />
+      </div>
 
-        <ProductMainSection product={sanitizedProduct} topReview={topReview} />
+      {/* The long description, in reading width, beside its label */}
+      {(hasText(descriptionHtml) || narrativeHtml || faqs.length > 0) && (
+        <section className="pl-section border-t border-line" aria-label="About this piece">
+          <div className="pl-container grid lg:grid-cols-12 gap-8 lg:gap-10">
+            <div className="lg:col-span-4">
+              <p className="pl-eyebrow lg:sticky lg:top-28">About this piece</p>
+            </div>
+            <div className="lg:col-span-8 min-w-0 space-y-16">
+              {hasText(descriptionHtml) && (
+                <div
+                  className="pl-prose [&>*:first-child]:mt-0 [&_li>p]:m-0 [&_img]:my-6 [&_img]:w-full [&_img]:h-auto"
+                  dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+                />
+              )}
 
-        <ClientTabSystem product={sanitizedProduct} />
+              {narrativeHtml && (
+                <figure className="max-w-[68ch] border-t border-line pt-10">
+                  <p className="pl-eyebrow mb-5">{product.narrative.title || "The story"}</p>
+                  <div className="font-[family-name:var(--font-display)] text-[22px] md:text-[26px] leading-[1.35] text-ink" dangerouslySetInnerHTML={{ __html: narrativeHtml }} />
+                </figure>
+              )}
 
-        {/* Narrative Section */}
-        {product.narrative?.content && (
-          <div className="mt-10 md:mt-16 bg-white border border-border rounded-[var(--radius,0px)] p-6 md:p-12 overflow-hidden relative group">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -mr-48 -mt-48 transition-all group-hover:bg-primary/[0.08]" />
-            <div className="max-w-3xl relative z-10">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-2.5 bg-primary text-white rounded-[var(--radius,0px)]"><ScrollText className="w-4 h-4" /></div>
-                <span className="text-[9px] font-medium uppercase tracking-[0.25em] text-primary/60">{product.narrative.title || "The Story"}</span>
-              </div>
-              <p className="text-[22px] md:text-[30px] font-medium heading-font uppercase tracking-wider mb-6 leading-[1.2] text-primary">
-                {product.name} <br />
-                <span className="text-primary/30 font-normal">Masterpiece Narrative</span>
-              </p>
-              <div className="text-sm md:text-base text-primary/70 leading-relaxed font-normal" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(product.narrative.content).replace(/\n/g, '<br/>') }} />
+              {faqs.length > 0 && (
+                <div className="max-w-[68ch]">
+                  <h2 className="pl-display-s text-ink mb-4">Questions about this piece</h2>
+                  <div className="border-t border-line">
+                    {faqs.map((f, i) => (
+                      <Accordion key={i} title={f.question}>
+                        <div className="pl-prose text-[14px]" dangerouslySetInnerHTML={{ __html: productRichHtml(f.answer) }} />
+                      </Accordion>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
-      {/* Process section — full-width with its own container */}
+      {/* How it is made: the craft band */}
       <ProductProcessSection />
 
-      <div className="border-t border-black/5">
-        <ProductSection title="Related Products" products={sanitizedRelated} />
-      </div>
+      {/* Reviews and questions */}
+      <ClientTabSystem product={sanitizedProduct} />
+
+      <RelatedProducts products={sanitizedRelated} href={primaryCategory ? getCategoryUrl(primaryCategory) : "/shop"} />
     </div>
   );
 }

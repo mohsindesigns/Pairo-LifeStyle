@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef, useTransition } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { SlidersHorizontal, ChevronRight, X, Check, Star } from "lucide-react";
+import { SlidersHorizontal, ChevronRight, X, Plus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import siteData from "@/lib/data.json";
 import ProductCard from "@/components/home/ProductCard";
@@ -11,7 +11,8 @@ import { trackViewItemList } from "@/lib/analytics";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import { useSiteData } from "@/context/SiteContext";
 import { getSwatchBackground } from "@/lib/swatchRenderer";
-import ThemedSelect from "@/components/ui/ThemedSelect";
+import FilterDrawer, { FilterGroup } from "@/components/storefront/collection/FilterDrawer";
+import SortMenu from "@/components/storefront/collection/SortMenu";
 import { COMING_SOON_DEFAULT_TEXT } from "@/lib/coming-soon";
 
 const ITEMS_PER_PAGE = 24;
@@ -106,6 +107,7 @@ export default function ShopContentClient({ initialCategory = null, initialType 
   const isCategoryPage = Boolean(categoryData);
   useEffect(() => {
     if (products.length > 0 || isCategoryPage) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag for the catalogue fetch started here
     setLoading(true);
     fetch("/api/products")
       .then(res => res.json())
@@ -326,11 +328,43 @@ export default function ShopContentClient({ initialCategory = null, initialType 
   const [sortBy, setSortBy] = useState("Most Popular");
   const [currentPage, setCurrentPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  // Until the site header publishes --pl-header-offset, measure the sticky <header>
+  // so the toolbar sticks just under it instead of behind it.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return undefined;
+    let ro;
+    const attach = (header) => {
+      ro = new ResizeObserver(() => {
+        const pos = getComputedStyle(header).position;
+        setHeaderHeight(pos === "sticky" || pos === "fixed" ? header.getBoundingClientRect().height : 0);
+      });
+      ro.observe(header);
+    };
+    const found = document.querySelector("header");
+    if (found) {
+      attach(found);
+      return () => ro.disconnect();
+    }
+    // The site header can mount after this component; wait for it.
+    const mo = new MutationObserver(() => {
+      const header = document.querySelector("header");
+      if (!header) return;
+      mo.disconnect();
+      attach(header);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+    };
+  }, []);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Keep states synchronized when url query params change externally (e.g. back/forward button)
   useEffect(() => {
     const cat = searchParams.get("category") ?? initialCategory;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mirrors the URL (back/forward) into the filters
     setSelectedCategory(cat || "");
     const typ = searchParams.get("type") ?? initialType;
     setSelectedTypes(typ ? [typ] : []);
@@ -342,6 +376,7 @@ export default function ShopContentClient({ initialCategory = null, initialType 
       const urlMax = searchParams.get("priceMax");
       const urlMin = searchParams.get("priceMin");
       const max = urlMax !== null && !Number.isNaN(Number(urlMax)) ? Number(urlMax) : priceLimits.max;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- price range follows the loaded products and the URL
       setMaxPrice(max);
       setSliderValue(max);
       setMinPrice(urlMin !== null && !Number.isNaN(Number(urlMin)) ? Number(urlMin) : 0);
@@ -482,6 +517,8 @@ export default function ShopContentClient({ initialCategory = null, initialType 
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+  // "Load more": every page up to the current one stays on screen (analytics above still reports one page at a time).
+  const visibleProducts = filteredProducts.slice(0, currentPage * ITEMS_PER_PAGE);
 
   // GA4 Event: view_item_list — fire when the visible product grid changes (page/filter).
   const lastListSig = useRef("");
@@ -492,10 +529,6 @@ export default function ShopContentClient({ initialCategory = null, initialType 
     lastListSig.current = sig;
     trackViewItemList(paginatedProducts, categoryData?.name || "Shop");
   }, [paginatedProducts, categoryData]);
-
-  const goToPage = (page) => {
-    scrollToGridTop(() => setCurrentPage(page));
-  };
 
   const toggleColor = (color) => {
     scrollToGridTop(() => {
@@ -591,112 +624,110 @@ export default function ShopContentClient({ initialCategory = null, initialType 
     return count;
   };
 
-  const renderFilterSections = (isMobile = false) => (
-    <div className="space-y-10">
-      {/* Search Bar */}
-      <div className="pb-8 border-b border-border">
-        <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-4">Search</p>
+  const SORT_OPTIONS = ["Most Popular", "Newest", "Price: Low to High", "Price: High to Low", "Name: A to Z", "Name: Z to A"];
+  const activeCount = getActiveFilterCount();
+  const categoryName = currentDbCategory ? currentDbCategory.name : selectedCategory;
+  const pageTitle = selectedCategory ? categoryName : (selectedTypes[0] || "Shop all");
+  // The big photo band is kept for the top-level collections (one-word slugs: men, women); others get a quiet header.
+  const featuredBanner = Boolean(currentDbCategory?.banner && /^[a-z]+$/i.test(currentDbCategory.slug || ""));
+  const visibleCount = visibleProducts.length;
+
+  // Store-wide number of products in a category. `products` holds only the open category's items on a category page,
+  // so it can't be counted for the other categories; it is the fallback when the stored count is missing.
+  const countInCategory = (cat, dbCat) => {
+    if (typeof dbCat?.productCount === 'number') return dbCat.productCount;
+    return products.filter(p => {
+      const matchesString = (p.category || '').toLowerCase() === cat.toLowerCase();
+      const matchesId = dbCat && (p.categories || []).some(c =>
+        (typeof c === 'object' && c !== null ? c._id === dbCat._id : c === dbCat._id)
+      );
+      return matchesString || matchesId;
+    }).length;
+  };
+
+  // Categories with at least one product (empty ones are left out of the filter).
+  const categoryCounts = allCategories
+    .map((cat) => {
+      const dbCat = dbCategories.find(c => c.name.toLowerCase() === cat.toLowerCase());
+      return { cat, dbCat, count: countInCategory(cat, dbCat) };
+    })
+    .filter((c) => c.count > 0);
+
+  const renderFilterSections = () => (
+    <div>
+      <FilterGroup title="Search">
         <div className="relative">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => {
-              scrollToGridTop();
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search products..."
-            className="w-full px-4 py-3 text-sm border border-foreground/15 rounded-lg focus:outline-none focus:border-foreground/40 text-foreground placeholder-foreground/40 transition-all"
+            placeholder="Search this collection"
+            aria-label="Search products"
+            className="pl-input pr-11"
           />
           {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-foreground/5 rounded-full"
-            >
-              <X className="w-4 h-4 text-foreground/50" />
+            <button type="button" onClick={() => setSearchQuery("")} aria-label="Clear search" className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center text-stone hover:text-ink">
+              <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
           )}
         </div>
-      </div>
+      </FilterGroup>
 
-      {/* Categories */}
-      {allCategories.length > 0 && (
-        <div className="pb-8 border-b border-border">
-          <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-6">Categories</p>
-          <div className="flex flex-col gap-3 text-sm">
-            {allCategories.map((cat) => {
-              const dbCat = dbCategories.find(c => c.name.toLowerCase() === cat.toLowerCase());
+      {categoryCounts.length > 0 && (
+        <FilterGroup title="Category">
+          <ul className="flex flex-col">
+            {categoryCounts.map(({ cat, dbCat, count }) => {
               const isSelected = selectedCategory && (
                 selectedCategory.toLowerCase() === cat.toLowerCase() ||
                 (dbCat && selectedCategory.toLowerCase() === dbCat.slug?.toLowerCase()) ||
                 (dbCat && selectedCategory === dbCat._id)
               );
               return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    handleCategorySelect(dbCat ? dbCat.slug : cat.toLowerCase());
-                    if (isMobile) setShowFilters(false);
-                  }}
-                  className={`flex items-center justify-between py-1 w-full text-left transition-all ${isSelected ? "font-bold text-foreground" : "text-foreground/75 hover:text-foreground"}`}
-                >
-                  <span className="font-semibold uppercase tracking-wider text-[11px] sm:text-xs">{cat}</span>
-                  <span className="text-foreground/50 text-[10px] sm:text-[11px]">
-                    {products.filter(p => {
-                      const pCat = p.category || '';
-                      const pCats = p.categories || [];
-                      const matchesString = pCat.toLowerCase() === cat.toLowerCase();
-                      const matchesId = dbCat && pCats.some(c =>
-                        (typeof c === 'object' && c !== null ? c._id === dbCat._id : c === dbCat._id)
-                      );
-                      return matchesString || matchesId;
-                    }).length}
-                  </span>
-                </button>
+                <li key={cat}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCategorySelect(dbCat ? dbCat.slug : cat.toLowerCase());
+                      setShowFilters(false);
+                    }}
+                    aria-current={isSelected ? "page" : undefined}
+                    className={`flex w-full items-center justify-between py-2 text-left font-[family-name:var(--font-ui)] text-[14px] transition-colors ${isSelected ? "text-ink font-medium" : "text-ink-soft hover:text-ink"}`}
+                  >
+                    <span className={isSelected ? "underline underline-offset-4 decoration-sand" : ""}>{cat}</span>
+                    <span className="text-[12px] text-stone">{count}</span>
+                  </button>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ul>
+        </FilterGroup>
       )}
 
-      {/* Price Range */}
-      <div className="pb-8 border-b border-border">
-        <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-6">
-          Price Range
-          <span className="ml-2 text-foreground">${priceLimits.min} - ${sliderValue}</span>
-        </p>
+      <FilterGroup title="Price" note={`$${minPrice || priceLimits.min} – $${sliderValue}`}>
         <input
           type="range"
-          className="w-full accent-primary cursor-pointer"
+          className="w-full cursor-pointer accent-[#16120f]"
           min={priceLimits.min}
           max={priceLimits.max}
           step={10}
           value={sliderValue}
+          aria-label="Highest price"
           onChange={(e) => setSliderValue(parseInt(e.target.value))}
         />
-        <div className="flex justify-between text-[10px] font-bold mt-3 text-foreground/50">
+        <div className="mt-2 flex justify-between font-[family-name:var(--font-ui)] text-[12px] text-stone">
           <span>${priceLimits.min}</span>
-          <span className="text-foreground font-bold">${sliderValue}</span>
           <span>${priceLimits.max}</span>
         </div>
-      </div>
+      </FilterGroup>
 
-      {/* Colors */}
       {dynamicColors.length > 0 && (
-        <div className="pb-8 border-b border-border">
-          <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-6">
-            Colors
-            {selectedColors.length > 0 && (
-              <span className="ml-2 text-foreground">({selectedColors.length})</span>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-3">
+        <FilterGroup title="Colour" note={selectedColors.length > 0 ? `(${selectedColors.length})` : null}>
+          <div className="flex flex-wrap gap-x-4 gap-y-3">
             {dynamicColors.map((colorObj) => {
               const color = colorObj.label;
-              const hex = colorObj.hex;
-              const image = colorObj.image;
-
               const colorMapFallback = {
                 "Black": "#1A1A1A",
                 "Brown": "#4A3B2F",
@@ -708,456 +739,275 @@ export default function ShopContentClient({ initialCategory = null, initialType 
                 "Red": "#8B0000",
                 "Green": "#2F4F2F"
               };
-
-              const swatchVal = {
-                hex: hex || colorMapFallback[color] || color.toLowerCase(),
+              const swatchBg = getSwatchBackground({
+                hex: colorObj.hex || colorMapFallback[color] || color.toLowerCase(),
                 colorMode: colorObj.colorMode || "single",
                 hex2: colorObj.hex2,
                 hex3: colorObj.hex3,
                 hex4: colorObj.hex4,
                 texture: colorObj.texture,
-                swatchType: colorObj.swatchType || (image ? "image" : "color"),
-                image: image
-              };
-              const swatchBg = getSwatchBackground(swatchVal);
-
+                swatchType: colorObj.swatchType || (colorObj.image ? "image" : "color"),
+                image: colorObj.image
+              });
+              const on = selectedColors.includes(color);
               return (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => toggleColor(color)}
-                  className="group relative"
-                  title={color}
-                >
-                  <div
-                    className={`w-8 h-8 rounded-full border transition-all ${selectedColors.includes(color)
-                      ? "ring-2 ring-primary ring-offset-2 scale-110"
-                      : "border-border hover:scale-110"
-                      }`}
-                    style={{
-                      background: swatchBg,
-                      backgroundSize: 'cover'
-                    }}
-                  >
-                    {selectedColors.includes(color) && (
-                      <Check className={`w-4 h-4 m-auto ${color === 'White' || color === 'Tan' ? 'text-foreground' : 'text-background'}`} />
-                    )}
-                  </div>
-                  <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[8px] font-bold text-foreground/75 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                    {color}
-                  </span>
+                <button key={color} type="button" onClick={() => toggleColor(color)} aria-pressed={on} className="flex items-center gap-2.5 py-1 font-[family-name:var(--font-ui)] text-[13px] text-ink-soft hover:text-ink">
+                  <span className={`h-6 w-6 rounded-full border border-line ${on ? "ring-1 ring-ink ring-offset-2 ring-offset-paper" : ""}`} style={{ background: swatchBg, backgroundSize: "cover" }} aria-hidden="true" />
+                  <span className={on ? "text-ink font-medium" : ""}>{color}</span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </FilterGroup>
       )}
 
-      {/* Sizes */}
       {dynamicSizes.length > 0 && (
-        <div className="pb-8 border-b border-border">
-          <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-6">
-            Sizes
-            {selectedSizes.length > 0 && (
-              <span className="ml-2 text-foreground">({selectedSizes.length})</span>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {dynamicSizes.map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => toggleSize(size)}
-                className={`px-5 py-2 rounded-lg text-[10px] font-bold uppercase transition-all border ${selectedSizes.includes(size)
-                  ? "bg-foreground text-background border-foreground"
-                  : "bg-transparent text-foreground/65 border-border hover:border-foreground/30 hover:text-foreground"
-                  }`}
-              >
-                {size}
-              </button>
-            ))}
+        <FilterGroup title="Size" note={selectedSizes.length > 0 ? `(${selectedSizes.length})` : null}>
+          <div className="grid grid-cols-4 gap-2">
+            {dynamicSizes.map((size) => {
+              const on = selectedSizes.includes(size);
+              return (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => toggleSize(size)}
+                  aria-pressed={on}
+                  className={`h-11 border font-[family-name:var(--font-ui)] text-[12px] font-medium uppercase tracking-[0.08em] transition-colors ${on ? "bg-ink text-paper border-ink" : "border-line text-ink hover:border-ink"}`}
+                >
+                  {size}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </FilterGroup>
       )}
-
-      {/* Reset Filters - Styled for High Visibility */}
-      <button
-        type="button"
-        onClick={resetFilters}
-        className="w-full mt-4 border border-foreground text-foreground hover:bg-foreground hover:text-background py-3 rounded-lg font-bold text-[10px] uppercase tracking-widest transition-all bg-transparent active:scale-98"
-      >
-        Clear All Filters
-        {getActiveFilterCount() > 0 && (
-          <span className="ml-2 bg-foreground text-background px-2.5 py-0.5 rounded-full text-[9px] font-bold">
-            {getActiveFilterCount()}
-          </span>
-        )}
-      </button>
     </div>
   );
 
+  const descriptionText = currentDbCategory?.description?.trim();
+
   return (
-    <div className="bg-white min-h-screen">
-      <div className="container mx-auto px-2 sm:px-4 md:px-8 py-4 md:py-8">
-        {currentDbCategory && currentDbCategory.banner ? (
+    <div className="bg-paper min-h-screen text-ink">
+      {/* ── Header ── */}
+      {featuredBanner ? (
+        <section className="relative h-[56vh] min-h-[380px] max-h-[640px] w-full overflow-hidden bg-ink">
+          {currentDbCategory.mobileBanner ? (
+            <>
+              <img src={currentDbCategory.mobileBanner} alt="" className="md:hidden absolute inset-0 h-full w-full object-cover" />
+              <img src={currentDbCategory.banner} alt="" className="hidden md:block absolute inset-0 h-full w-full object-cover" />
+            </>
+          ) : (
+            <img src={currentDbCategory.banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/25 to-transparent" aria-hidden="true" />
+          <div className="pl-container relative flex h-full flex-col justify-end pb-10 md:pb-14 text-paper">
+            <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-2 font-[family-name:var(--font-ui)] text-[12px] text-paper/70">
+              <Link href="/" className="hover:text-paper transition-colors">Home</Link>
+              <ChevronRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+              <span className="text-paper">{categoryName}</span>
+            </nav>
+            <h1 className="pl-display-xl">{pageTitle}</h1>
+            {descriptionText && (
+              <CollectionDescription text={descriptionText} tone="light" />
+            )}
+          </div>
+        </section>
+      ) : (
+        <section className="pl-container pt-10 md:pt-16 pb-8 md:pb-12">
+          <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 font-[family-name:var(--font-ui)] text-[12px] text-stone">
+            <Link href="/" className="hover:text-ink transition-colors">Home</Link>
+            <ChevronRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+            {selectedCategory ? (
+              <>
+                <Link href="/collections" className="hover:text-ink transition-colors">Collections</Link>
+                <ChevronRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                <span className="text-ink">{categoryName}</span>
+              </>
+            ) : (
+              <span className="text-ink">Shop</span>
+            )}
+          </nav>
+          <h1 className="pl-display-l text-ink">{pageTitle}</h1>
+          {descriptionText && <CollectionDescription text={descriptionText} />}
+        </section>
+      )}
+
+      {/* ── Toolbar, sticky under the site header ── */}
+      <div className="sticky z-30 border-y border-line bg-paper/95 backdrop-blur" style={{ top: `var(--pl-header-offset, ${headerHeight}px)` }}>
+        <div className="pl-container flex h-14 items-center justify-between gap-4">
+          <div className="flex items-center gap-5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowFilters(true)}
+              className="flex h-11 items-center gap-2.5 font-[family-name:var(--font-ui)] text-[12px] font-medium uppercase tracking-[0.14em] text-ink"
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+              Filter
+              {activeCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center bg-ink px-1.5 text-[10px] tracking-normal text-paper">{activeCount}</span>
+              )}
+            </button>
+            {activeCount > 0 && (
+              <button type="button" onClick={resetFilters} className="hidden sm:inline font-[family-name:var(--font-ui)] text-[12px] text-stone underline underline-offset-4 decoration-sand hover:text-ink">
+                Clear
+              </button>
+            )}
+          </div>
+          <p className="hidden md:block font-[family-name:var(--font-ui)] text-[12px] uppercase tracking-[0.14em] text-stone" aria-live="polite">
+            {filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}
+          </p>
+          <SortMenu
+            value={sortBy}
+            options={SORT_OPTIONS}
+            onChange={(v) => { scrollToGridTop(); setSortBy(v); setCurrentPage(1); }}
+          />
+        </div>
+      </div>
+
+      {/* ── Grid ── */}
+      <div id="product-grid-main" className="pl-container pt-8 md:pt-12 pb-16 md:pb-24 min-h-[60vh]">
+        <h2 className="sr-only">Products</h2>
+        <p className="md:hidden mb-6 font-[family-name:var(--font-ui)] text-[12px] uppercase tracking-[0.14em] text-stone">
+          {filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}
+        </p>
+        {loading ? (
+          <div className="grid grid-cols-2 lg:grid-cols-3 min-[1440px]:grid-cols-4 gap-x-4 md:gap-x-6 gap-y-10 md:gap-y-14">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div key={i}>
+                <div className="aspect-[4/5] bg-bone animate-pulse" />
+                <div className="mt-4 h-3 w-3/4 bg-bone animate-pulse" />
+                <div className="mt-2 h-3 w-1/3 bg-bone animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : visibleProducts.length > 0 ? (
           <>
-            <div className="relative w-full h-[280px] sm:h-[340px] md:h-[400px] mb-12 overflow-hidden rounded-[var(--radius,16px)] group">
-              {currentDbCategory.mobileBanner ? (
-                <>
-                  <div className="block md:hidden absolute inset-0">
-                    <img
-                      src={currentDbCategory.mobileBanner}
-                      alt={currentDbCategory.name}
-                      className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="hidden md:block absolute inset-0">
-                    <img
-                      src={currentDbCategory.banner}
-                      alt={currentDbCategory.name}
-                      className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
-                    />
-                  </div>
-                </>
-              ) : (
-                <img
-                  src={currentDbCategory.banner}
-                  alt={currentDbCategory.name}
-                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
-                />
-              )}
-              {Boolean(currentDbCategory.showBannerOverlay) && (
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 to-black/20" />
-              )}
-
-              {/* Banner content — all at bottom */}
-              <div className="absolute inset-0 flex flex-col justify-end p-8 md:p-12 text-white z-10 [text-shadow:_0_1px_6px_rgb(0_0_0_/_60%)]">
-                {/* Breadcrumbs — above category name */}
-                <div className="flex items-center gap-2 text-white/60 text-[9px] font-bold uppercase tracking-widest mb-3">
-                  <Link href="/" className="hover:text-white transition-colors">Home</Link>
-                  <ChevronRight className="w-3 h-3 text-white/45" />
-                  <span className="text-white/95">{currentDbCategory.name}</span>
-                </div>
-
-                {/* Category name */}
-                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold heading-font tracking-tighter leading-none text-white mb-3">
-                  {currentDbCategory.name}
-                </h1>
-
-                {/* Short description */}
-                {currentDbCategory.description && (
-                  <p className="text-sm lg:text-[15px] text-white/80 font-medium max-w-2xl leading-relaxed">
-                    {currentDbCategory.description}
-                  </p>
-                )}
-              </div>
+            <div className="grid grid-cols-2 lg:grid-cols-3 min-[1440px]:grid-cols-4 gap-x-4 md:gap-x-6 gap-y-10 md:gap-y-14">
+              {visibleProducts.map((product) => (
+                <ProductCard key={product.id || product._id} product={product} listName={categoryData?.name || "Shop"} />
+              ))}
             </div>
-
-            {/* Sort bar — product count left, sort+filter right */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-8 border-b border-border pb-6">
-              <span className="text-[13px] font-bold text-foreground/80 uppercase tracking-widest">
-                {filteredProducts.length} {filteredProducts.length === 1 ? 'Product' : 'Products'}
-              </span>
-              <div className="flex items-center gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-foreground/40 uppercase tracking-widest hidden sm:inline">Sort by:</span>
-                  <ThemedSelect
-                    value={sortBy}
-                    onChange={(e) => { scrollToGridTop(); setSortBy(e.target.value); setCurrentPage(1); }}
-                    className="font-bold text-xs bg-transparent focus:outline-none cursor-pointer uppercase text-foreground max-w-[130px] sm:max-w-none"
-                  >
-                    <option>Most Popular</option>
-                    <option>Newest</option>
-                    <option>Price: Low to High</option>
-                    <option>Price: High to Low</option>
-                    <option>Name: A to Z</option>
-                    <option>Name: Z to A</option>
-                  </ThemedSelect>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFilters(true)}
-                  className="lg:hidden flex items-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-full text-[10px] font-bold uppercase tracking-widest active:scale-95 transition-transform relative hover:bg-foreground/90 whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Filter
-                  {getActiveFilterCount() > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white w-5 h-5 rounded-full text-[8px] flex items-center justify-center">
-                      {getActiveFilterCount()}
-                    </span>
-                  )}
-                </button>
+            <div className="mt-16 md:mt-20 flex flex-col items-center gap-5">
+              <p className="font-[family-name:var(--font-ui)] text-[12px] uppercase tracking-[0.14em] text-stone">
+                Showing {visibleCount} of {filteredProducts.length}
+              </p>
+              <div className="h-px w-48 bg-line" aria-hidden="true">
+                <div className="h-px bg-ink transition-[width] duration-500" style={{ width: `${Math.round((visibleCount / Math.max(1, filteredProducts.length)) * 100)}%` }} />
               </div>
+              {currentPage < totalPages && (
+                <button type="button" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} className="pl-btn pl-btn-secondary mt-2">
+                  Load more
+                </button>
+              )}
             </div>
           </>
+        ) : showComingSoon ? (
+          <div role="status" className="flex flex-col items-center justify-center text-center px-6 py-28 md:py-36 bg-bone">
+            <p className="pl-eyebrow mb-5">{currentDbCategory?.name}</p>
+            <p className="pl-display-l mb-5 text-ink">Coming soon</p>
+            <p className="pl-body max-w-md mb-10 whitespace-pre-line">
+              {currentDbCategory?.comingSoonText?.trim() || COMING_SOON_DEFAULT_TEXT}
+            </p>
+            <Link href="/shop" className="pl-btn pl-btn-primary">Browse all products</Link>
+          </div>
         ) : (
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-8">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-foreground/50 text-[9px] font-bold uppercase tracking-widest">
-                <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
-                <ChevronRight className="w-3.5 h-3.5 text-foreground/45" />
-                {selectedCategory ? (
-                  <span className="text-foreground/90">
-                    {currentDbCategory ? currentDbCategory.name : selectedCategory}
-                  </span>
-                ) : (
-                  <span className="text-foreground/90">Shop</span>
-                )}
-              </div>
-              <h1 className="text-[22px] md:text-[30px] font-bold heading-font tracking-tighter leading-none text-foreground">
-                {selectedCategory
-                  ? (currentDbCategory ? currentDbCategory.name : selectedCategory)
-                  : (selectedTypes[0] || "Shop All")
-                }
-              </h1>
-              <p className="text-sm text-foreground/60 font-medium">
-                {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'} found
-                {getActiveFilterCount() > 0 && ` • ${getActiveFilterCount()} active filter${getActiveFilterCount() > 1 ? 's' : ''}`}
-              </p>
-            </div>
-            <div className="flex items-center justify-between gap-3 border-t border-border md:border-none pt-6 md:pt-0 flex-wrap">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-foreground/40 uppercase tracking-widest hidden sm:inline">Sort by:</span>
-                <ThemedSelect
-                  value={sortBy}
-                  onChange={(e) => { scrollToGridTop(); setSortBy(e.target.value); setCurrentPage(1); }}
-                  className="font-bold text-xs bg-transparent focus:outline-none cursor-pointer uppercase text-foreground max-w-[130px] sm:max-w-none"
-                >
-                  <option>Most Popular</option>
-                  <option>Newest</option>
-                  <option>Price: Low to High</option>
-                  <option>Price: High to Low</option>
-                  <option>Name: A to Z</option>
-                  <option>Name: Z to A</option>
-                </ThemedSelect>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowFilters(true)}
-                className="lg:hidden flex items-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-full text-[10px] font-bold uppercase tracking-widest active:scale-95 transition-transform relative hover:bg-foreground/90 whitespace-nowrap"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                Filter
-                {getActiveFilterCount() > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white w-5 h-5 rounded-full text-[8px] flex items-center justify-center animate-pulse">
-                    {getActiveFilterCount()}
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col lg:grid lg:grid-cols-12 gap-16">
-          <aside className="hidden lg:block lg:col-span-3 h-fit sticky top-32">
-            <h2 className="sr-only">Filters</h2>
-            {renderFilterSections(false)}
-          </aside>
-
-          <div id="product-grid-main" className="lg:col-span-9 min-h-[60vh]">
-            <h2 className="sr-only">Collections</h2>
-            {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-10">
-                {[1, 2, 3, 4, 5, 6].map(i => (
-                  <div key={i} className="aspect-[3/4] bg-gray-100 animate-pulse rounded-2xl" />
-                ))}
-              </div>
-            ) : paginatedProducts.length > 0 ? (
-              <>
-                <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-y-12 gap-x-6 md:gap-x-10">
-                  {paginatedProducts.map((product) => (
-                    <ProductCard key={product.id || product._id} product={product} />
-                  ))}
-                </div>
-              </>
-            ) : showComingSoon ? (
-              <div role="status" className="flex flex-col items-center justify-center text-center px-6 py-32 md:py-40 border border-border rounded-3xl bg-foreground/[0.03]">
-                <span className="mb-6 inline-flex items-center px-4 py-1.5 rounded-full bg-foreground text-background text-[10px] font-bold uppercase tracking-widest">
-                  {currentDbCategory?.name}
-                </span>
-                <p className="text-3xl md:text-5xl font-bold heading-font uppercase mb-5 text-foreground">Coming Soon</p>
-                <p className="max-w-md text-sm md:text-base text-foreground/70 leading-relaxed mb-10 whitespace-pre-line">
-                  {currentDbCategory?.comingSoonText?.trim() || COMING_SOON_DEFAULT_TEXT}
-                </p>
-                <Link
-                  href="/shop"
-                  className="px-8 py-3 bg-foreground text-background rounded-full text-[10px] font-bold uppercase tracking-widest hover:bg-foreground/90 transition-colors"
-                >
-                  Browse All Products
-                </Link>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-40 border border-dashed border-border rounded-3xl">
-                <p className="text-2xl font-bold heading-font uppercase mb-4 text-foreground">No products found</p>
-                <p className="text-sm text-foreground/60 mb-8">Try adjusting your filters or search terms</p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="px-8 py-3 bg-foreground text-background rounded-full text-[10px] font-bold uppercase tracking-widest hover:bg-foreground/90 transition-colors"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            )}
-
-            {totalPages > 1 && (
-              <div className="mt-20 flex items-center justify-center gap-12 border-t border-border pt-12">
-                <button
-                  type="button"
-                  onClick={() => goToPage(Math.max(1, currentPage - 1))}
-                  disabled={currentPage === 1}
-                  className={`text-[10px] font-bold uppercase tracking-widest transition-all ${currentPage === 1 ? "opacity-10 cursor-not-allowed" : "text-foreground hover:text-foreground/75"
-                    }`}
-                >
-                  Prev
-                </button>
-                <div className="flex gap-4">
-                  {[...Array(totalPages)].map((_, i) => (
-                    <button
-                      key={i + 1}
-                      type="button"
-                      onClick={() => goToPage(i + 1)}
-                      className={`w-8 h-8 text-sm font-bold transition-all rounded-full ${currentPage === i + 1
-                        ? "bg-foreground text-background"
-                        : "text-foreground/50 hover:text-foreground hover:bg-foreground/10"
-                        }`}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => goToPage(Math.min(totalPages, currentPage + 1))}
-                  disabled={currentPage === totalPages}
-                  className={`text-[10px] font-bold uppercase tracking-widest transition-all ${currentPage === totalPages ? "opacity-10 cursor-not-allowed" : "text-foreground hover:text-foreground/75"
-                    }`}
-                >
-                  Next
-                </button>
-              </div>
-            )}
-
-          </div>
-        </div>
-
-        {/* Category Full Description (content) */}
-        {currentDbCategory && currentDbCategory.content && (
-          <div className="mt-16 border-t border-border pt-12 editorial-content-rich w-full max-w-none">
-            <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(currentDbCategory.content).replace(/<a\s+([^>]*href=["']([^"']*)["'][^>]*)>/gi, (m, b) => /rel=["']([^"']*)["']/i.test(b) ? m.replace(/rel=["']([^"']*)["']/gi, (rm, rv) => { const c = rv.replace(/\bnofollow\b/gi, '').replace(/\bnoindex\b/gi, '').replace(/\s+/g, ' ').trim(); return c ? `rel="${c}"` : ''; }) : m) }} />
-          </div>
-        )}
-
-        {/* Dynamic Category FAQs */}
-        {currentDbCategory && currentDbCategory.faqs && Array.isArray(currentDbCategory.faqs) && currentDbCategory.faqs.length > 0 && (
-          <div className="mt-16 border-t border-border pt-12">
-            <div className="w-full">
-              <div className="text-left mb-8">
-                <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-neutral-400 block mb-2">Q&A Session</span>
-                <h2 className="text-lg md:text-xl font-bold heading-font tracking-tight text-foreground uppercase">
-                  Frequently Asked Questions
-                </h2>
-              </div>
-              <div className="divide-y divide-border border-t border-b border-border">
-                {currentDbCategory.faqs.map((faq, idx) => {
-                  const isOpen = openCategoryFaqIndex === idx;
-                  return (
-                    <div 
-                      key={idx} 
-                      className="py-1 transition-all duration-300"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setOpenCategoryFaqIndex(isOpen ? null : idx)}
-                        className="w-full flex items-center justify-between text-left py-4.5 hover:opacity-75 transition-opacity"
-                        aria-expanded={isOpen}
-                      >
-                        <h3 className="text-[13px] sm:text-sm font-semibold text-foreground tracking-wide leading-snug pr-4">
-                          {faq.question}
-                        </h3>
-                        <span className={`text-base font-light text-neutral-400 transform transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
-                          +
-                        </span>
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25, ease: "easeInOut" }}
-                          >
-                            <div className="pb-5 pt-2 text-[13px] sm:text-[14px] text-foreground/80 leading-relaxed font-normal">
-                              {faq.answer}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="flex flex-col items-center justify-center text-center py-28 md:py-36 border border-line">
+            <p className="pl-display-m mb-4 text-ink">Nothing matches</p>
+            <p className="pl-body mb-8">Try fewer filters or another search.</p>
+            <button type="button" onClick={resetFilters} className="pl-btn pl-btn-secondary">Clear all filters</button>
           </div>
         )}
       </div>
 
-      {/* Mobile Filter Drawer */}
-      <AnimatePresence>
-        {showFilters && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowFilters(false)}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] lg:hidden"
-            />
-            <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="fixed right-0 top-0 bottom-0 w-[85vw] max-w-sm bg-background z-[110] lg:hidden flex flex-col shadow-2xl"
-            >
-              <div className="p-6 flex items-center justify-between border-b border-border">
-                <div>
-                  <p className="text-lg sm:text-xl font-bold heading-font uppercase text-foreground">Filters</p>
-                  {getActiveFilterCount() > 0 && (
-                    <p className="text-xs text-foreground/60 mt-1">{getActiveFilterCount()} active</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFilters(false)}
-                  className="p-2 hover:bg-foreground/10 rounded-full transition-colors"
-                >
-                  <X className="w-6 h-6 text-foreground" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
-                {renderFilterSections(true)}
-              </div>
-              <div className="p-6 border-t border-border flex gap-4 bg-background">
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="flex-1 text-foreground/70 hover:text-foreground py-4 rounded-xl font-bold text-[10px] uppercase tracking-widest border border-border hover:border-foreground/30 transition-all bg-transparent"
-                >
-                  Reset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowFilters(false)}
-                  className="flex-1 bg-foreground text-background py-4 rounded-xl font-bold text-[10px] uppercase tracking-widest shadow-xl hover:bg-foreground/90 transition-colors"
-                >
-                  Apply Filters
-                </button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      {/* ── About the collection (category content) ── */}
+      {currentDbCategory && currentDbCategory.content && (
+        <section className="border-t border-line">
+          <div className="pl-container py-16 md:py-24 grid gap-8 md:grid-cols-12">
+            <div className="md:col-span-4">
+              <p className="pl-eyebrow mb-4">The collection</p>
+              <h2 className="pl-display-m text-ink">About {currentDbCategory.name}</h2>
+            </div>
+            <div className="md:col-span-8">
+              <div className="pl-prose" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(currentDbCategory.content).replace(/<a\s+([^>]*href=["']([^"']*)["'][^>]*)>/gi, (m, b) => /rel=["']([^"']*)["']/i.test(b) ? m.replace(/rel=["']([^"']*)["']/gi, (rm, rv) => { const c = rv.replace(/\bnofollow\b/gi, '').replace(/\bnoindex\b/gi, '').replace(/\s+/g, ' ').trim(); return c ? `rel="${c}"` : ''; }) : m) }} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Category FAQs ── */}
+      {currentDbCategory && Array.isArray(currentDbCategory.faqs) && currentDbCategory.faqs.length > 0 && (
+        <section className="border-t border-line bg-bone">
+          <div className="pl-container py-16 md:py-24 grid gap-8 md:grid-cols-12">
+            <div className="md:col-span-4">
+              <p className="pl-eyebrow mb-4">Questions</p>
+              <h2 className="pl-display-m text-ink">Frequently asked</h2>
+            </div>
+            <div className="md:col-span-8 border-t border-ink/15">
+              {currentDbCategory.faqs.map((faq, idx) => {
+                const isOpen = openCategoryFaqIndex === idx;
+                return (
+                  <div key={idx} className="border-b border-ink/15">
+                    <button
+                      type="button"
+                      onClick={() => setOpenCategoryFaqIndex(isOpen ? null : idx)}
+                      className="flex w-full items-center justify-between gap-6 py-5 md:py-6 text-left"
+                      aria-expanded={isOpen}
+                    >
+                      <h3 className="font-[family-name:var(--font-ui)] text-[15px] md:text-[16px] font-medium leading-snug text-ink">{faq.question}</h3>
+                      <Plus className={`h-4 w-4 shrink-0 text-ink transition-transform duration-300 ${isOpen ? "rotate-45" : ""}`} strokeWidth={1.5} />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden"
+                        >
+                          <p className="pl-prose pb-6">{faq.answer}</p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <FilterDrawer
+        open={showFilters}
+        onClose={() => setShowFilters(false)}
+        activeCount={activeCount}
+        resultCount={filteredProducts.length}
+        onClear={resetFilters}
+      >
+        {renderFilterSections()}
+      </FilterDrawer>
+    </div>
+  );
+}
+
+/** The collection's one-paragraph description: two lines, then "Read more". */
+function CollectionDescription({ text, tone = "dark" }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 160;
+  const light = tone === "light";
+  return (
+    <div className="mt-5 max-w-2xl">
+      <p className={`font-[family-name:var(--font-ui)] text-[15px] leading-relaxed ${light ? "text-paper/85" : "text-ink-soft"} ${!open && long ? "line-clamp-2" : ""}`}>{text}</p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className={`mt-2 font-[family-name:var(--font-ui)] text-[12px] font-medium uppercase tracking-[0.14em] underline underline-offset-4 ${light ? "text-paper decoration-paper/40" : "text-ink decoration-sand"}`}
+        >
+          {open ? "Read less" : "Read more"}
+        </button>
+      )}
     </div>
   );
 }

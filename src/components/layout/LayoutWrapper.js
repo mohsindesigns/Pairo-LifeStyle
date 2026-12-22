@@ -13,6 +13,16 @@ export default function LayoutWrapper({ children }) {
   const pathname = usePathname();
   const isIsolatedRoute = pathname?.startsWith("/admin") || pathname?.startsWith("/admin-login") || pathname?.startsWith("/affiliate") || pathname?.startsWith("/profile");
 
+  // Local design previews (src/app/preview) bring their own header and footer; only the cart drawer is shared.
+  if (pathname?.startsWith("/preview")) {
+    return (
+      <div className="relative w-full min-h-screen">
+        <CartDrawer />
+        <main>{children}</main>
+      </div>
+    );
+  }
+
   if (isIsolatedRoute) {
     return (
       <div className="relative w-full overflow-x-clip min-h-screen flex flex-col">

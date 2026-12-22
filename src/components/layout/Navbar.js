@@ -1,10 +1,15 @@
 "use client";
 
+// Site header (storefront revamp, docs/revamp/design-system.md): a slim announcement line, then a paper header that
+// shrinks on scroll, logo left, navigation centre, search / account / bag right. Desktop dropdowns: full-width
+// panels under the header. Phones: a full-screen menu with large rows. Navigation data comes from Settings › Header
+// (headerConfig.navItems) exactly as before.
+
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Search, ShoppingCart, User, Menu, X, ChevronDown, LogIn, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { Search, ShoppingBag, User, Menu, X, Plus, Minus, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession } from "next-auth/react";
 import logo from '../../assets/png-file.png';
@@ -13,6 +18,9 @@ import { useCart } from "@/context/CartContext";
 import { useSiteData } from "@/context/SiteContext";
 import { countdownAppliesTo } from "@/components/layout/SaleCountdownBar";
 import { getProductUrl, getCategoryUrl } from "@/lib/routes";
+
+const EASE = [0.22, 1, 0.36, 1];
+const ICON = { strokeWidth: 1.5, className: "w-5 h-5", "aria-hidden": true };
 
 /**
  * Resolves a nav item href based on its type and value.
@@ -51,113 +59,110 @@ function resolveNavHref(item, dbPages, dbCategories, dbProducts) {
 }
 
 
-function MegaMenuContent({ item }) {
+function MegaMenuContent({ item, onNavigate }) {
   const megaCategories = item.itemMegaCategories || [];
-  const catCount = megaCategories.length;
-  const useTwoCols = catCount > 5;
-  const leftSpan = useTwoCols ? "col-span-7" : "col-span-4";
-  const rightSpan = useTwoCols ? "col-span-5" : "col-span-8";
-
-  // State to track the currently hovered category's image
   const [hoveredImage, setHoveredImage] = useState(null);
-
-  // Original/Default image
   const defaultImage = item.megaBannerImage || (megaCategories[0]?.image || '/placeholder.jpg');
+  const columns = megaCategories.length > 6 ? "grid-cols-2 gap-x-12" : "grid-cols-1";
 
   return (
-    <div className="grid grid-cols-12 gap-8">
-      {/* Left Navigation Pane */}
-      <div 
-        className={`${leftSpan} flex flex-col justify-between border-r border-black/[0.05] pr-8 py-2`}
-        onMouseLeave={() => setHoveredImage(null)}
-      >
+    <div className="pl-container grid grid-cols-12 gap-10 py-10">
+      <div className="col-span-7 xl:col-span-8 flex flex-col justify-between" onMouseLeave={() => setHoveredImage(null)}>
         <div>
-          <span className="block text-[8px] font-black text-black/80 tracking-[0.3em] uppercase mb-6">Collections</span>
-          <div className={useTwoCols ? "grid grid-cols-2 gap-x-8 gap-y-4" : "flex flex-col gap-4"}>
-            {megaCategories.map((cat, catIdx) => (
-              <Link
-                key={cat.slug || cat.name}
-                href={getCategoryUrl(cat)}
-                className="group/lnk flex items-center gap-4 text-left"
-                onMouseEnter={() => setHoveredImage(cat.image)}
-              >
-                <span className="text-[10px] font-mono text-black/50 group-hover/lnk:text-black transition-colors duration-300">
-                  {catIdx + 1 < 10 ? `0${catIdx + 1}` : catIdx + 1}
-                </span>
-                <div className="relative py-0.5">
-                  <span className="text-[12px] font-bold uppercase tracking-[0.2em] text-black/85 group-hover/lnk:text-black transition-colors duration-300">
-                    {cat.name}
-                  </span>
-                  {/* Micro-underline animation */}
-                  <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black/85 transition-all duration-300 group-hover/lnk:w-full" />
-                </div>
-              </Link>
+          <p className="pl-eyebrow mb-6">{item.name}</p>
+          <ul className={`grid ${columns} gap-y-1`}>
+            {megaCategories.map((cat) => (
+              <li key={cat.slug || cat.name}>
+                <Link
+                  href={getCategoryUrl(cat)}
+                  onClick={onNavigate}
+                  onMouseEnter={() => setHoveredImage(cat.image)}
+                  className="group/lnk flex items-baseline justify-between gap-4 border-b border-line py-3 font-[family-name:var(--font-display)] text-[22px] leading-tight text-ink"
+                >
+                  <span className="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/lnk:translate-x-1.5">{cat.name}</span>
+                  {Number.isFinite(cat.productCount) && cat.productCount > 0 && (
+                    <span className="font-[family-name:var(--font-ui)] text-[11px] text-stone tabular-nums">{cat.productCount}</span>
+                  )}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
-
-        <div className="mt-8 pt-4 border-t border-black/[0.03]">
-          <Link href="/shop" className="text-[11px] uppercase tracking-[0.25em] text-black/80 hover:text-black transition-colors flex items-center gap-1.5">
-            View All Products <span className="translate-y-[-0.5px]">→</span>
-          </Link>
-        </div>
+        <Link href={item.labelHref || "/shop"} onClick={onNavigate} className="pl-link mt-8 inline-flex items-center gap-2 self-start">
+          Shop all {item.name} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
-      {/* Right Visual Pane - Premium Banner */}
-      <div className={`${rightSpan} flex items-stretch pl-2`}>
-        <div className="relative w-full self-stretch min-h-[320px] rounded-[24px] overflow-hidden border border-black/5 shadow-md bg-black/5 group/banner">
-          {/* Base Background (Default/Promotional Banner Image) */}
-          <div className="absolute inset-0 z-0">
-            <Image
-              src={defaultImage}
-              alt="Promotional Banner"
-              fill
-              sizes="500px"
-              priority
-              className="object-cover transition-transform duration-[1200ms] ease-out group-hover/banner:scale-105"
-            />
+      <div className="col-span-5 xl:col-span-4">
+        <div className="relative aspect-[4/5] w-full overflow-hidden bg-bone">
+          <Image src={defaultImage} alt="" fill sizes="420px" className="object-cover" />
+          <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity: hoveredImage ? 1 : 0 }}>
+            {hoveredImage && <Image src={hoveredImage} alt="" fill sizes="420px" className="object-cover" />}
           </div>
-
-          {/* Hover Overlay Image Layer */}
-          <div 
-            className="absolute inset-0 z-10 transition-opacity duration-500 ease-in-out"
-            style={{ opacity: hoveredImage ? 1 : 0 }}
-          >
-            {hoveredImage && (
-              <Image
-                src={hoveredImage}
-                alt="Category Preview"
-                fill
-                sizes="500px"
-                className="object-cover transition-transform duration-[1200ms] ease-out group-hover/banner:scale-105"
-              />
-            )}
-          </div>
-
-          {/* Dark Overlay/Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10 z-20" />
-
-          {/* Premium Editorial Content */}
-          <div className="absolute inset-x-0 bottom-0 p-8 flex flex-col items-start gap-2 z-30 select-none">
-            {item.megaBannerHeading && (
-              <p className="text-[18px] md:text-[22px] font-bold uppercase tracking-[0.15em] text-white w-full leading-tight">
+          {item.megaBannerHeading && (
+            <>
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
+              <p className="absolute inset-x-6 bottom-6 font-[family-name:var(--font-display)] text-[28px] leading-tight text-paper">
                 {item.megaBannerHeading}
               </p>
-            )}
-          </div>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
+/** Desktop list dropdown (custom links, categories or products): a narrow square panel under its label. */
+function ListPanel({ links }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.25, ease: EASE }}
+      className="absolute top-full left-1/2 -translate-x-1/2 min-w-[240px] z-50"
+    >
+      <ul className="bg-paper border border-line py-3">
+        {links.map((l) => (
+          <li key={l.key}>
+            <Link
+              href={l.href}
+              target={l.newTab ? '_blank' : undefined}
+              rel={l.newTab ? 'noopener noreferrer' : undefined}
+              className="block px-5 py-2 font-[family-name:var(--font-ui)] text-[14px] text-ink-soft hover:text-ink hover:bg-bone transition-colors truncate"
+            >
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </motion.div>
+  );
+}
+
+/** The links a dropdown item opens (custom links, categories or products), one shape for desktop and phones. */
+function dropdownLinks(item) {
+  if ((item.type === 'dropdown_custom' || item.dropdownType === 'simple') && item.subItems?.length > 0) {
+    return item.subItems.map((sub) => ({ key: sub.id || sub.name, href: sub.href, label: sub.name, newTab: sub.openInNewTab }));
+  }
+  if (item.type === 'dropdown_category') {
+    return (item.itemDropdownCategories || []).map((cat) => ({ key: cat.slug, href: getCategoryUrl(cat), label: cat.name }));
+  }
+  if (item.type === 'dropdown_product') {
+    return (item.itemDropdownProducts || []).map((prod) => ({ key: prod._id, href: getProductUrl(prod), label: prod.name || prod.title }));
+  }
+  if (item.type === 'mega_menu' || item.dropdownType === 'mega') {
+    return (item.itemMegaCategories || []).map((cat) => ({ key: cat.slug || cat.name, href: getCategoryUrl(cat), label: cat.name }));
+  }
+  return [];
+}
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeOffer, setActiveOffer] = useState(0);
-  const [isOfferHovered, setIsOfferHovered] = useState(false);
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const [mobileDropdowns, setMobileDropdowns] = useState({});
   const [mounted, setMounted] = useState(false);
@@ -176,7 +181,6 @@ export default function Navbar() {
   const { cartCount } = useCart();
 
   const showProfile = mounted && status === "authenticated";
-  const showLoginText = mounted && status === "unauthenticated";
 
   // --- Resolve dynamic data ---
   const dbCategories = siteData?._dbCategories || [];
@@ -281,358 +285,250 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [offers]);
 
+  // Close the open dropdown and the phone menu after navigating.
+  useEffect(() => {
+    Promise.resolve().then(() => { setActiveDropdownId(null); setIsOpen(false); });
+  }, [pathname]);
+
+  // The phone menu covers the page: stop the page behind it from scrolling.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [isOpen]);
+
+  const isMega = (item) => item.type === 'mega_menu' || item.dropdownType === 'mega';
+  const hasDropdownOf = (item) => ['mega_menu', 'dropdown_category', 'dropdown_product', 'dropdown_custom'].includes(item.type) || item.dropdownType === 'simple' || item.dropdownType === 'mega';
+  const activeItem = navItems.find((item) => (item.id || item.name) === activeDropdownId);
+
+  const logoImg = (h) => headerLogoUrl
+    ? <Image src={headerLogoUrl} alt={siteData?.brand?.name || "Pairo"} width={120} height={40} className="object-contain w-auto transition-all duration-500" style={{ height: h }} priority />
+    : <Image src={logo} alt="Pairo" width={120} height={40} className="object-contain w-auto transition-all duration-500" style={{ height: h }} priority />;
+
   return (
     <>
-      {/* Top Carousel Banner (gives way to the sale countdown banner while one is shown on this page) */}
-      {!saleCountdownShown && (
-      <div className="bg-black text-white text-center py-2 text-xs md:text-sm font-medium relative overflow-hidden h-10 select-none">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeOffer}
-            initial={{ y: 12, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -12, opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="absolute inset-0 flex items-center justify-center font-sans tracking-[0.14em] uppercase text-[11px] sm:text-[12px] px-4 font-semibold"
-          >
-            <span className="announcement-glow-text">
+      {/* Announcement line (gives way to the sale countdown line while one is shown on this page) */}
+      {!saleCountdownShown && offers.length > 0 && (
+        <div className="relative h-9 overflow-hidden bg-ink text-paper select-none">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={activeOffer}
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -10, opacity: 0 }}
+              transition={{ duration: 0.45, ease: EASE }}
+              className="absolute inset-0 flex items-center justify-center px-4 font-[family-name:var(--font-ui)] text-[12px] tracking-[0.04em] truncate"
+            >
               {offers[activeOffer]}
-            </span>
-          </motion.div>
-        </AnimatePresence>
-        <style jsx>{`
-          .announcement-glow-text {
-            animation: breatheGlow 2.8s ease-in-out infinite;
-            display: inline-block;
-          }
-          @keyframes breatheGlow {
-            0%, 100% {
-              opacity: 0.55;
-              filter: drop-shadow(0 0 0px rgba(255, 255, 255, 0));
-              letter-spacing: 0.14em;
-            }
-            50% {
-              opacity: 1;
-              filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.65));
-              letter-spacing: 0.16em;
-            }
-          }
-        `}</style>
-      </div>
+            </motion.p>
+          </AnimatePresence>
+        </div>
       )}
 
       <header
-        style={{ top: "var(--sale-bar-h, 0px)" }}
-        className={`sticky top-0 z-50 w-full transition-all duration-500 border-b border-black/5 h-20 md:h-24 flex items-center ${scrolled ? "bg-white/90 backdrop-blur-xl shadow-sm" : "bg-white"
-          }`}
+        className={`sticky top-0 z-50 w-full bg-paper/95 backdrop-blur-md border-b transition-[height,border-color] duration-500 ${scrolled ? "h-[60px] border-line" : "h-[60px] lg:h-[72px] border-line/70"}`}
+        onMouseLeave={() => setActiveDropdownId(null)}
       >
-        <div className="container mx-auto px-2 sm:px-4 md:px-8">
-          <nav className="flex items-center justify-between">
-            <div className="flex-shrink-0">
-              <Link href="/" className="flex items-center">
-                {headerLogoUrl ? (
-                  <Image src={headerLogoUrl} alt="Logo" width={110} height={40} className="object-contain h-10 w-auto" priority />
-                ) : (
-                  <Image src={logo} alt="Pairo Logo" width={110} height={40} className="object-contain h-10 w-auto" priority />
-                )}
-              </Link>
-            </div>
+        <div className="pl-container h-full">
+          <nav className="relative flex h-full items-center justify-between gap-6" aria-label="Main">
+            {/* Phone: menu button */}
+            <button
+              type="button"
+              className="lg:hidden -ml-2 flex h-11 w-11 items-center justify-center text-ink"
+              onClick={() => setIsOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={isOpen}
+            >
+              <Menu {...ICON} />
+            </button>
 
-            <div className="hidden lg:flex flex-1 justify-center items-center space-x-12">
+            {/* Logo: left on desktop, centred on phones */}
+            <Link href="/" className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 flex items-center shrink-0" aria-label="Pairo home">
+              {logoImg(scrolled ? 30 : 34)}
+            </Link>
+
+            {/* Desktop navigation */}
+            <ul className="hidden lg:flex h-full flex-1 items-center justify-center gap-9 xl:gap-11">
               {navItems.map((item) => {
-                const hasDropdown = ['mega_menu', 'dropdown_category', 'dropdown_product', 'dropdown_custom'].includes(item.type) || item.dropdownType === 'simple' || item.dropdownType === 'mega';
-                const isDropdownActive = activeDropdownId === (item.id || item.name);
+                const id = item.id || item.name;
+                const hasDropdown = hasDropdownOf(item);
+                const open = activeDropdownId === id;
+                const href = isMega(item) && item.labelHref ? item.labelHref : item.href;
+                const links = hasDropdown && !isMega(item) ? dropdownLinks(item) : [];
                 return (
-                  <div
-                    key={item.id || item.name}
-                    className={`group h-24 flex items-center ${(item.type === 'mega_menu' || item.dropdownType === 'mega') ? '' : 'relative'}`}
-                    onMouseLeave={() => hasDropdown && setActiveDropdownId(null)}
+                  <li
+                    key={id}
+                    className="relative flex h-full items-center"
+                    onMouseEnter={() => setActiveDropdownId(hasDropdown ? id : null)}
                   >
-                    {(item.type === 'mega_menu' || item.dropdownType === 'mega') && item.labelHref ? (
-                      <Link
-                        href={item.labelHref}
-                        className="text-[14px] font-semibold uppercase tracking-[0.05em] text-black hover:text-black transition-colors flex items-center gap-2"
-                        onMouseEnter={() => hasDropdown && setActiveDropdownId(item.id || item.name)}
-                      >
-                        {item.name}
-                        {hasDropdown && <ChevronDown className="w-3 h-3" />}
-                      </Link>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        target={item.openInNewTab ? '_blank' : undefined}
-                        rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
-                        className="text-[14px] font-semibold uppercase tracking-[0.05em] text-black hover:text-black transition-colors flex items-center gap-2"
-                        onMouseEnter={() => hasDropdown && setActiveDropdownId(item.id || item.name)}
-                      >
-                        {item.name}
-                        {hasDropdown && <ChevronDown className="w-3 h-3" />}
-                      </Link>
-                    )}
-
-                    {/* Simple Sub Items */}
-                    {(item.type === 'dropdown_custom' || item.dropdownType === 'simple') && item.subItems?.length > 0 && (
-                      <AnimatePresence>
-                        {isDropdownActive && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 10 }}
-                            className="absolute top-full left-0 pt-0 min-w-[220px]"
-                          >
-                            <div className="bg-white border border-black/5 shadow-2xl rounded-b-[20px] py-4">
-                              {item.subItems.map((sub) => (
-                                <Link
-                                  key={sub.id || sub.name}
-                                  href={sub.href}
-                                  target={sub.openInNewTab ? '_blank' : undefined}
-                                  rel={sub.openInNewTab ? 'noopener noreferrer' : undefined}
-                                  className="block px-6 py-2.5 text-[10px] font-bold uppercase tracking-[0.05em] text-black/60 hover:text-black hover:bg-black/[0.02] transition-colors"
-                                >
-                                  {sub.name}
-                                </Link>
-                              ))}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    )}
-
-                    {/* Category List */}
-                    {item.type === 'dropdown_category' && item.itemDropdownCategories?.length > 0 && (
-                      <AnimatePresence>
-                        {isDropdownActive && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 10 }}
-                            className="absolute top-full left-0 pt-0 min-w-[220px]"
-                          >
-                            <div className="bg-white border border-black/5 shadow-2xl rounded-b-[20px] py-4">
-                              {item.itemDropdownCategories.map((cat) => (
-                                <Link
-                                  key={cat.slug}
-                                  href={getCategoryUrl(cat)}
-                                  className="block px-6 py-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60 hover:text-black hover:bg-black/[0.02] transition-colors"
-                                >
-                                  {cat.name}
-                                </Link>
-                              ))}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    )}
-
-                    {/* Product List */}
-                    {item.type === 'dropdown_product' && item.itemDropdownProducts?.length > 0 && (
-                      <AnimatePresence>
-                        {isDropdownActive && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 10 }}
-                            className="absolute top-full left-0 pt-0 min-w-[220px]"
-                          >
-                            <div className="bg-white border border-black/5 shadow-2xl rounded-b-[20px] py-4">
-                              {item.itemDropdownProducts.map((prod) => (
-                                <Link
-                                  key={prod._id}
-                                  href={getProductUrl(prod)}
-                                  className="block px-6 py-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60 hover:text-black hover:bg-black/[0.02] transition-colors truncate"
-                                >
-                                  {prod.name || prod.title}
-                                </Link>
-                              ))}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    )}
-
-                    {/* Mega Menu */}
-                    {(item.type === 'mega_menu' || item.dropdownType === 'mega') && (
-                      <AnimatePresence>
-                        {isDropdownActive && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 15 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: 15 }}
-                            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                            className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50 pointer-events-auto"
-                          >
-                            <div className="bg-white/98 backdrop-blur-xl border border-black/[0.06] rounded-[32px] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.12)] w-[960px] max-w-[95vw] overflow-hidden">
-                              <MegaMenuContent item={item} />
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    )}
-                  </div>
+                    <Link
+                      href={href}
+                      target={item.openInNewTab ? '_blank' : undefined}
+                      rel={item.openInNewTab ? 'noopener noreferrer' : undefined}
+                      aria-expanded={hasDropdown ? open : undefined}
+                      onFocus={() => hasDropdown && setActiveDropdownId(id)}
+                      className="relative py-2 font-[family-name:var(--font-ui)] text-[12px] font-medium uppercase tracking-[0.14em] text-ink after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-px after:bg-ink after:origin-left after:scale-x-0 after:transition-transform after:duration-500 hover:after:scale-x-100 aria-expanded:after:scale-x-100"
+                    >
+                      {item.name}
+                    </Link>
+                    <AnimatePresence>{open && links.length > 0 && <ListPanel links={links} />}</AnimatePresence>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
-            <div className="flex items-center space-x-2 md:space-x-4">
-              <button onClick={() => setSearchOpen(true)} aria-label="Search" className="p-3 hover:bg-black/5 rounded-full transition-all">
-                <Search className="w-5 h-5" />
+            {/* Icons */}
+            <div className="flex items-center gap-1 -mr-2">
+              <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search" className="flex h-11 w-11 items-center justify-center text-ink hover:text-saddle transition-colors">
+                <Search {...ICON} />
               </button>
-
-              <Link href="/cart" data-cart-icon aria-label="Cart" className="p-3 relative hover:bg-black/5 rounded-full transition-all">
-                <ShoppingCart className="w-5 h-5" />
+              <Link
+                href={showProfile ? "/profile" : "/login"}
+                aria-label={showProfile ? "Your account" : "Sign in"}
+                className="hidden lg:flex h-11 w-11 items-center justify-center text-ink hover:text-saddle transition-colors"
+              >
+                {showProfile ? (
+                  <span className="flex h-6 w-6 items-center justify-center border border-ink font-[family-name:var(--font-ui)] text-[10px] font-medium uppercase">
+                    {session?.user?.name?.charAt(0) || 'U'}
+                  </span>
+                ) : (
+                  <User {...ICON} />
+                )}
+              </Link>
+              <Link href="/cart" data-cart-icon aria-label={`Bag${mounted && cartCount > 0 ? `, ${cartCount} items` : ""}`} className="relative flex h-11 w-11 items-center justify-center text-ink hover:text-saddle transition-colors">
+                <ShoppingBag {...ICON} />
                 {mounted && cartCount > 0 && (
-                  <span className="absolute top-2 right-2 bg-black text-white text-[8px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                  <span className="absolute right-1 top-1.5 flex h-[17px] min-w-[17px] items-center justify-center bg-ink px-1 font-[family-name:var(--font-ui)] text-[10px] font-medium text-paper tabular-nums">
                     {cartCount}
                   </span>
                 )}
               </Link>
-
-              <Link
-                href={showProfile ? "/profile" : "/login"}
-                className={`hidden lg:flex items-center gap-3 p-2 hover:bg-black/5 rounded-full transition-all group ${showProfile ? "pr-2 -mr-2" : "pr-4 -mr-4"}`}
-              >
-                <div className="w-9 h-9 bg-black text-white rounded-full flex items-center justify-center">
-                  {showProfile ? (
-                    <span className="text-xs font-bold uppercase">{session?.user?.name?.charAt(0) || 'U'}</span>
-                  ) : (
-                    <User className="w-4 h-4" />
-                  )}
-                </div>
-                {showLoginText && <span className="text-[10px] font-bold uppercase tracking-widest text-black/60 group-hover:text-black">Login</span>}
-              </Link>
-
-              <button className="lg:hidden p-3 -mr-3 hover:bg-black/5 rounded-full" onClick={() => setIsOpen(true)}>
-                <Menu className="w-6 h-6" />
-              </button>
             </div>
           </nav>
         </div>
+
+        {/* Desktop mega menu: a full-width panel under the header */}
+        <AnimatePresence>
+          {activeItem && isMega(activeItem) && (activeItem.itemMegaCategories?.length > 0) && (
+            <motion.div
+              key={activeDropdownId}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.35, ease: EASE }}
+              className="absolute inset-x-0 top-full hidden lg:block bg-paper border-b border-line"
+            >
+              <MegaMenuContent item={activeItem} onNavigate={() => setActiveDropdownId(null)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
+      {/* Phone menu: full screen, large rows */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed inset-0 z-[100] bg-white flex flex-col h-full lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="fixed inset-0 z-[100] flex h-full flex-col bg-paper lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
           >
-            <div className="flex items-center justify-between p-6 border-b border-black/5">
-              <Link href="/" onClick={() => setIsOpen(false)}>
-                {headerLogoUrl ? (
-                  <Image src={headerLogoUrl} alt="Logo" width={100} height={35} className="object-contain h-9 w-auto" />
-                ) : (
-                  <Image src={logo} alt="Logo" width={100} height={35} className="object-contain" />
-                )}
-              </Link>
-              <button onClick={() => setIsOpen(false)} className="p-3 bg-black/5 rounded-full"><X className="w-6 h-6" /></button>
+            <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-line px-5">
+              <Link href="/" onClick={() => setIsOpen(false)} aria-label="Pairo home">{logoImg(30)}</Link>
+              <button type="button" onClick={() => setIsOpen(false)} className="-mr-2 flex h-11 w-11 items-center justify-center text-ink" aria-label="Close menu">
+                <X {...ICON} />
+              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto pt-8 pb-4 scrollbar-hide">
-              <nav className="flex flex-col">
-                {navItems.map((item) => {
-                  const isMobileActive = !!mobileDropdowns[item.id || item.name];
-                  const hasDropdown = ['mega_menu', 'dropdown_category', 'dropdown_product', 'dropdown_custom'].includes(item.type) || item.dropdownType === 'simple' || item.dropdownType === 'mega';
+            <nav className="flex-1 overflow-y-auto px-5 pb-8 scrollbar-hide" aria-label="Main">
+              <ul>
+                {navItems.map((item, i) => {
+                  const id = item.id || item.name;
+                  const open = !!mobileDropdowns[id];
+                  const links = hasDropdownOf(item) ? dropdownLinks(item) : [];
                   return (
-                    <div key={item.id || item.name} className="px-6 mb-8">
-                      {hasDropdown ? (
-                        <div>
+                    <motion.li
+                      key={id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.45, ease: EASE, delay: 0.04 * i }}
+                      className="border-b border-line"
+                    >
+                      {links.length > 0 ? (
+                        <>
                           <button
-                            onClick={() => toggleMobileDropdown(item.id || item.name)}
-                            className="w-full text-xl font-bold uppercase tracking-tighter flex items-center justify-between"
+                            type="button"
+                            onClick={() => toggleMobileDropdown(id)}
+                            aria-expanded={open}
+                            className="flex w-full items-center justify-between py-5 text-left font-[family-name:var(--font-display)] text-[30px] leading-none text-ink"
                           >
                             {item.name}
-                            <ChevronDown className={`w-5 h-5 transition-transform ${isMobileActive ? "rotate-180" : ""}`} />
+                            {open ? <Minus className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" /> : <Plus className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />}
                           </button>
-
-                          <AnimatePresence>
-                            {isMobileActive && (
-                              <motion.div
+                          <AnimatePresence initial={false}>
+                            {open && (
+                              <motion.ul
                                 initial={{ height: 0, opacity: 0 }}
                                 animate={{ height: "auto", opacity: 1 }}
                                 exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.25, ease: "easeInOut" }}
-                                className="overflow-hidden mt-4 pl-4"
+                                transition={{ duration: 0.35, ease: EASE }}
+                                className="overflow-hidden"
                               >
-                                {(item.dropdownType === 'simple' || item.type === 'dropdown_custom') && item.subItems?.length > 0 && (
-                                  <div className="flex flex-col gap-4 py-2 border-l border-black/5 pl-4">
-                                    {item.subItems.map((sub) => (
-                                      <Link
-                                        key={sub.id || sub.name}
-                                        href={sub.href}
-                                        target={sub.openInNewTab ? '_blank' : undefined}
-                                        onClick={() => setIsOpen(false)}
-                                        className="text-lg font-semibold text-black hover:text-primary uppercase tracking-wide block"
-                                      >
-                                        {sub.name}
-                                      </Link>
-                                    ))}
-                                  </div>
+                                {isMega(item) && item.labelHref && (
+                                  <li>
+                                    <Link href={item.labelHref} onClick={() => setIsOpen(false)} className="block py-2.5 font-[family-name:var(--font-ui)] text-[15px] font-medium text-ink">
+                                      Shop all {item.name}
+                                    </Link>
+                                  </li>
                                 )}
-
-                                {(item.dropdownType === 'mega' || item.type === 'mega_menu' || item.type === 'dropdown_category') && (
-                                  <div className="flex flex-col gap-4 py-2 border-l border-black/5 pl-4">
-                                    {((item.type === 'dropdown_category' ? item.itemDropdownCategories : item.itemMegaCategories) || []).map((cat) => (
-                                      <Link 
-                                        key={cat.slug || cat.name} 
-                                        href={getCategoryUrl(cat)} 
-                                        onClick={() => setIsOpen(false)}
-                                        className="text-lg font-semibold text-black hover:text-primary uppercase tracking-wide block"
-                                      >
-                                        {cat.name}
-                                      </Link>
-                                    ))}
-                                  </div>
-                                )}
-
-                                {item.type === 'dropdown_product' && item.itemDropdownProducts?.length > 0 && (
-                                  <div className="flex flex-col gap-4 py-2 border-l border-black/5 pl-4">
-                                    {item.itemDropdownProducts.map((prod) => (
-                                      <Link
-                                        key={prod._id}
-                                        href={getProductUrl(prod)}
-                                        onClick={() => setIsOpen(false)}
-                                        className="text-lg font-semibold text-black hover:text-primary uppercase tracking-wide block truncate"
-                                      >
-                                        {prod.name}
-                                      </Link>
-                                    ))}
-                                  </div>
-                                )}
-                              </motion.div>
+                                {links.map((l) => (
+                                  <li key={l.key}>
+                                    <Link
+                                      href={l.href}
+                                      target={l.newTab ? '_blank' : undefined}
+                                      onClick={() => setIsOpen(false)}
+                                      className="block py-2.5 font-[family-name:var(--font-ui)] text-[15px] text-ink-soft truncate"
+                                    >
+                                      {l.label}
+                                    </Link>
+                                  </li>
+                                ))}
+                                <li className="h-4" aria-hidden="true" />
+                              </motion.ul>
                             )}
                           </AnimatePresence>
-                        </div>
+                        </>
                       ) : (
                         <Link
                           href={item.href}
                           target={item.openInNewTab ? '_blank' : undefined}
                           onClick={() => setIsOpen(false)}
-                          className="text-xl font-bold uppercase tracking-tighter block"
+                          className="block py-5 font-[family-name:var(--font-display)] text-[30px] leading-none text-ink"
                         >
                           {item.name}
                         </Link>
                       )}
-                    </div>
+                    </motion.li>
                   );
                 })}
-              </nav>
-            </div>
+              </ul>
+            </nav>
 
-            <div className="p-8 bg-white border-t border-black/5">
+            <div className="shrink-0 border-t border-line p-5">
               <Link
                 href={showProfile ? "/profile" : "/login"}
                 onClick={() => setIsOpen(false)}
-                className="w-full bg-black text-white flex items-center justify-center gap-4 py-5 rounded-2xl font-bold uppercase tracking-widest text-[10px]"
+                className="pl-btn pl-btn-secondary pl-btn-block"
               >
-                {showProfile ? (
-                  <><User className="w-4 h-4" /> Profile</>
-                ) : (
-                  <><LogIn className="w-4 h-4" /> Sign In</>
-                )}
+                <User className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                {showProfile ? "Your account" : "Sign in"}
               </Link>
             </div>
           </motion.div>

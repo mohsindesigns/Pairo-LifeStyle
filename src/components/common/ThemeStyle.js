@@ -77,7 +77,9 @@ export default async function ThemeStyle() {
       --radius: ${ui.borderRadius};
     }
 
-    /* Apply global typography overrides */
+    /* Global typography from the theme, in the base layer: component and utility classes (the storefront revamp's
+       pl-display-*, font-[...]) override it. */
+    @layer base {
     h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4 { 
       font-family: var(--brand-font); 
       font-weight: ${typography.headingWeight};
@@ -91,6 +93,7 @@ export default async function ThemeStyle() {
       font-family: var(--body-font);
       font-size: var(--base-font-size); 
       font-weight: ${typography.bodyWeight}; 
+    }
     }
   `;
 

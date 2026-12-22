@@ -3,16 +3,23 @@
 import { useState, useEffect } from "react";
 import { X, Check, ShoppingBag } from "lucide-react";
 import PriceTag from "@/components/common/PriceTag";
+import { withSortedSizes } from "@/lib/sizeOrder";
 
 export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm }) {
   const [selectedOptions, setSelectedOptions] = useState({});
   const [added, setAdded] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
 
-  useEffect(() => {
+  // Start fresh each time the modal opens (reset during render, not in an effect).
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setSelectedOptions({});
       setAdded(false);
     }
+  }
+
+  useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
@@ -21,7 +28,7 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
 
   if (!isOpen || !product) return null;
 
-  const attributes =
+  const attributes = withSortedSizes(
     product.attributes ||
     product.variants?.map((v) => ({
       name: v.name,
@@ -33,7 +40,8 @@ export default function SizeSelectionModal({ product, isOpen, onClose, onConfirm
         image: val.image || "",
       })),
     })) ||
-    [];
+    []
+  );
 
   const missingAttrs = attributes.filter((attr) => !selectedOptions[attr.name]);
   const canAdd = missingAttrs.length === 0;

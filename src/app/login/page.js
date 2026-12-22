@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 
 export default function LoginPage() {
@@ -88,71 +88,76 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-center pt-8 pb-20 px-6 sm:px-8 font-sans">
-      <div className="max-w-md w-full mx-auto bg-[#FAF9F6] border border-black/[0.04] p-8 sm:p-10 rounded-[4px] shadow-sm">
-        <div className="text-center">
-          <h1 className="text-2xl md:text-3xl font-black tracking-wider text-black">Sign In</h1>
-          <p className="mt-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest">Access your Pairo Account</p>
+    <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+      <div className="max-w-[420px] w-full mx-auto">
+        <div className="text-center mb-10">
+          <p className="pl-eyebrow mb-4">Your account</p>
+          <h1 className="pl-display-l text-ink">Sign in</h1>
+          <p className="mt-3 text-[15px] text-stone">Welcome back. Sign in to see your orders and saved details.</p>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form className="space-y-6" onSubmit={handleSubmit}>
           {error && (
-            <div className={`text-[10px] font-bold p-4 rounded-[4px] text-center border space-y-2 ${
+            <div role="alert" className={`p-4 text-[13px] leading-relaxed border ${
               error === "EMAIL_NOT_VERIFIED"
-                ? "bg-amber-50 text-amber-700 border-amber-200"
-                : "bg-red-50 text-red-600 border-red-100"
+                ? "bg-bone text-ink border-sand"
+                : "bg-[#f8ecea] text-[#7f2a22] border-[#e8c9c4]"
             }`}>
               {error === "EMAIL_NOT_VERIFIED" ? (
                 <div className="space-y-2">
-                  <p className="uppercase tracking-widest">Email Not Verified</p>
-                  <p className="normal-case tracking-normal font-semibold text-amber-600">
-                    Please check your inbox (and spam folder) and click the verification link before signing in.
+                  <p className="font-medium">Please verify your email</p>
+                  <p className="text-stone">
+                    Check your inbox (and spam folder) and click the verification link before signing in.
                   </p>
                   <div className="pt-1">
                     <button
                       type="button"
                       onClick={handleResendFromLogin}
                       disabled={resending}
-                      className="inline-block underline underline-offset-2 text-amber-800 hover:text-black font-black uppercase tracking-widest text-[9px] cursor-pointer disabled:opacity-50"
+                      className="pl-link cursor-pointer disabled:opacity-50"
                     >
-                      {resending ? "Sending..." : "Resend Verification Email"}
+                      {resending ? "Sending\u2026" : "Resend verification email"}
                     </button>
                     {resendStatus && (
-                      <p className="mt-2 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 rounded">
+                      <p className="mt-3 text-[13px] text-ink" role="status">
                         {resendStatus}
                       </p>
                     )}
                   </div>
                 </div>
               ) : (
-                <p className="uppercase tracking-widest">{error}</p>
+                <p>{error}</p>
               )}
             </div>
           )}
-          
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-[9px] font-black uppercase tracking-widest text-black/60 px-0.5">Email Address</label>
+
+          <div className="space-y-5">
+            <div>
+              <label htmlFor="login-email" className="block text-[12px] text-stone mb-1.5">Email address</label>
               <input
+                id="login-email"
                 type="email"
                 required
-                className="block w-full px-4 py-3 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                autoComplete="email"
+                className="pl-input"
                 placeholder="email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-            
-            <div className="space-y-1.5">
-              <div className="flex justify-between px-0.5">
-                <label className="text-[9px] font-black uppercase tracking-widest text-black/60">Password</label>
-                <Link href="/forgot-password" className="text-[9px] font-bold text-neutral-400 hover:text-black uppercase tracking-widest transition-colors">Forgot?</Link>
+
+            <div>
+              <div className="flex justify-between items-baseline mb-1.5">
+                <label htmlFor="login-password" className="block text-[12px] text-stone">Password</label>
+                <Link href="/forgot-password" className="text-[12px] text-stone hover:text-ink underline underline-offset-4 decoration-sand transition-colors">Forgot password?</Link>
               </div>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
                   required
-                  className="block w-full px-4 py-3 pr-12 bg-white border border-black/10 rounded-[4px] text-xs font-semibold text-black placeholder-neutral-300 focus:border-black outline-none transition-all"
+                  autoComplete="current-password"
+                  className="pl-input pr-12"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -160,10 +165,10 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black transition-colors"
+                  className="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-stone hover:text-ink transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
@@ -187,15 +192,16 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-black text-white rounded-[4px] text-[10px] font-black uppercase tracking-[0.2em] hover:bg-neutral-900 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+            className="pl-btn pl-btn-primary pl-btn-block h-14 disabled:opacity-50"
           >
-            {loading ? "Signing In..." : "Sign In"}
+            {loading ? "Signing in\u2026" : "Sign in"}
+            {!loading && <ArrowRight className="w-4 h-4" strokeWidth={1.5} />}
           </button>
 
-          <div className="text-center pt-2">
-            <p className="text-[11px] text-neutral-500 font-medium tracking-wide">
+          <div className="pt-6 border-t border-line text-center">
+            <p className="text-[14px] text-stone">
               New to Pairo?{" "}
-              <Link href="/signup" className="text-black font-black uppercase tracking-wider hover:underline underline-offset-2 ml-1">Create account</Link>
+              <Link href="/signup" className="pl-link ml-1">Create an account</Link>
             </p>
           </div>
         </form>

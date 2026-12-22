@@ -3,6 +3,7 @@ import Discount from "@/models/Discount";
 import { getMarketingSettings } from "@/lib/marketing/settings";
 import { marketingBaseUrl } from "@/lib/marketing/tokens";
 import { cleanReminder } from "./validate";
+import { cartSavings } from "./pricing";
 import { loadCartLines, buildTags, renderForCart, sampleCart, sampleDiscount } from "./render";
 
 /**
@@ -17,7 +18,9 @@ export async function renderSample(body) {
   const cart = await sampleCart();
   const lines = await loadCartLines(cart);
   const coupon = reminder.discount.mode === "coupon" && reminder.discount.couponId ? await Discount.findById(reminder.discount.couponId).lean() : null;
-  const tags = buildTags({ cart, lines, discount: sampleDiscount(reminder, { coupon }), settings, checkoutUrl: `${marketingBaseUrl()}/checkout` });
+  const discount = sampleDiscount(reminder, { coupon });
+  const savings = discount ? null : await cartSavings(cart, lines);
+  const tags = buildTags({ cart, lines, discount, savings, settings, checkoutUrl: `${marketingBaseUrl()}/checkout` });
   const out = await renderForCart(reminder, { tags, settings });
   return { ...out, settings };
 }

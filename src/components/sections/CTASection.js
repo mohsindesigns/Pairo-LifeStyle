@@ -1,30 +1,33 @@
-"use client";
-
+// Closing call to action of a content page: one serif line, two buttons, on ink.
 import Link from "next/link";
+import { displayCase } from "./_shared";
 
 export default function CTASection({
-  title = "EXPERIENCE THE FUTURE OF DESIGN",
-  primaryBtnLabel = "Shop Collection",
+  title = "Made for you, to last for years",
+  primaryBtnLabel = "Shop the collection",
   primaryBtnLink = "/shop",
-  secondaryBtnLabel = "Contact Us",
-  secondaryBtnLink = "/contact"
+  secondaryBtnLabel = "Design a custom jacket",
+  secondaryBtnLink = "/custom-jacket",
+  headingLevel = "h2",
 }) {
-
+  const Heading = headingLevel;
   return (
-    <section className="py-12 md:py-24">
-       <div className="mx-4 md:mx-8 bg-background border border-border text-foreground rounded-[32px] md:rounded-[40px] shadow-sm overflow-hidden py-24 px-6 md:px-16 text-center">
-          <h2 className="text-2xl md:text-5xl font-bold heading-font tracking-tighter uppercase mb-12">
-             {title}
-          </h2>
-          <div className="flex flex-wrap justify-center gap-6">
-             <Link href={primaryBtnLink} className="px-12 py-5 bg-primary text-background rounded-full font-bold text-xs uppercase tracking-widest hover:bg-primary/90 transition-all active:scale-95 inline-block">
-                {primaryBtnLabel}
-             </Link>
-             <Link href={secondaryBtnLink} className="px-12 py-5 border border-primary text-primary rounded-full font-bold text-xs uppercase tracking-widest hover:bg-primary hover:text-background transition-all active:scale-95 inline-block">
-                {secondaryBtnLabel}
-             </Link>
-          </div>
-       </div>
+    <section className="bg-ink text-paper">
+      <div className="pl-container py-24 md:py-36 text-center">
+        <Heading className="pl-display-l mx-auto max-w-[18ch] text-paper">{displayCase(title)}</Heading>
+        <div className="mt-12 flex flex-wrap justify-center gap-3">
+          {primaryBtnLabel && (
+            <Link href={primaryBtnLink || "/shop"} className="pl-btn pl-btn-light">
+              {displayCase(primaryBtnLabel)}
+            </Link>
+          )}
+          {secondaryBtnLabel && (
+            <Link href={secondaryBtnLink || "/contact"} className="pl-btn pl-btn-ghost-light">
+              {displayCase(secondaryBtnLabel)}
+            </Link>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -11,28 +11,11 @@ import { getProductUrl, getCategoryUrl } from "@/lib/routes";
 import { trackSearch } from "@/lib/analytics";
 import { recordSearchResult } from "@/lib/siteAnalytics";
 import { getOptimizedImage } from "@/lib/cloudinary";
-import PriceTag from "@/components/common/PriceTag";
+import Price from "@/components/storefront/Price";
 
 const DEBOUNCE_MS = 250;
 const MIN_QUERY = 2;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function SkeletonRows() {
-  return (
-    <div className="space-y-3" aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-4 animate-pulse">
-          <div className="w-16 h-20 bg-black/10 shrink-0" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3 w-1/3 bg-black/10" />
-            <div className="h-4 w-2/3 bg-black/10" />
-            <div className="h-3 w-16 bg-black/10" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function SearchModal({ isOpen, onClose }) {
   const router = useRouter();
@@ -196,18 +179,21 @@ export default function SearchModal({ isOpen, onClose }) {
   };
 
   const categoryChips = (list) => (
-    <div className="flex flex-wrap gap-2">
+    <ul className="flex flex-wrap gap-x-6 gap-y-3">
       {list.map((c) => (
-        <Link
-          key={c.slug}
-          href={getCategoryUrl(c)}
-          onClick={onClose}
-          className="inline-flex items-center min-h-[40px] px-4 border border-black/20 text-xs sm:text-sm font-semibold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors"
-        >
-          {c.name}
-        </Link>
+        <li key={c.slug}>
+          <Link href={getCategoryUrl(c)} onClick={onClose} className="font-[family-name:var(--font-display)] text-[22px] leading-none text-ink hover:text-saddle underline decoration-transparent hover:decoration-sand underline-offset-4 transition-colors">
+            {c.name}
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
+  );
+
+  const shopAll = (
+    <Link href="/shop" onClick={onClose} className="pl-link inline-flex items-center gap-2">
+      Shop all <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+    </Link>
   );
 
   const categoryCount = visibleResult ? visibleResult.categories.length : 0;
@@ -219,84 +205,76 @@ export default function SearchModal({ isOpen, onClose }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           onClick={onClose}
           onKeyDown={handleKeyDown}
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Search"
-          className="fixed inset-0 z-[100] bg-white flex flex-col h-screen"
+          className="fixed inset-0 z-[100] flex h-[100dvh] flex-col bg-paper"
         >
-          {/* Header Panel */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="border-b border-black/5 bg-white shrink-0"
-          >
-            <div className="container mx-auto px-4 sm:px-6 md:px-16 py-4 md:py-5 flex items-center justify-between gap-4 md:gap-6">
-              <div className="flex items-center gap-3 md:gap-4 flex-1 bg-white border border-black rounded-[var(--radius,0px)] px-4 md:px-6 py-3 md:py-3.5 transition-all duration-300 focus-within:ring-1 focus-within:ring-black">
-                <Search className="w-4 h-4 md:w-5 md:h-5 text-black flex-shrink-0" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  role="combobox"
-                  aria-expanded={items.length > 0}
-                  aria-controls="search-results"
-                  aria-activedescendant={activeIndex >= 0 ? `search-item-${activeIndex}` : undefined}
-                  aria-label="Search products"
-                  autoComplete="off"
-                  maxLength={60}
-                  placeholder={search.placeholder || "Search Pairo..."}
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setActiveIndex(-1);
-                  }}
-                  className="w-full bg-transparent text-base md:text-lg font-semibold outline-none placeholder:text-black/60 uppercase tracking-[0.15em] text-black"
-                />
-              </div>
+          {/* Search line */}
+          <div onClick={(e) => e.stopPropagation()} className="shrink-0 border-b border-line">
+            <div className="pl-container flex items-center gap-4 py-5 md:py-8">
+              <Search className="h-5 w-5 md:h-6 md:w-6 shrink-0 text-stone" strokeWidth={1.5} aria-hidden="true" />
+              <input
+                ref={inputRef}
+                type="text"
+                role="combobox"
+                aria-expanded={items.length > 0}
+                aria-controls="search-results"
+                aria-activedescendant={activeIndex >= 0 ? `search-item-${activeIndex}` : undefined}
+                aria-label="Search products"
+                autoComplete="off"
+                maxLength={60}
+                placeholder={search.placeholder || "Search Pairo"}
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setActiveIndex(-1);
+                }}
+                className="min-w-0 flex-1 bg-transparent font-[family-name:var(--font-display)] text-[30px] md:text-[48px] leading-tight text-ink outline-none placeholder:text-stone/60"
+              />
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={search.close || "Close"}
-                className="flex items-center gap-2 md:gap-3 group"
+                className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-ink hover:text-saddle transition-colors"
               >
-                <span className="hidden sm:inline text-xs font-bold uppercase tracking-[0.2em] text-black">{search.close}</span>
-                <div className="p-2.5 bg-black/5 rounded-full group-hover:bg-black group-hover:text-white transition-all">
-                  <X className="w-4 h-4 md:w-5 md:h-5" />
-                </div>
+                <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {/* Results Area */}
-          <div className="flex-1 overflow-y-auto scrollbar-hide py-4 md:py-6" role="region" aria-live="polite">
-            <div className="container mx-auto px-4 sm:px-6 md:px-16" onClick={(e) => e.stopPropagation()}>
+          {/* Results */}
+          <div className="flex-1 overflow-y-auto scrollbar-hide" role="region" aria-live="polite">
+            <div className="pl-container py-8 md:py-12" onClick={(e) => e.stopPropagation()}>
               {!hasQuery ? (
-                /* Empty input: popular searches */
-                <div className="max-w-3xl space-y-5">
+                <div className="space-y-6">
                   {topCategories.length > 0 && (
                     <>
-                      <p className="text-xs font-bold text-black uppercase tracking-[0.25em]">Popular searches</p>
+                      <p className="pl-eyebrow">Popular searches</p>
                       {categoryChips(topCategories)}
                     </>
                   )}
-                  <Link
-                    href="/shop"
-                    onClick={onClose}
-                    className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-black underline underline-offset-4"
-                  >
-                    Shop all <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  {shopAll}
                 </div>
               ) : loading ? (
-                <div className="max-w-3xl" role="status" aria-label="Searching">
-                  <SkeletonRows />
+                <div role="status" aria-label="Searching" className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <div key={i} className="animate-pulse" aria-hidden="true">
+                      <div className="aspect-[4/5] bg-bone" />
+                      <div className="mt-3 h-3 w-3/4 bg-bone" />
+                      <div className="mt-2 h-3 w-1/3 bg-bone" />
+                    </div>
+                  ))}
                 </div>
               ) : visibleResult && items.length > 0 ? (
-                <div id="search-results" role="listbox" className="max-w-3xl space-y-6">
+                <div id="search-results" role="listbox" className="space-y-10">
                   {categoryCount > 0 && (
                     <div>
-                      <p className="text-xs font-bold text-black uppercase tracking-[0.25em] mb-3">Categories</p>
+                      <p className="pl-eyebrow mb-4">Categories</p>
                       <div className="flex flex-wrap gap-2">
                         {visibleResult.categories.map((c, i) => (
                           <Link
@@ -306,8 +284,8 @@ export default function SearchModal({ isOpen, onClose }) {
                             aria-selected={activeIndex === i}
                             href={getCategoryUrl(c)}
                             onClick={onClose}
-                            className={`inline-flex items-center min-h-[40px] px-4 border text-xs sm:text-sm font-semibold uppercase tracking-wider transition-colors ${
-                              activeIndex === i ? "bg-black text-white border-black" : "border-black/20 text-black hover:bg-black hover:text-white"
+                            className={`inline-flex h-10 items-center border px-4 font-[family-name:var(--font-ui)] text-[13px] transition-colors ${
+                              activeIndex === i ? "border-ink bg-ink text-paper" : "border-line text-ink hover:border-ink"
                             }`}
                           >
                             {c.name}
@@ -318,10 +296,10 @@ export default function SearchModal({ isOpen, onClose }) {
                   )}
                   {visibleResult.products.length > 0 && (
                     <div>
-                      <p className="text-xs font-bold text-black uppercase tracking-[0.25em] mb-3">
-                        {search.matchingProducts} ({visibleResult.products.length})
+                      <p className="pl-eyebrow mb-4">
+                        {search.matchingProducts || "Products"} ({visibleResult.products.length})
                       </p>
-                      <div className="divide-y divide-black/5">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
                         {visibleResult.products.map((product, pi) => {
                           const idx = categoryCount + pi;
                           const img = product.image ? getOptimizedImage(product.image, "thumbnail") : "/placeholder.jpg";
@@ -333,24 +311,17 @@ export default function SearchModal({ isOpen, onClose }) {
                               aria-selected={activeIndex === idx}
                               href={getProductUrl(product)}
                               onClick={onClose}
-                              className={`group flex items-center gap-4 py-3 px-2 -mx-2 transition-colors ${
-                                activeIndex === idx ? "bg-black/5" : "hover:bg-black/[0.03]"
-                              }`}
+                              className={`group block outline-offset-4 ${activeIndex === idx ? "outline outline-1 outline-ink" : ""}`}
                             >
-                              <div className="relative w-16 h-20 shrink-0 bg-black/5 border border-black/5 overflow-hidden">
+                              <div className="relative aspect-[4/5] overflow-hidden bg-bone">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={img} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+                                <img src={img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover pl-img-zoom" />
                               </div>
-                              <div className="min-w-0 flex-1 space-y-1">
-                                {product.categoryName ? (
-                                  <p className="text-xs font-semibold text-black/60 uppercase tracking-wider truncate">{product.categoryName}</p>
-                                ) : null}
-                                <p className="text-sm md:text-base font-bold uppercase tracking-tight leading-snug line-clamp-2 text-black">{product.name}</p>
-                                <p className="text-sm font-semibold text-black">
-                                  <PriceTag item={product} size="compact" tone="black" />
-                                </p>
-                              </div>
-                              <ArrowRight className="w-4 h-4 text-black/40 group-hover:text-black shrink-0 hidden sm:block" />
+                              {product.categoryName ? (
+                                <p className="mt-3 font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.14em] text-stone truncate">{product.categoryName}</p>
+                              ) : null}
+                              <p className={`${product.categoryName ? "mt-1" : "mt-3"} font-[family-name:var(--font-ui)] text-[14px] leading-snug text-ink line-clamp-2`}>{product.name}</p>
+                              <Price item={product} className="mt-1.5" />
                             </Link>
                           );
                         })}
@@ -359,27 +330,20 @@ export default function SearchModal({ isOpen, onClose }) {
                   )}
                 </div>
               ) : (
-                /* No results / error */
-                <div className="max-w-3xl space-y-5 py-4">
-                  <p className="text-base md:text-lg font-bold text-black">
+                <div className="max-w-2xl space-y-6">
+                  <p className="pl-display-s text-ink">
                     {visibleResult?.error || result.error
                       ? "Search is unavailable right now. Please try again."
                       : <>No matches for &ldquo;{trimmed}&rdquo;</>}
                   </p>
-                  <p className="text-sm text-black/70">Check the spelling, try a shorter word, or browse below.</p>
+                  <p className="pl-body text-stone">Check the spelling, try a shorter word, or browse below.</p>
                   {topCategories.length > 0 && (
                     <>
-                      <p className="text-xs font-bold text-black uppercase tracking-[0.25em]">{search.popularCategories || "Popular categories"}</p>
+                      <p className="pl-eyebrow">{search.popularCategories || "Popular categories"}</p>
                       {categoryChips(topCategories)}
                     </>
                   )}
-                  <Link
-                    href="/shop"
-                    onClick={onClose}
-                    className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-black underline underline-offset-4"
-                  >
-                    Shop all <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  {shopAll}
                 </div>
               )}
             </div>

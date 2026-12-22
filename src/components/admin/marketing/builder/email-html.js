@@ -533,7 +533,7 @@ function renderBlog(p, ctx, block) {
   return { pad: `12px ${PAD}px 4px`, html, text: text + "\n" };
 }
 
-const NETWORK_LABELS = { instagram: "Instagram", facebook: "Facebook", x: "X", twitter: "X", linkedin: "LinkedIn", youtube: "YouTube", tiktok: "TikTok", website: "Website", pinterest: "Pinterest" };
+const NETWORK_LABELS = { instagram: "Instagram", facebook: "Facebook", x: "X", twitter: "X", linkedin: "LinkedIn", youtube: "YouTube", tiktok: "TikTok", website: "Website", pinterest: "Pinterest", snapchat: "Snapchat", whatsapp: "WhatsApp" };
 
 function socialLinks(p, ctx) {
   const own = (Array.isArray(p.items) ? p.items : []).filter((it) => it && String(it.url || "").trim());

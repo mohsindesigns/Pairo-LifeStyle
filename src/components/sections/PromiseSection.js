@@ -1,61 +1,50 @@
-"use client";
-
-import Image from "next/image";
+// About: the quality promise — split layout, photo on one side, promise and proof points on bone.
+import { displayCase } from "./_shared";
 
 export default function PromiseSection({
-  label = "OUR PROMISE",
-  title = "UNCOMPROMISING QUALITY, ETHICAL SOURCING",
-  description = "We believe that luxury should not come at the cost of our planet or its people. Every decision we make is guided by a commitment to longevity and responsibility.",
+  label = "Our promise",
+  title = "Uncompromising quality",
+  description = "We believe luxury should last. Every decision we make is guided by a commitment to longevity and responsibility.",
   image = "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80",
   items = [
-    { title: "Longevity First", desc: "Designed to endure seasons and trends, built with materials that age with grace." },
-    { title: "Ethical Craft", desc: "Fair wages and safe conditions for every hand that touches our products." }
+    { title: "Longevity first", desc: "Designed to endure seasons and trends, built with materials that age with grace." },
+    { title: "Ethical craft", desc: "Fair wages and safe conditions for every hand that touches our products." },
   ],
-  stats = [
-    { label: "ESTABLISHED", value: "2024" },
-    { label: "PARTNERS", value: "12+" }
-  ]
+  stats = [],
+  headingLevel = "h2",
 }) {
-
+  const Heading = headingLevel;
   return (
-    <section className="py-12 md:py-16">
-      <div className="mx-4 md:mx-8">
-        <div className="bg-black rounded-[40px] md:rounded-[60px] overflow-hidden relative min-h-[500px] md:min-h-[700px] flex items-center shadow-2xl">
-          <div className="absolute inset-0">
-            <Image src={image} alt={title} fill className="object-cover opacity-50" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black via-black/60 to-transparent" />
-          </div>
-          <div className="relative z-10 w-full p-8 md:p-20">
-            <div className="max-w-2xl space-y-12">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-[1.5px] w-8 bg-white/30" />
-                  <span className="text-white/90 text-[10px] md:text-xs font-bold tracking-[0.3em] uppercase">{label}</span>
-                </div>
-                <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold heading-font text-white uppercase leading-[1.05] tracking-tight max-w-[15ch] md:max-w-none">
-                  {title}
-                </h2>
-              </div>
-              <p className="text-white/90 text-lg md:text-xl max-w-xl leading-relaxed font-sans">
-                {description}
-              </p>
-              <div className="grid sm:grid-cols-2 gap-12 pt-12 border-t border-white/20">
+    <section className="bg-bone">
+      <div className="grid lg:grid-cols-2">
+        <div className="relative min-h-[420px] lg:min-h-[760px] overflow-hidden bg-sand">
+          {image && <img src={image} alt={displayCase(title)} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+        </div>
+        <div className="flex items-center px-5 py-16 md:px-16 lg:px-20 lg:py-24">
+          <div className="max-w-[560px]">
+            {label && <p className="pl-eyebrow mb-5">{label}</p>}
+            <Heading className="pl-display-l text-ink">{displayCase(title)}</Heading>
+            {description && <p className="mt-7 font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink-soft">{description}</p>}
+            {items?.length > 0 && (
+              <div className="mt-12 grid gap-8 sm:grid-cols-2">
                 {items.map((item, i) => (
-                  <div key={i} className="space-y-4">
-                    <h3 className="text-xl font-bold uppercase tracking-tight text-white">{item.title}</h3>
-                    <p className="text-sm text-white/80 leading-relaxed">{item.desc}</p>
+                  <div key={i} className="border-t border-ink/15 pt-5">
+                    <h3 className="font-[family-name:var(--font-ui)] text-[13px] font-medium uppercase tracking-[0.14em] text-ink">{displayCase(item.title)}</h3>
+                    {item.desc && <p className="mt-2.5 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-ink-soft">{item.desc}</p>}
                   </div>
                 ))}
               </div>
-              <div className="hidden md:flex gap-16 pt-8">
-                {stats.map((stat, i) => (
+            )}
+            {stats?.length > 0 && (
+              <dl className="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-ink/15 pt-8 sm:grid-cols-3">
+                {stats.map((s, i) => (
                   <div key={i}>
-                    <p className="text-[10px] font-bold text-white/80 uppercase tracking-widest mb-2">{stat.label}</p>
-                    <p className="text-3xl md:text-4xl font-bold heading-font text-white">{stat.value}</p>
+                    <dt className="pl-eyebrow">{s.label}</dt>
+                    <dd className="mt-2 font-[family-name:var(--font-display)] text-[26px] leading-tight text-ink">{displayCase(s.value)}</dd>
                   </div>
                 ))}
-              </div>
-            </div>
+              </dl>
+            )}
           </div>
         </div>
       </div>

@@ -1,55 +1,23 @@
 "use client";
 
-import { motion } from "framer-motion";
-import * as LucideIcons from "lucide-react";
+// A quiet line of brand phrases separated by small marks. No longer scrolls or overlays the hero; kept for any page
+// that still places it. Accepts strings or { text } objects.
+const DEFAULT_ITEMS = ["Handmade leather", "Cut to your measurements", "Worldwide shipping"];
 
-export default function MarqueeSection({ items: propItems, speed = 75, className = "" }) {
-  const defaultItems = [
-    { text: "ELITE SHEARLING COLLECTION", icon: "Star" },
-    { text: "HANDCRAFTED LUXURY", icon: "Star" },
-    { text: "PAIRO EST. 2024", icon: "Star" },
-    { text: "GENUINE SHEEPSKIN", icon: "Star" },
-    { text: "GLOBAL SHIPPING", icon: "Star" },
-    { text: "LIMITED EDITION", icon: "Star" }
-  ];
-
-  // Map to support legacy array-of-strings fallback as well as new array-of-objects structure
-  const rawItems = propItems && propItems.length > 0 ? propItems : defaultItems;
-  const items = rawItems.map(item => {
-    if (typeof item === "string") {
-      return { text: item, icon: "Star" };
-    }
-    return {
-      text: item?.text || "",
-      icon: item?.icon || "Star"
-    };
-  });
-
+export default function MarqueeSection({ items: propItems, className = "" }) {
+  const raw = Array.isArray(propItems) && propItems.length ? propItems : DEFAULT_ITEMS;
+  const items = raw.map((i) => (typeof i === "string" ? i : i?.text || "")).filter(Boolean).slice(0, 5);
+  if (!items.length) return null;
   return (
-    <div className="absolute bottom-0 left-0 w-full z-30 pointer-events-none">
-      <div className={`bg-white h-12 md:h-14 overflow-hidden flex items-center ${className}`}>
-        <motion.div 
-          animate={{ x: [0, -1000] }}
-          transition={{ duration: speed, repeat: Infinity, ease: "linear" }}
-          className="flex whitespace-nowrap"
-        >
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="flex">
-              {items.map((item, idx) => {
-                const IconComponent = LucideIcons[item.icon] || LucideIcons.Star;
-                return (
-                  <div key={idx} className="flex items-center gap-8 px-12">
-                    <span className="text-[10px] md:text-xs font-bold heading-font text-black uppercase tracking-[0.4em]">
-                      {item.text}
-                    </span>
-                    <IconComponent className="w-3 h-3 md:w-4 md:h-4 text-black fill-black opacity-20" />
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </motion.div>
-      </div>
+    <div className={`border-y border-line bg-paper ${className}`}>
+      <ul className="pl-container flex flex-wrap items-center justify-center gap-x-6 gap-y-2 py-4 font-[family-name:var(--font-ui)] text-[12px] uppercase tracking-[0.16em] text-stone">
+        {items.map((text, i) => (
+          <li key={i} className="flex items-center gap-6">
+            {i > 0 && <span aria-hidden="true" className="h-1 w-1 bg-sand" />}
+            {text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

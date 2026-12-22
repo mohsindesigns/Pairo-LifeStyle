@@ -83,7 +83,7 @@ describe("product customs details", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     if (data.domestic) return; // a local store set up to ship from the UK has no customs invoice to London
-    expect(data.customs[0]).toMatchObject({ productId: String(own._id), hsCode: "620140", hsSource: "product", description: "Men's textile jacket", manufacturerCountry: "CN" });
+    expect(data.customs[0]).toMatchObject({ productId: String(own._id), hsCode: "6201.40", hsSource: "product", description: "Men's textile jacket", manufacturerCountry: "CN" });
     expect(data.customs[1]).toMatchObject({ productId: String(none._id), quantity: 2 });
     expect(["store", ""]).toContain(data.customs[1].hsSource); // the store default, or none when the store has no default
   });
@@ -104,7 +104,7 @@ describe("saving only a product's HS code (the order's DHL box)", () => {
 
     const ok = await call(PATCH, send("PATCH", { hsCode: " 4203.10 " }), ctxOf(product._id));
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ hsCode: "4203.10" });
+    expect(await ok.json()).toEqual({ hsCode: "4203.10", description: "Men's leather jacket" });
     expect((await Product.findById(product._id).lean()).customs).toEqual({ hsCode: "4203.10", description: "Men's leather jacket", manufacturerCountry: "PK" });
 
     const bad = await call(PATCH, send("PATCH", { hsCode: "4203" }), ctxOf(product._id));
@@ -114,6 +114,25 @@ describe("saving only a product's HS code (the order's DHL box)", () => {
     // Empty clears it (the store default applies again).
     expect((await call(PATCH, send("PATCH", { hsCode: "" }), ctxOf(product._id))).status).toBe(200);
     expect((await Product.findById(product._id).lean()).customs.hsCode).toBe("");
+  });
+
+  it("sets the customs description, alone or with the HS code", async () => {
+    const { PATCH } = await import("@/app/api/admin/products/[id]/hs-code/route");
+    const product = await newProduct("desc", { customs: { hsCode: "4203.10", description: "", manufacturerCountry: "PK" } });
+    const stored = async () => (await Product.findById(product._id).lean()).customs;
+
+    const alone = await call(PATCH, send("PATCH", { description: "  Men's  leather jacket " }), ctxOf(product._id));
+    expect(alone.status).toBe(200);
+    expect(await stored()).toEqual({ hsCode: "4203.10", description: "Men's leather jacket", manufacturerCountry: "PK" });
+
+    const both = await call(PATCH, send("PATCH", { hsCode: "6201.40", description: "Men's textile jacket" }), ctxOf(product._id));
+    expect(await both.json()).toEqual({ hsCode: "6201.40", description: "Men's textile jacket" });
+    expect(await stored()).toEqual({ hsCode: "6201.40", description: "Men's textile jacket", manufacturerCountry: "PK" });
+
+    // A bad code saves neither, and an empty request is refused.
+    expect((await call(PATCH, send("PATCH", { hsCode: "12", description: "Other" }), ctxOf(product._id))).status).toBe(400);
+    expect((await call(PATCH, send("PATCH", {}), ctxOf(product._id))).status).toBe(400);
+    expect((await stored()).description).toBe("Men's textile jacket");
   });
 
   it("needs products.edit, and a product that exists", async () => {

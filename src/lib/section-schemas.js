@@ -75,7 +75,11 @@ export const SECTION_SCHEMAS = {
       ]},
       { name: "collectionId", label: "Select Collection", type: "select", options: "categories", dependsOn: "showType", visibleIf: "collection" },
       { name: "productIds", label: "Select Products (Max 16)", type: "multiselect", options: "products", max: 16, dependsOn: "showType", visibleIf: "products" },
-      { name: "limit", label: "Product Limit (Collection only, Max 16)", type: "number", default: 16, dependsOn: "showType", visibleIf: "collection" }
+      { name: "limit", label: "Product Limit (Collection only, Max 16)", type: "number", default: 16, dependsOn: "showType", visibleIf: "collection" },
+      { name: "layoutType", label: "Layout", type: "select", default: "grid", options: [
+        { label: "Grid (4 across on desktop, 2 on phones)", value: "grid" },
+        { label: "Sliding rail", value: "carousel" }
+      ]}
     ]
   },
   price_range_showcase: {
@@ -177,12 +181,56 @@ export const SECTION_SCHEMAS = {
       { name: "title", label: "Section Title", type: "text" },
       { name: "label", label: "Section Badge", type: "text" },
       { name: "buttonText", label: "CTA Button Text", type: "text" },
-      { name: "verifiedLabel", label: "Verified Account Label", type: "text" },
+      { name: "verifiedLabel", label: "Verified Label (e.g. Verified purchase)", type: "text" },
+      { name: "source", label: "Which reviews to show", type: "select", default: "manual", options: [
+        { label: "The reviews typed below", value: "manual" },
+        { label: "Latest approved 5-star customer reviews", value: "reviews" }
+      ]},
+      { name: "limit", label: "How many customer reviews (max 12)", type: "number", default: 8, dependsOn: "source", visibleIf: "reviews" },
       { name: "reviews", label: "Reviews", type: "repeater", fields: [
         { name: "name", label: "Customer Name", type: "text" },
         { name: "text", label: "Testimonial Text", type: "textarea" },
         { name: "rating", label: "Rating (1-5)", type: "number" }
       ]}
+    ]
+  },
+  craft_story: {
+    name: "Craft Story",
+    icon: "Scissors",
+    // A large photo beside a serif title, a paragraph and three numbered craft facts (hide, stitching, hardware).
+    fields: [
+      { name: "eyebrow", label: "Small line above the title", type: "text", default: "The craft" },
+      { name: "title", label: "Title", type: "text", default: "Every jacket starts as a single hide" },
+      { name: "description", label: "Paragraph", type: "textarea" },
+      { name: "image", label: "Photo", type: "image" },
+      { name: "imageAlt", label: "Photo description (for screen readers)", type: "text" },
+      { name: "imagePosition", label: "Photo side on desktop", type: "select", default: "left", options: [
+        { label: "Left", value: "left" },
+        { label: "Right", value: "right" }
+      ]},
+      { name: "facts", label: "Craft facts (three)", type: "repeater", max: 3, fields: [
+        { name: "title", label: "Title (e.g. The hide)", type: "text" },
+        { name: "text", label: "Text", type: "textarea" }
+      ]},
+      { name: "ctaText", label: "Link text (leave empty to hide)", type: "text", default: "Our story" },
+      { name: "ctaLink", label: "Link URL", type: "text", default: "/about" }
+    ]
+  },
+  made_to_measure: {
+    name: "Made to Measure",
+    icon: "Ruler",
+    // The custom-jacket service in three steps on a bone band, then one button to the custom jacket page.
+    fields: [
+      { name: "eyebrow", label: "Small line above the title", type: "text", default: "Made to measure" },
+      { name: "title", label: "Title", type: "text", default: "A jacket cut for you, in three steps" },
+      { name: "description", label: "Paragraph (optional)", type: "textarea" },
+      { name: "steps", label: "Steps (three)", type: "repeater", max: 3, fields: [
+        { name: "title", label: "Step title", type: "text" },
+        { name: "text", label: "Step text", type: "textarea" },
+        { name: "image", label: "Photo (optional)", type: "image" }
+      ]},
+      { name: "ctaText", label: "Button text", type: "text", default: "Start your custom jacket" },
+      { name: "ctaLink", label: "Button link", type: "text", default: "/custom-jacket" }
     ]
   },
   new_year_sale: {

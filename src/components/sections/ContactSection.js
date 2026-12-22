@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { motion } from "framer-motion";
+import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { Mail, Phone, MapPin, ArrowRight, User, Tag, MessageSquare } from "lucide-react";
+import { Mail, Phone, MapPin, ArrowRight, Clock } from "lucide-react";
 import { useSiteData } from "@/context/SiteContext";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
+import { socialHref } from "@/lib/socialLinks";
+import { displayCase } from "./_shared";
 
 const InstagramIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -84,8 +86,8 @@ const escapeHtmlAttr = (v) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export default function ContactSection({
-  officeLabel = "HEADQUARTERS",
-  officeTitle = "VISIT THE ATELIER",
+  officeLabel = "Contact",
+  officeTitle = "We are here to help",
   address = "123 Artisan Row, Florence, Italy 50123",
   officeHours = "",
   bespokeFittingText = "",
@@ -93,12 +95,12 @@ export default function ContactSection({
     { label: "General Inquiries", value: "support@pairolifestyle.com" },
     { label: "Press & Media", value: "support@pairolifestyle.com" }
   ],
-  socialLabel = "FOLLOW OUR JOURNEY",
+  socialLabel = "Follow us",
   socialLinks = [],
-  formTitle = "SEND A MESSAGE",
-  formSubtitle = "DIRECT CONCIERGE LINE",
+  formTitle = "Send us a message",
+  formSubtitle = "",
   subjects = "General Inquiry, Order Status, Bespoke Request, Wholesale",
-  buttonText = "DISPATCH MESSAGE"
+  buttonText = "Send message"
 }) {
   const subjectList = typeof subjects === 'string'
     ? subjects.split(',').map(s => s.trim())
@@ -185,269 +187,201 @@ export default function ContactSection({
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.1 } }
-  };
+  const siteData = useSiteData() || {};
+  const whatsappUrl = (siteData.brand || {}).whatsappUrl;
+  const activeSocials = Array.isArray(socialLinks) && socialLinks.length > 0
+    ? socialLinks.filter(s => s.url && s.platform)
+    : [];
+  const finalSocials = [...activeSocials];
+  if (whatsappUrl && !finalSocials.some(s => s.platform?.toLowerCase() === "whatsapp")) {
+    finalSocials.push({ platform: "whatsapp", url: whatsappUrl });
+  }
 
-  const itemVariants = {
-    hidden: { y: 20, opacity: 0 },
-    visible: { y: 0, opacity: 1, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } }
-  };
-
-  const hoursLines = officeHours
-    ? officeHours.split("\n").filter(Boolean)
-    : ["Mon – Fri: 10:00 – 19:00", "Sat: 11:00 – 18:00", "Sun: Closed"];
-
-  const bespokeNotice = bespokeFittingText || "By appointment only. Please contact us to schedule your private fitting.";
+  const hoursLines = officeHours ? officeHours.split("\n").filter(Boolean) : [];
+  const labelCls = "block mb-2 font-[family-name:var(--font-ui)] text-[12px] font-medium text-ink";
+  const linkCls = "font-[family-name:var(--font-ui)] text-[16px] text-ink break-all underline decoration-line underline-offset-4 hover:decoration-ink transition-colors";
 
   return (
-    <section id="contact-form" className="py-20 md:py-28 relative overflow-hidden bg-background">
-      {/* Background Ambient Glows for premium Glassmorphism */}
-      <div className="absolute top-1/4 left-10 w-96 h-96 bg-primary/5 rounded-full blur-[120px] pointer-events-none animate-pulse" style={{ animationDuration: '8s' }} />
-      <div className="absolute bottom-1/4 right-10 w-[400px] h-[400px] bg-primary/5 rounded-full blur-[150px] pointer-events-none animate-pulse" style={{ animationDuration: '12s' }} />
+    <section id="contact-form" className="pl-section bg-paper scroll-mt-24">
+      <div className="pl-container grid gap-16 lg:grid-cols-12 lg:gap-24">
+        {/* Contact details */}
+        <aside className="lg:col-span-5">
+          {officeLabel && <p className="pl-eyebrow mb-4">{displayCase(officeLabel)}</p>}
+          <h2 className="pl-display-m text-ink">{displayCase(officeTitle)}</h2>
 
-      <div className="container mx-auto px-2 sm:px-4 md:px-8 relative z-10">
-        <div className="grid lg:grid-cols-12 gap-16 lg:gap-24 items-start">
-          {/* Left Side: Contact Info */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={containerVariants}
-            className="lg:col-span-5 space-y-10"
-          >
-            {/* Atelier Info */}
-            <div className="space-y-6">
-              <motion.div variants={itemVariants} className="space-y-5">
-                <span className="text-[10px] md:text-[11px] font-semibold tracking-[0.3em] text-black uppercase block">
-                  {officeLabel}
-                </span>
-                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold heading-font tracking-tight uppercase leading-[1.05] text-black">
-                  {officeTitle}
-                </h2>
-
-                {/* Location Info */}
-                <div className="border-t border-b border-black py-8 space-y-6">
-                  <div className="space-y-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black">Atelier Location</p>
-                    <p className="text-lg sm:text-xl text-black font-normal leading-relaxed max-w-sm font-sans">
-                      {address}
-                    </p>
-                  </div>
-
+          <dl className="mt-10 border-t border-line">
+            {address && (
+              <div className="grid grid-cols-[28px_1fr] gap-3 border-b border-line py-6">
+                <MapPin className="mt-0.5 h-[18px] w-[18px] text-brass" strokeWidth={1.5} aria-hidden="true" />
+                <div>
+                  <dt className="pl-eyebrow">Address</dt>
+                  <dd className="mt-2 font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink">{address}</dd>
                 </div>
-              </motion.div>
-            </div>
-
-            {/* Channels Grid */}
-            <div className="grid sm:grid-cols-2 gap-8 border-b border-black pb-8">
-              {channels.map((channel, i) => {
-                const val = channel.value || "";
-                const href = val.includes("@")
-                  ? `mailto:${val}`
-                  : /^[\d\s\+\-\(\)]+$/.test(val.trim())
-                    ? `tel:${val.replace(/\s/g, "")}`
-                    : val.startsWith("http") ? val : null;
-                return (
-                  <motion.div
-                    key={i}
-                    variants={itemVariants}
-                    className="space-y-1.5"
-                  >
-                    <p className="text-[9px] font-semibold text-black uppercase tracking-[0.2em]">{channel.label}</p>
-                    {href && href.startsWith("mailto:") ? (
-                      // Cloudflare's email obfuscation rewrites addresses in the HTML and decodes them with a script,
-                      // so visitors first saw "[email protected]". The email_off markers are Cloudflare's opt-out.
-                      <span
-                        dangerouslySetInnerHTML={{
-                          __html: `<!--email_off--><a href="mailto:${escapeHtmlAttr(val)}" class="text-sm font-medium text-black font-sans tracking-tight break-all hover:underline underline-offset-2 transition-all">${escapeHtmlAttr(val)}</a><!--/email_off-->`,
-                        }}
-                      />
-                    ) : href ? (
-                      <a
-                        href={href}
-                        className="text-sm font-medium text-black font-sans tracking-tight break-all hover:underline underline-offset-2 transition-all"
-                      >
-                        {val}
-                      </a>
-                    ) : (
-                      <p className="text-sm font-medium text-black font-sans tracking-tight break-all">{val}</p>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </div>
-
-            {/* Social Links */}
-            {(() => {
-              const siteData = useSiteData() || {};
-              const brand = siteData.brand || {};
-              const whatsappUrl = brand.whatsappUrl;
-              const activeSocials = Array.isArray(socialLinks) && socialLinks.length > 0
-                ? socialLinks.filter(s => s.url && s.platform)
-                : [
-                  { platform: "instagram", url: "#" },
-                  { platform: "twitter", url: "#" },
-                  { platform: "linkedin", url: "#" },
-                ];
-              const finalSocials = [...activeSocials];
-              if (whatsappUrl && !finalSocials.some(s => s.platform?.toLowerCase() === "whatsapp")) {
-                finalSocials.push({ platform: "whatsapp", url: whatsappUrl });
-              }
+              </div>
+            )}
+            {channels.map((channel, i) => {
+              const val = channel.value || "";
+              const href = val.includes("@")
+                ? `mailto:${val}`
+                : /^[\d\s\+\-\(\)]+$/.test(val.trim())
+                  ? `tel:${val.replace(/\s/g, "")}`
+                  : val.startsWith("http") ? val : null;
+              const Icon = val.includes("@") ? Mail : Phone;
               return (
-                <motion.div variants={itemVariants} className="space-y-4">
-                  <span className="text-[10px] font-semibold tracking-[0.25em] text-black uppercase block">{socialLabel}</span>
-                  <div className="flex flex-wrap gap-4">
-                    {finalSocials.map((s, i) => {
-                      const Icon = CONTACT_SOCIAL_ICONS[s.platform?.toLowerCase()] || InstagramIcon;
-                      return (
-                        <a
-                          key={i}
-                          href={s.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={s.platform}
-                          className="w-12 h-12 rounded-full border-2 border-black flex items-center justify-center text-black hover:bg-black hover:text-white transition-all duration-300 hover:-translate-y-1 shadow-sm"
-                        >
-                          <Icon />
-                        </a>
-                      );
-                    })}
+                <div key={i} className="grid grid-cols-[28px_1fr] gap-3 border-b border-line py-6">
+                  <Icon className="mt-0.5 h-[18px] w-[18px] text-brass" strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <dt className="pl-eyebrow">{channel.label}</dt>
+                    <dd className="mt-2">
+                      {href && href.startsWith("mailto:") ? (
+                        // Cloudflare's email obfuscation rewrites addresses in the HTML and decodes them with a script,
+                        // so visitors first saw "[email protected]". The email_off markers are Cloudflare's opt-out.
+                        <span
+                          dangerouslySetInnerHTML={{
+                            __html: `<!--email_off--><a href="mailto:${escapeHtmlAttr(val)}" class="${linkCls}">${escapeHtmlAttr(val)}</a><!--/email_off-->`,
+                          }}
+                        />
+                      ) : href ? (
+                        <a href={href} className={linkCls}>{val}</a>
+                      ) : (
+                        <p className="font-[family-name:var(--font-ui)] text-[16px] text-ink break-all">{val}</p>
+                      )}
+                    </dd>
                   </div>
-                </motion.div>
-              );
-            })()}
-          </motion.div>
-
-          {/* Right Side: Glassmorphic Contact Form */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-7"
-          >
-            <div className="bg-secondary/40 backdrop-blur-xl border border-border/80 rounded-[32px] md:rounded-[40px] p-8 md:p-12 lg:p-16 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.05)] relative overflow-hidden">
-
-              {/* Decorative light reflection on glass card */}
-              <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-primary/20 to-transparent pointer-events-none" />
-
-              <div className="space-y-8 relative z-10">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                    <span className="text-[9px] font-bold tracking-[0.25em] text-foreground/50 uppercase block">{formSubtitle}</span>
-                  </div>
-                  <h2 className="text-xl md:text-2xl font-bold heading-font uppercase tracking-tighter text-foreground leading-none">{formTitle}</h2>
                 </div>
+              );
+            })}
+            {(hoursLines.length > 0 || bespokeFittingText) && (
+              <div className="grid grid-cols-[28px_1fr] gap-3 border-b border-line py-6">
+                <Clock className="mt-0.5 h-[18px] w-[18px] text-brass" strokeWidth={1.5} aria-hidden="true" />
+                <div>
+                  <dt className="pl-eyebrow">Hours</dt>
+                  <dd className="mt-2 space-y-1 font-[family-name:var(--font-ui)] text-[15px] leading-relaxed text-ink-soft">
+                    {hoursLines.map((l, i) => <p key={i}>{l}</p>)}
+                    {bespokeFittingText && <p className="pt-2">{bespokeFittingText}</p>}
+                  </dd>
+                </div>
+              </div>
+            )}
+          </dl>
 
-                <form className="space-y-6" onSubmit={handleSubmit}>
-                  <div className="grid sm:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-black ml-1">Name</label>
-                      <div className="relative">
-                        <div className="absolute left-5 top-1/2 -translate-y-1/2 text-black/60 pointer-events-none">
-                          <User className="w-4 h-4" />
-                        </div>
-                        <input
-                          required
-                          type="text"
-                          value={formData.name}
-                          onChange={e => setFormData({ ...formData, name: e.target.value })}
-                          className="w-full bg-secondary/50 backdrop-blur-sm border border-border/50 hover:border-border focus:bg-background focus:border-primary focus:ring-4 focus:ring-primary/5 py-4 pl-12 pr-5 rounded-2xl transition-all duration-300 text-sm text-foreground placeholder-foreground/60 outline-none shadow-sm"
-                          placeholder="John Doe"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-black ml-1">Email Address</label>
-                      <div className="relative">
-                        <div className="absolute left-5 top-1/2 -translate-y-1/2 text-black/60 pointer-events-none">
-                          <Mail className="w-4 h-4" />
-                        </div>
-                        <input
-                          required
-                          type="email"
-                          value={formData.email}
-                          onChange={e => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full bg-secondary/50 backdrop-blur-sm border border-border/50 hover:border-border focus:bg-background focus:border-primary focus:ring-4 focus:ring-primary/5 py-4 pl-12 pr-5 rounded-2xl transition-all duration-300 text-sm text-foreground placeholder-foreground/60 outline-none shadow-sm"
-                          placeholder="john@example.com"
-                        />
-                      </div>
-                    </div>
-                  </div>
+          <p className="mt-8 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-stone">
+            For a made-to-measure piece, the{" "}
+            <Link href="/custom-jacket" className="pl-link">custom jacket form</Link> is the quickest way to start.
+          </p>
 
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-black ml-1">Subject</label>
-                    <div className="relative">
-                      <div className="absolute left-5 top-1/2 -translate-y-1/2 text-black/60 pointer-events-none">
-                        <Tag className="w-4 h-4" />
-                      </div>
-                      <ThemedSelect
-                        value={formData.subject}
-                        onChange={e => setFormData({ ...formData, subject: e.target.value })}
-                        className="w-full bg-secondary/50 backdrop-blur-sm border border-border/50 hover:border-border focus:bg-background focus:border-primary focus:ring-4 focus:ring-primary/5 py-4 pl-12 pr-12 rounded-2xl transition-all duration-300 text-sm text-foreground appearance-none cursor-pointer outline-none shadow-sm"
-                      >
-                        {subjectList.map(sub => (
-                          <option key={sub} className="bg-background text-foreground">{sub}</option>
-                        ))}
-                      </ThemedSelect>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-black ml-1">Message</label>
-                    <div className="relative">
-                      <div className="absolute left-5 top-[18px] text-black/60 pointer-events-none">
-                        <MessageSquare className="w-4 h-4" />
-                      </div>
-                      <textarea
-                        required
-                        rows="4"
-                        value={formData.message}
-                        onChange={e => setFormData({ ...formData, message: e.target.value })}
-                        className="w-full bg-secondary/50 backdrop-blur-sm border border-border/50 hover:border-border focus:bg-background focus:border-primary focus:ring-4 focus:ring-primary/5 py-4 pl-12 pr-5 rounded-2xl transition-all duration-300 text-sm text-foreground placeholder-foreground/60 resize-none outline-none shadow-sm min-h-[140px]"
-                        placeholder="Describe your request in detail..."
-                      />
-                    </div>
-                  </div>
-
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none ml-1">
-                    <input
-                      type="checkbox"
-                      name="marketingOptIn"
-                      checked={marketingOptIn}
-                      onChange={(e) => setMarketingOptIn(e.target.checked)}
-                      className="accent-black w-4 h-4 mt-0.5 shrink-0"
-                    />
-                    <span className="text-xs text-foreground/70 leading-relaxed">{OPT_IN_TEXT.contact}</span>
-                  </label>
-
-                  <input type="text" className="hidden" value={formData.hp_field} onChange={e => setFormData({ ...formData, hp_field: e.target.value })} tabIndex="-1" autoComplete="off" />
-
-                  <TurnstileWidget
-                    ref={turnstileRef}
-                    onVerify={(token) => setTurnstileToken(token)}
-                    onExpire={() => setTurnstileToken("")}
-                  />
-
-                  <button
-                    disabled={loading}
-                    className="group w-full bg-primary text-background py-5 rounded-2xl font-bold uppercase tracking-widest text-[10px] shadow-lg hover:shadow-primary/10 active:scale-[0.98] transition-all duration-300 overflow-hidden relative"
-                  >
-                    <div className="absolute inset-0 bg-background/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                    <span className="relative z-10 flex items-center justify-center gap-3 transition-transform duration-300">
-                      {loading ? "Sending..." : buttonText}
-                      <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
-                    </span>
-                  </button>
-                </form>
-
+          {finalSocials.length > 0 && (
+            <div className="mt-10">
+              <p className="pl-eyebrow mb-4">{displayCase(socialLabel)}</p>
+              <div className="flex flex-wrap gap-2">
+                {finalSocials.map((s, i) => {
+                  const SocialIcon = CONTACT_SOCIAL_ICONS[s.platform?.toLowerCase()] || InstagramIcon;
+                  return (
+                    <a
+                      key={i}
+                      href={s.url === "#" ? s.url : socialHref(s.platform, s.url) || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={s.platform}
+                      className="flex h-11 w-11 items-center justify-center border border-line text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-paper [&_svg]:h-[18px] [&_svg]:w-[18px]"
+                    >
+                      <SocialIcon />
+                    </a>
+                  );
+                })}
               </div>
             </div>
-          </motion.div>
+          )}
+        </aside>
 
+        {/* Form */}
+        <div className="lg:col-span-7">
+          <div className="border border-line bg-bone/50 p-6 sm:p-10 lg:p-14">
+            {formSubtitle && <p className="pl-eyebrow mb-3">{displayCase(formSubtitle)}</p>}
+            <h2 className="pl-display-s text-ink">{displayCase(formTitle)}</h2>
+
+            <form className="mt-10 space-y-6" onSubmit={handleSubmit}>
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="contact-name" className={labelCls}>Name</label>
+                  <input
+                    id="contact-name"
+                    required
+                    type="text"
+                    autoComplete="name"
+                    value={formData.name}
+                    onChange={e => setFormData({ ...formData, name: e.target.value })}
+                    className="pl-input"
+                    placeholder="Your name"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-email" className={labelCls}>Email</label>
+                  <input
+                    id="contact-email"
+                    required
+                    type="email"
+                    autoComplete="email"
+                    value={formData.email}
+                    onChange={e => setFormData({ ...formData, email: e.target.value })}
+                    className="pl-input"
+                    placeholder="you@example.com"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className={labelCls}>Subject</span>
+                <ThemedSelect
+                  value={formData.subject}
+                  onChange={e => setFormData({ ...formData, subject: e.target.value })}
+                  className="pl-input cursor-pointer"
+                >
+                  {subjectList.map(sub => (
+                    <option key={sub}>{sub}</option>
+                  ))}
+                </ThemedSelect>
+              </div>
+
+              <div>
+                <label htmlFor="contact-message" className={labelCls}>Message</label>
+                <textarea
+                  id="contact-message"
+                  required
+                  rows="6"
+                  value={formData.message}
+                  onChange={e => setFormData({ ...formData, message: e.target.value })}
+                  className="pl-input !h-auto min-h-[160px] resize-y py-3.5"
+                  placeholder="Tell us how we can help"
+                />
+                <p className="mt-1.5 text-right font-[family-name:var(--font-ui)] text-[12px] text-stone">{formData.message.trim().length}/1000</p>
+              </div>
+
+              <label className="flex cursor-pointer select-none items-start gap-3">
+                <input
+                  type="checkbox"
+                  name="marketingOptIn"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
+                />
+                <span className="font-[family-name:var(--font-ui)] text-[13px] leading-relaxed text-ink-soft">{OPT_IN_TEXT.contact}</span>
+              </label>
+
+              <input type="text" className="hidden" value={formData.hp_field} onChange={e => setFormData({ ...formData, hp_field: e.target.value })} tabIndex="-1" autoComplete="off" />
+
+              <TurnstileWidget
+                ref={turnstileRef}
+                onVerify={(token) => setTurnstileToken(token)}
+                onExpire={() => setTurnstileToken("")}
+              />
+
+              <button disabled={loading} className="pl-btn pl-btn-primary pl-btn-block group disabled:opacity-60">
+                {loading ? "Sending…" : displayCase(buttonText)}
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" strokeWidth={1.5} />
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </section>

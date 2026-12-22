@@ -133,20 +133,20 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
   const stageH = { "--rack-h": `${Math.max(420, Math.min(1000, Number(height) || 720))}px` };
 
   return (
-    <section className="relative w-full overflow-hidden py-10 md:py-16" aria-label={title}>
-      <div className="max-w-[1400px] mx-auto px-4 md:px-8 flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
+    <section className="relative w-full overflow-hidden pl-section" aria-label={title}>
+      <div className="pl-container flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-2">
         <div>
-          {eyebrow && <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.2em] opacity-60">{eyebrow}</p>}
-          {title && <Heading className="text-3xl md:text-5xl font-bold leading-tight break-words">{title}</Heading>}
+          {eyebrow && <p className="pl-eyebrow mb-4">{eyebrow}</p>}
+          {title && <Heading className="pl-display-l text-ink">{title}</Heading>}
         </div>
-        {subtitle && <p className="text-sm md:text-base opacity-70 max-w-sm md:text-right">{subtitle}</p>}
+        {subtitle && <p className="pl-body max-w-sm md:text-right">{subtitle}</p>}
       </div>
 
       {mode === "flat" ? (
-        <div className="max-w-[1400px] mx-auto px-4 md:px-8 mt-6 flex gap-4 overflow-x-auto snap-x pb-2">
+        <div className="pl-container mt-6 flex gap-4 overflow-x-auto snap-x pb-2">
           {items.map((p) => (
             <Link key={p.id} href={getProductUrl(p)} className="snap-start shrink-0 w-44 md:w-56 group">
-              <div className="aspect-[3/4] bg-black/5 rounded-xl overflow-hidden">
+              <div className="aspect-[3/4] bg-bone overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.rack3d.colors[0]?.img || p.image} alt={p.name} className="w-full h-full object-contain group-hover:scale-105 transition-transform" />
               </div>
@@ -187,18 +187,18 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
           {open && (
             <div className="absolute inset-0 pointer-events-none">
               <div className="absolute top-3 left-4 md:top-6 md:left-8 text-xs uppercase tracking-[0.2em] opacity-60">{pad(idx + 1)} / {pad(items.length)}</div>
-              <button type="button" onClick={close} className="pointer-events-auto absolute top-2 right-3 md:top-4 md:right-6 inline-flex items-center gap-2 rounded-full border border-current/20 bg-white/90 px-4 py-2 text-sm font-semibold shadow-sm hover:bg-white">
+              <button type="button" onClick={close} className="pointer-events-auto absolute top-2 right-3 md:top-4 md:right-6 inline-flex items-center gap-2 border border-line bg-paper px-4 py-2 text-sm hover:border-ink">
                 Back to rack <X size={14} />
               </button>
               {items.length > 1 && (
                 <>
-                  <button type="button" aria-label="Previous piece" onClick={() => step(-1)} className="pointer-events-auto absolute left-2 md:left-8 top-[38%] w-11 h-11 md:w-14 md:h-14 rounded-full border-2 border-current bg-white/90 flex items-center justify-center hover:bg-black hover:text-white transition-colors"><ArrowLeft size={18} /></button>
-                  <button type="button" aria-label="Next piece" onClick={() => step(1)} className="pointer-events-auto absolute right-2 md:right-8 lg:right-[440px] top-[38%] w-11 h-11 md:w-14 md:h-14 rounded-full border-2 border-current bg-white/90 flex items-center justify-center hover:bg-black hover:text-white transition-colors"><ArrowRight size={18} /></button>
+                  <button type="button" aria-label="Previous piece" onClick={() => step(-1)} className="pointer-events-auto absolute left-2 md:left-8 top-[38%] w-11 h-11 md:w-14 md:h-14 border border-line bg-paper flex items-center justify-center hover:border-ink transition-colors"><ArrowLeft size={18} /></button>
+                  <button type="button" aria-label="Next piece" onClick={() => step(1)} className="pointer-events-auto absolute right-2 md:right-8 lg:right-[440px] top-[38%] w-11 h-11 md:w-14 md:h-14 border border-line bg-paper flex items-center justify-center hover:border-ink transition-colors"><ArrowRight size={18} /></button>
                 </>
               )}
-              <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-3 md:bottom-6 w-[min(560px,94%)] lg:left-auto lg:translate-x-0 lg:right-8 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:w-[380px] rounded-2xl bg-white/95 shadow-lg backdrop-blur px-4 py-4 md:px-6 md:py-5 flex flex-col items-center gap-3 text-center">
+              <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-3 md:bottom-6 w-[min(560px,94%)] lg:left-auto lg:translate-x-0 lg:right-8 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:w-[380px] bg-paper border border-line px-4 py-4 md:px-6 md:py-5 flex flex-col items-center gap-3 text-center">
                 <p className="text-[11px] uppercase tracking-[0.2em] opacity-50">Drag to rotate · 360°</p>
-                <h3 className="text-xl md:text-2xl font-semibold leading-tight">{cur.name}</h3>
+                <h3 className="pl-display-s text-ink">{cur.name}</h3>
                 <p className="font-bold">
                   <PriceTag item={{ ...cur, price, compareAtPrice: compare }} size="compact" tone="inherit" />
                 </p>
@@ -206,7 +206,7 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                   <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Colour">
                     {cur.rack3d.colors.map((c, ci) => (
                       <button key={ci} type="button" aria-pressed={ci === color} onClick={() => pickColor(ci)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${ci === color ? "border-black font-semibold" : "border-black/15"}`}>
+                        className={`inline-flex items-center gap-2 border px-3 py-1.5 text-sm ${ci === color ? "border-ink" : "border-line"}`}>
                         <span className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ background: c.sw }} />{c.label || "Default"}
                       </button>
                     ))}
@@ -218,7 +218,7 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                       const out = !inStock(cur, variantFor(cur, curColor?.label, s));
                       return (
                         <button key={s} type="button" aria-pressed={si === size} title={out ? `${s} — sold out` : s} onClick={() => { setSize(si); setAdded(false); }}
-                          className={`min-w-11 rounded-lg border px-3 py-1.5 text-sm ${si === size ? "border-black bg-black text-white" : "border-black/15"} ${out ? "opacity-40 line-through" : ""}`}>
+                          className={`min-w-11 border px-3 py-1.5 text-sm ${si === size ? "border-ink bg-ink text-paper" : "border-line"} ${out ? "opacity-40 line-through" : ""}`}>
                           {s}
                         </button>
                       );
@@ -227,10 +227,10 @@ export default function Rack3DSection({ eyebrow = "The rack", title = "Spin it i
                 )}
                 <div className="flex flex-wrap justify-center gap-2 w-full">
                   <button type="button" onClick={add} disabled={!available}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-black text-white px-6 py-3 text-sm font-semibold disabled:opacity-40">
+                    className="pl-btn pl-btn-primary disabled:opacity-40">
                     <ShoppingBag size={16} /> {!available ? "Sold out in this size" : added ? "Added — add another" : "Add to cart"}
                   </button>
-                  <Link href={getProductUrl(cur)} className="inline-flex items-center justify-center rounded-full border border-black/20 px-6 py-3 text-sm font-semibold hover:border-black">Full details</Link>
+                  <Link href={getProductUrl(cur)} className="pl-btn pl-btn-secondary">Full details</Link>
                 </div>
               </div>
             </div>

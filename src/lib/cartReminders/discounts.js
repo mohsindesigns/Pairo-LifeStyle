@@ -69,8 +69,11 @@ export async function resolveDiscount(reminder, cart, email, now = new Date()) {
   // "Reuse the code from an earlier reminder for the same cart": the last code this cart was sent,
   // while it is unused. Its expiry moves to this email's "expires N hours after the email is sent"
   // when that is later, so the code in a "last chance" email always still works.
-  if (personal.reuseEarlier) {
-    const earlier = [...(cart?.reminders || [])].filter((r) => r.code && r.reminderId && String(r.reminderId) !== String(reminder._id)).pop();
+  // The same email sent again by staff always keeps its own code (a first send's entry has none yet).
+  const coded = (cart?.reminders || []).filter((r) => r.code && r.reminderId);
+  const own = coded.find((r) => String(r.reminderId) === String(reminder._id));
+  if (own || personal.reuseEarlier) {
+    const earlier = own || coded.pop();
     if (earlier) {
       const prev = await Discount.findOne({ code: earlier.code, source: PERSONAL_SOURCE, isActive: true, isDeleted: { $ne: true }, usageCount: { $lt: 1 } }).lean();
       if (prev) {

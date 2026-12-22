@@ -1,6 +1,7 @@
 "use client";
 
-// Orders › DHL Pickups: book one DHL courier pickup for the day's labels, and change or cancel booked pickups.
+// Orders › DHL Pickups: book one DHL courier pickup for the day's labels, change or cancel booked pickups, and see which
+// ones DHL collected (src/lib/dhl/pickupTracking.js).
 // API: /api/admin/orders/dhl-pickups (labels waiting for a pickup, recent pickups, book / change / cancel).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -10,7 +11,7 @@ import { Loader2, Truck } from "lucide-react";
 import { Page, PageHeader, Postbox, Notice, formatDate } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import DhlPickupFields, { pickupFormFrom, pickupWhen } from "@/components/admin/orders/DhlPickupFields";
+import DhlPickupFields, { pickupFormFrom, pickupWhen, pickupProgress } from "@/components/admin/orders/DhlPickupFields";
 import { pickupFormError } from "@/lib/dhl/pickup";
 
 const API = "/api/admin/orders/dhl-pickups";
@@ -61,8 +62,8 @@ export default function DhlPickupsPage() {
   }, [load]);
 
   const labels = useMemo(() => data?.labels || [], [data]);
-  const pickups = useMemo(() => (data?.pickups || []).filter((p) => showCancelled || p.status === "booked"), [data, showCancelled]);
-  const cancelledCount = (data?.pickups || []).filter((p) => p.status !== "booked").length;
+  const pickups = useMemo(() => (data?.pickups || []).filter((p) => showCancelled || p.status !== "cancelled"), [data, showCancelled]);
+  const cancelledCount = (data?.pickups || []).filter((p) => p.status === "cancelled").length;
   const isTest = data && data.environment !== "production";
   const chosen = labels.filter((l) => selected.has(l.orderId));
   const parcels = chosen.reduce((n, l) => n + (l.parcels || 1), 0);
@@ -163,7 +164,7 @@ export default function DhlPickupsPage() {
             <Postbox
               id="dhl-day-pickup"
               title="Labels waiting for a pickup"
-              aside={<span className="wp-muted">Labels from the last 14 days that no booked pickup collects</span>}
+              aside={<span className="wp-muted wp-hide-sm">Labels from the last 14 days that no pickup is booked for or has collected</span>}
             >
               {labels.length === 0 ? (
                 <p className="wp-muted" style={{ margin: 0 }}>
@@ -235,11 +236,12 @@ export default function DhlPickupsPage() {
               }
             >
               {pickups.length === 0 ? (
-                <p className="wp-muted" style={{ margin: 0 }}>No pickups booked.</p>
+                <p className="wp-muted" style={{ margin: 0 }}>No pickups yet.</p>
               ) : (
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
                   {pickups.map((p) => {
-                    const cancelled = p.status !== "booked";
+                    const cancelled = p.status === "cancelled";
+                    const progress = pickupProgress(p);
                     const isEditing = editing?.id === p.id;
                     return (
                       <li key={p.id} style={{ border: "1px solid #dcdcde", borderRadius: 4, padding: 12, opacity: cancelled ? 0.65 : 1 }}>
@@ -248,8 +250,10 @@ export default function DhlPickupsPage() {
                           <span className="wp-muted">#{p.confirmationNumber}</span>
                           {p.environment !== "production" && <TestBadge />}
                           {cancelled && <span style={{ color: "#b32d2e", fontWeight: 600 }}>Cancelled</span>}
+                          {progress.collected && <span style={{ color: "#1f7a4d", fontWeight: 600 }}>Collected</span>}
+                          {progress.warning && <span style={{ color: "#b32d2e", fontWeight: 600 }}>{progress.locked ? "Parcels missing a scan" : "No scan yet"}</span>}
                           <span style={{ flex: 1 }} />
-                          {!cancelled && !isEditing && (
+                          {!cancelled && !progress.locked && !isEditing && (
                             <>
                               <button
                                 type="button"
@@ -278,6 +282,13 @@ export default function DhlPickupsPage() {
                           {p.instructions ? ` · note: ${p.instructions}` : ""}
                           {cancelled && p.cancelReason ? ` · ${p.cancelReason}` : ""}
                         </p>
+                        {progress.note && <p style={{ margin: "4px 0 0" }}>{progress.note}</p>}
+                        {progress.warning && <p role="alert" style={{ margin: "4px 0 0", color: "#b32d2e" }}>{progress.warning}</p>}
+                        {!cancelled && !progress.collected && p.lastCheckedAt && (
+                          <p className="wp-muted" style={{ margin: "4px 0 0" }}>
+                            DHL last checked {formatDate(p.lastCheckedAt, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </p>
+                        )}
                         {(p.warnings || []).map((w, i) => (
                           <p key={i} style={{ margin: "4px 0 0", color: "#996800" }}>{w}</p>
                         ))}

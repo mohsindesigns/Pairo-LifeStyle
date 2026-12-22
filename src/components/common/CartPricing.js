@@ -34,13 +34,13 @@ export function CartLinePrice({ item, line, tone, className = "", amountClassNam
     return (
       <div className={`flex flex-col ${align === "right" ? "items-end text-right" : "items-start text-left"} ${className}`}>
         <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>
-          <span className="text-[11px] font-medium text-black/40 line-through font-mono">
+          <span className="text-[12px] text-stone line-through decoration-stone/60">
             <span className="sr-only">Regular price </span>${formatMoney(regularTotal ?? total)}
           </span>
           <span className={amountClassName} style={{ color: tone?.text }}>Free</span>
         </div>
         {line.labels.length > 0 && (
-          <span className="text-[10px] font-bold tracking-wide mt-0.5" style={{ color: tone?.text }}>
+          <span className="text-[11px] font-medium mt-0.5" style={{ color: tone?.text }}>
             Free {"—"} {line.labels.join(" + ")}
           </span>
         )}
@@ -51,14 +51,14 @@ export function CartLinePrice({ item, line, tone, className = "", amountClassNam
     <div className={`flex flex-col ${align === "right" ? "items-end text-right" : "items-start text-left"} ${className}`}>
       <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>
         {regularTotal !== null && (
-          <span className="text-[11px] font-medium text-black/40 line-through font-mono">
+          <span className="text-[12px] text-stone line-through decoration-stone/60">
             <span className="sr-only">Regular price </span>${formatMoney(regularTotal)}
           </span>
         )}
         <span className={amountClassName}>${formatMoney(total)}</span>
       </div>
       {line?.final !== null && line?.final !== undefined && line.discount > 0 && (
-        <span className="text-[10px] font-bold tracking-wide mt-0.5" style={{ color: tone?.text }}>
+        <span className="text-[11px] font-medium mt-0.5" style={{ color: tone?.text }}>
           With {line.labels.join(" + ")}: ${formatMoney(line.final)}
         </span>
       )}

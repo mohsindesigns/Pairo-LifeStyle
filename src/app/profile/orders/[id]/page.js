@@ -131,17 +131,17 @@ export default function UserOrderDetailPage() {
     fetchOrder();
   }, [id]);
 
-  if (loading) return <div className="p-20 text-center font-bold text-sm tracking-widest uppercase animate-pulse">Retrieving Order Intelligence...</div>;
-  if (!order) return <div className="p-20 text-center font-bold text-sm text-red-500 uppercase tracking-widest">Order not found.</div>;
+  if (loading) return <div className="p-20 text-center font-medium text-sm tracking-[0.14em] uppercase animate-pulse">Retrieving Order Intelligence...</div>;
+  if (!order) return <div className="p-20 text-center font-medium text-sm text-red-500 uppercase tracking-[0.14em]">Order not found.</div>;
 
   const getStatusColor = (status) => {
     if (status === 'Delivered' || status === 'Completed') {
-      return 'bg-black text-white';
+      return 'bg-ink text-paper';
     }
     if (status === 'Cancelled' || status === 'Refunded') {
-      return 'bg-neutral-50 text-black border border-black/15 line-through';
+      return 'bg-bone text-ink border border-line line-through';
     }
-    return 'bg-neutral-100 text-black border border-black/5';
+    return 'bg-bone text-ink border border-line';
   };
 
   const steps = ['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered'];
@@ -151,27 +151,27 @@ export default function UserOrderDetailPage() {
   }
 
   return (
-    <div className="bg-[#FAF9F6] min-h-screen text-black pb-32 selection:bg-black selection:text-white">
-      <div className="container mx-auto px-2 sm:px-4 md:px-8 pt-2 pb-12">
+    <div className="bg-paper min-h-screen text-ink pb-20 md:pb-28 selection:bg-ink selection:text-paper">
+      <div className="pl-container pt-10 md:pt-14 pb-12">
         
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-6 border-b border-black/10 pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-6 border-b border-line pb-4">
           <div className="space-y-4">
              <Link 
                href="/profile/orders" 
-               className="text-[9px] font-black uppercase tracking-widest text-black hover:opacity-75 transition-opacity flex items-center gap-1.5 border border-black/10 px-4 py-2 rounded-[4px] bg-white shadow-sm w-fit"
+               className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink hover:opacity-75 transition-opacity flex items-center gap-1.5 border border-line px-4 py-2 bg-paper w-fit"
              >
                 <ChevronLeft className="w-3.5 h-3.5" /> Back to History
              </Link>
-             <h1 className="text-[24px] font-bold uppercase tracking-[0.1em] text-black">{order.orderNumber}</h1>
+             <h1 className="pl-display-l text-ink">{order.orderNumber}</h1>
           </div>
           <div className="flex items-center gap-4">
-              <span className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest rounded-[2px] ${getStatusColor(order.status)}`}>
+              <span className={`px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] ${getStatusColor(order.status)}`}>
                  {order.status}
               </span>
              {!['Cancelled', 'Refunded'].includes(order.status) && (
                <Link
                  href={`/order-tracking/${order._id}`}
-                 className="text-[9px] font-black uppercase tracking-widest text-black hover:opacity-75 transition-opacity border border-black/10 px-4 py-2 rounded-[4px] bg-white shadow-sm"
+                 className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink hover:opacity-75 transition-opacity border border-line px-4 py-2 bg-paper"
                >
                  {order.tracking?.number ? "Track Shipment" : "Track Order"}
                </Link>
@@ -180,7 +180,7 @@ export default function UserOrderDetailPage() {
                <button 
                 onClick={handleCancel}
                 disabled={cancelling}
-                className="text-[9px] font-black uppercase tracking-widest text-red-500 hover:text-red-700 transition-colors disabled:opacity-50 cursor-pointer"
+                className="text-[11px] font-medium uppercase tracking-[0.14em] text-red-500 hover:text-red-700 transition-colors disabled:opacity-50 cursor-pointer"
                >
                  {cancelling ? "Cancelling..." : "Cancel Order"}
                </button>
@@ -202,24 +202,24 @@ export default function UserOrderDetailPage() {
              { step: 'Delivered', col: 'col-start-2', row: 'row-start-2' }
            ];
            return (
-             <div className="bg-[#FAF9F6] border border-black/[0.05] rounded-[4px] p-6 mb-12 select-none">
+             <div className="bg-bone border border-line p-6 mb-12 select-none">
                <div className="relative">
                  {/* Background Connectors */}
-                 <div className="absolute left-[12.5%] right-[12.5%] top-[16px] h-[2px] bg-neutral-200 -z-10" />
-                 <div className="absolute right-[12.5%] top-[16px] bottom-[16px] w-[2px] bg-neutral-200 -z-10" />
-                 <div className="absolute left-[37.5%] right-[12.5%] bottom-[16px] h-[2px] bg-neutral-200 -z-10" />
+                 <div className="absolute left-[12.5%] right-[12.5%] top-[16px] h-[2px] bg-sand -z-10" />
+                 <div className="absolute right-[12.5%] top-[16px] bottom-[16px] w-[2px] bg-sand -z-10" />
+                 <div className="absolute left-[37.5%] right-[12.5%] bottom-[16px] h-[2px] bg-sand -z-10" />
 
                  {/* Active Connector Overlays */}
                  <div 
-                   className="absolute left-[12.5%] top-[16px] h-[2px] bg-black -z-10 transition-all duration-500" 
+                   className="absolute left-[12.5%] top-[16px] h-[2px] bg-ink -z-10 transition-all duration-500" 
                    style={{ width: `calc(${row1Progress * 75}%)` }} 
                  />
                  <div 
-                   className="absolute right-[12.5%] top-[16px] w-[2px] bg-black -z-10 transition-all duration-500" 
+                   className="absolute right-[12.5%] top-[16px] w-[2px] bg-ink -z-10 transition-all duration-500" 
                    style={{ height: currentStep >= 4 ? 'calc(100% - 32px)' : '0px' }} 
                  />
                  <div 
-                   className="absolute right-[12.5%] bottom-[16px] h-[2px] bg-black -z-10 transition-all duration-500" 
+                   className="absolute right-[12.5%] bottom-[16px] h-[2px] bg-ink -z-10 transition-all duration-500" 
                    style={{ width: `calc(${row2Progress * 50}%)` }} 
                  />
 
@@ -231,17 +231,17 @@ export default function UserOrderDetailPage() {
                        <div key={idx} className={`${item.col} ${item.row} flex flex-col items-center text-center relative`}>
                           {/* Node Circle */}
                           <div className={`w-8 h-8 rounded-full border flex items-center justify-center text-[11px] font-medium transition-all duration-300 ${
-                            isCurrent ? 'bg-black text-white border-black scale-105 shadow-sm ring-4 ring-black/5' :
-                            isCompleted ? 'bg-black text-white border-black' :
-                            'bg-white text-neutral-400 border-neutral-200'
+                            isCurrent ? 'bg-ink text-paper border-ink scale-105 ring-4 ring-sand' :
+                            isCompleted ? 'bg-ink text-paper border-ink' :
+                            'bg-paper text-stone border-line'
                           }`}>
                             {idx + 1}
                           </div>
                           
                           {/* Step Label */}
                           <span className={`text-[10px] uppercase tracking-wide mt-2 max-w-[85px] line-clamp-2 transition-colors ${
-                            isCurrent ? 'text-black font-semibold' : 
-                            isCompleted ? 'text-black font-medium' : 'text-neutral-400 font-normal'
+                            isCurrent ? 'text-ink font-semibold' : 
+                            isCompleted ? 'text-ink font-medium' : 'text-stone font-normal'
                           }`}>
                             {item.step}
                           </span>
@@ -259,30 +259,30 @@ export default function UserOrderDetailPage() {
            {/* Left: Items & Summary */}
            <div className="lg:col-span-7 space-y-12">
               <section className="space-y-8">
-                 <h2 className="text-xs font-bold uppercase tracking-[0.3em] text-black">Acquired Pieces</h2>
+                 <h2 className="pl-display-s text-ink">Items</h2>
                  <div className="space-y-6">
                     {order.items.map((item, i) => {
                       const isDelivered = order.status === 'Delivered' || order.status === 'Completed' || order.payment?.status === 'Paid';
                       const reviewId = `${order._id}-${item.productId}`;
                       const showForm = activeReviewId === reviewId;
-                      const inputClass = "w-full bg-white border border-neutral-300 rounded-[4px] px-3.5 py-2.5 text-xs font-semibold focus:border-black outline-none transition-all text-black";
+                      const inputClass = "w-full bg-paper border border-line px-4 py-3 text-[14px] focus:border-ink outline-none transition-colors text-ink placeholder:text-stone";
 
                       return (
-                        <div key={i} className="space-y-4 pt-4 first:pt-0 border-t first:border-t-0 border-black/5">
+                        <div key={i} className="space-y-4 pt-4 first:pt-0 border-t first:border-t-0 border-line">
                           <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 group items-start sm:items-center justify-between">
                             <div className="flex gap-4 sm:gap-6 items-start sm:items-center min-w-0">
-                              <div className="w-16 h-20 bg-[#FAF9F6] rounded-[4px] overflow-hidden border border-black/10 shrink-0">
+                              <div className="w-16 h-20 bg-bone overflow-hidden border border-line shrink-0">
                                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                               </div>
                               <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
-                                 <h3 className="text-xs font-black uppercase tracking-wider text-black">{item.name}</h3>
+                                 <h3 className="text-xs font-medium uppercase tracking-wider text-ink">{item.name}</h3>
                                  <div className="flex flex-col gap-0.5">
-                                    <p className="text-[9px] font-bold text-black uppercase">Qty {item.quantity}</p>
+                                    <p className="text-[11px] font-medium text-ink uppercase">Qty {item.quantity}</p>
                                     {item.selectedVariant?.options && Object.entries(item.selectedVariant.options).map(([key, val]) => (
-                                      <p key={key} className="text-[9px] font-bold text-black uppercase">{key}: {val}</p>
+                                      <p key={key} className="text-[11px] font-medium text-ink uppercase">{key}: {val}</p>
                                     ))}
                                  </div>
-                                 <p className="text-sm font-bold tracking-tight mt-1 text-black font-mono">${item.priceAtPurchase.toLocaleString()}</p>
+                                 <p className="text-sm font-medium tracking-tight mt-1 text-ink tabular-nums">${item.priceAtPurchase.toLocaleString()}</p>
                               </div>
                             </div>
 
@@ -302,7 +302,7 @@ export default function UserOrderDetailPage() {
                                     });
                                   }
                                 }}
-                                className="text-[9px] border border-black/15 text-black hover:bg-neutral-50 px-3 py-1.5 rounded-[4px] font-bold uppercase tracking-widest cursor-pointer self-start sm:self-center transition-colors"
+                                className="text-[11px] border border-line text-ink hover:bg-bone px-3 py-1.5 font-medium uppercase tracking-[0.14em] cursor-pointer self-start sm:self-center transition-colors"
                               >
                                 {showForm ? "Cancel Review" : "Write Review"}
                               </button>
@@ -314,23 +314,23 @@ export default function UserOrderDetailPage() {
                             <motion.div
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: "auto", opacity: 1 }}
-                              className="bg-[#FAF9F6] border border-black/[0.04] rounded-[4px] p-4 mt-2 space-y-4"
+                              className="bg-bone border border-line p-4 mt-2 space-y-4"
                             >
-                              <div className="flex items-center justify-between border-b border-black/5 pb-2">
-                                <span className="text-[9px] font-black uppercase tracking-widest text-black flex items-center gap-1.5">
+                              <div className="flex items-center justify-between border-b border-line pb-2">
+                                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink flex items-center gap-1.5">
                                   <Check className="w-3.5 h-3.5 text-green-600" /> Submit Verified Purchase Review
                                 </span>
                               </div>
 
                               {reviewSuccessMessage ? (
-                                <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-[10px] uppercase font-bold tracking-widest text-center rounded-[2px]">
+                                <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-[10px] uppercase font-medium tracking-[0.14em] text-center">
                                   {reviewSuccessMessage}
                                 </div>
                               ) : (
                                 <form onSubmit={(e) => handleReviewSubmit(e, item.productId, order.orderNumber, order.shippingAddress?.fullName)} className="space-y-3">
                                   {/* Stars Picker */}
                                   <div className="space-y-1">
-                                    <label className="text-[8px] font-bold uppercase tracking-wider text-black block">Rating</label>
+                                    <label className="text-[10px] font-medium uppercase tracking-wider text-ink block">Rating</label>
                                     <div className="flex gap-1.5">
                                       {[1, 2, 3, 4, 5].map((star) => (
                                         <button
@@ -339,14 +339,14 @@ export default function UserOrderDetailPage() {
                                           onClick={() => setReviewForm({ ...reviewForm, rating: star })}
                                           className="p-0.5 cursor-pointer hover:scale-110 transition-transform"
                                         >
-                                          <Star className={`w-4 h-4 ${star <= reviewForm.rating ? "fill-black text-black" : "text-black/25"}`} />
+                                          <Star className={`w-4 h-4 ${star <= reviewForm.rating ? "fill-[#16120f] text-ink" : "text-sand"}`} />
                                         </button>
                                       ))}
                                     </div>
                                   </div>
 
                                   <div className="space-y-1">
-                                    <label className="text-[8px] font-bold uppercase tracking-wider text-black">Headline Title</label>
+                                    <label className="text-[10px] font-medium uppercase tracking-wider text-ink">Headline Title</label>
                                     <input
                                       placeholder="e.g. Absolutely Outstanding!"
                                       className={inputClass}
@@ -356,7 +356,7 @@ export default function UserOrderDetailPage() {
                                   </div>
 
                                   <div className="space-y-1">
-                                    <label className="text-[8px] font-bold uppercase tracking-wider text-black">Review Comments</label>
+                                    <label className="text-[10px] font-medium uppercase tracking-wider text-ink">Review Comments</label>
                                     <textarea
                                       placeholder="Detail your acquisition experience..."
                                       rows={3}
@@ -367,13 +367,13 @@ export default function UserOrderDetailPage() {
                                   </div>
 
                                   <div className="flex items-center gap-4">
-                                    <label className="text-[8px] font-bold uppercase tracking-wider text-black">Would you recommend this item?</label>
+                                    <label className="text-[10px] font-medium uppercase tracking-wider text-ink">Would you recommend this item?</label>
                                     <div className="flex gap-2">
                                       <button
                                         type="button"
                                         onClick={() => setReviewForm({ ...reviewForm, recommend: true })}
-                                        className={`px-3 py-1 rounded-[2px] text-[8px] font-bold uppercase tracking-widest border transition-colors ${
-                                          reviewForm.recommend ? 'bg-black text-white border-black' : 'border-black/15 text-black'
+                                        className={`px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] border transition-colors ${
+                                          reviewForm.recommend ? 'bg-ink text-paper border-ink' : 'border-line text-ink'
                                         }`}
                                       >
                                         Yes
@@ -381,8 +381,8 @@ export default function UserOrderDetailPage() {
                                       <button
                                         type="button"
                                         onClick={() => setReviewForm({ ...reviewForm, recommend: false })}
-                                        className={`px-3 py-1 rounded-[2px] text-[8px] font-bold uppercase tracking-widest border transition-colors ${
-                                          !reviewForm.recommend ? 'bg-black text-white border-black' : 'border-black/15 text-black'
+                                        className={`px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] border transition-colors ${
+                                          !reviewForm.recommend ? 'bg-ink text-paper border-ink' : 'border-line text-ink'
                                         }`}
                                       >
                                         No
@@ -393,7 +393,7 @@ export default function UserOrderDetailPage() {
                                   <button
                                     type="submit"
                                     disabled={submittingReview}
-                                    className="w-full bg-black text-white py-2.5 rounded-[4px] text-[9px] font-black uppercase tracking-[0.2em] hover:bg-neutral-900 transition-all cursor-pointer shadow-sm disabled:opacity-50 mt-2"
+                                    className="w-full bg-ink text-paper py-2.5 text-[11px] font-medium uppercase tracking-[0.14em] hover:bg-ink-soft transition-all cursor-pointer disabled:opacity-50 mt-2"
                                   >
                                     {submittingReview ? "Submitting Review..." : "Submit Review"}
                                   </button>
@@ -407,18 +407,18 @@ export default function UserOrderDetailPage() {
                  </div>
               </section>
 
-              <section className="pt-12 border-t border-black/5 space-y-6">
-                 <div className="flex justify-between items-baseline text-black">
-                    <span className="text-[10px] font-bold uppercase tracking-widest">Subtotal</span>
-                    <span className="text-sm font-bold text-black">${order.financials.subtotal.toLocaleString()}</span>
+              <section className="pt-12 border-t border-line space-y-6">
+                 <div className="flex justify-between items-baseline text-ink">
+                    <span className="text-[10px] font-medium uppercase tracking-[0.14em]">Subtotal</span>
+                    <span className="text-sm font-medium text-ink">${order.financials.subtotal.toLocaleString()}</span>
                  </div>
-                 <div className="flex justify-between items-baseline text-black">
-                    <span className="text-[10px] font-bold uppercase tracking-widest">Shipping</span>
-                    <span className="text-[10px] font-bold text-black uppercase tracking-widest">Complimentary</span>
+                 <div className="flex justify-between items-baseline text-ink">
+                    <span className="text-[10px] font-medium uppercase tracking-[0.14em]">Shipping</span>
+                    <span className="text-[10px] font-medium text-ink uppercase tracking-[0.14em]">Complimentary</span>
                  </div>
-                 <div className="flex justify-between items-end pt-8 border-t border-black/5">
-                    <span className="text-xs font-bold uppercase tracking-[0.3em]">Total Balance</span>
-                    <span className="text-4xl font-bold tracking-tighter">${order.financials.total.toLocaleString()}</span>
+                 <div className="flex justify-between items-end pt-8 border-t border-line">
+                    <span className="text-xs font-medium uppercase tracking-[0.14em]">Total Balance</span>
+                    <span className="text-4xl font-medium tracking-tighter">${order.financials.total.toLocaleString()}</span>
                  </div>
               </section>
            </div>
@@ -426,8 +426,8 @@ export default function UserOrderDetailPage() {
            {/* Right: Timeline & Info */}
            <div className="lg:col-span-5 space-y-8">
               {/* Timeline */}
-              <div className="bg-[#FAF9F6] border border-black/[0.06] rounded-[4px] p-6 sm:p-8 space-y-8">
-                 <h2 className="text-xs font-bold uppercase tracking-[0.3em] text-black">Order Journey</h2>
+              <div className="bg-bone border border-line p-6 sm:p-8 space-y-8">
+                 <h2 className="pl-display-s text-ink">Order history</h2>
                  <div className="space-y-8">
                     {(() => {
                       const filtered = order.timeline?.filter(e => e.source !== 'Admin' || e.status === order.status) || [];
@@ -442,15 +442,15 @@ export default function UserOrderDetailPage() {
                       return timelineEvents.map((event, i) => (
                         <div key={i} className="flex gap-4 sm:gap-6 relative">
                            <div className="flex flex-col items-center relative shrink-0 w-3">
-                              <div className="w-3 h-3 rounded-full bg-black shadow-sm z-10" />
+                              <div className="w-3 h-3 rounded-full bg-ink z-10" />
                               {i !== timelineEvents.length - 1 && (
-                                <div className="w-[1px] absolute top-3 bottom-0 bg-black/20 left-1/2 -translate-x-1/2" />
+                                <div className="w-[1px] absolute top-3 bottom-0 bg-line left-1/2 -translate-x-1/2" />
                               )}
                            </div>
                            <div className="space-y-1 pb-4">
-                              <p className="text-xs font-semibold uppercase tracking-wider text-black">{event.status}</p>
-                              <p className="text-xs text-black/90 leading-relaxed font-medium">{event.message}</p>
-                              <p className="text-[9px] font-semibold text-black uppercase tracking-wider">
+                              <p className="text-xs font-semibold uppercase tracking-wider text-ink">{event.status}</p>
+                              <p className="text-xs text-ink leading-relaxed font-medium">{event.message}</p>
+                              <p className="text-[11px] font-semibold text-ink uppercase tracking-wider">
                                  {new Date(event.timestamp).toLocaleString("en-US", {
                                    month: "short",
                                    day: "numeric",
@@ -468,12 +468,12 @@ export default function UserOrderDetailPage() {
               </div>
 
               {/* Delivery Info */}
-              <div className="p-6 sm:p-8 border border-black/[0.06] rounded-[4px] bg-white space-y-8">
+              <div className="p-6 sm:p-8 border border-line bg-paper space-y-8">
                  <div className="space-y-4">
-                    <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-black">
+                    <div className="flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.14em] text-ink">
                        <MapPin className="w-4 h-4" /> Destination
                     </div>
-                    <p className="text-sm font-bold leading-relaxed">
+                    <p className="text-sm font-medium leading-relaxed">
                        {order.shippingAddress.fullName}<br />
                        {order.shippingAddress.street}<br />
                        {order.shippingAddress.city}, {order.shippingAddress.zip}<br />
@@ -481,11 +481,11 @@ export default function UserOrderDetailPage() {
                     </p>
                  </div>
 
-                 <div className="pt-8 border-t border-black/5 space-y-4">
-                    <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-black">
+                 <div className="pt-8 border-t border-line space-y-4">
+                    <div className="flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.14em] text-ink">
                        <Info className="w-4 h-4" /> Notice
                     </div>
-                    <p className="text-[10px] leading-relaxed text-black font-semibold italic">
+                    <p className="text-[10px] leading-relaxed text-ink font-semibold italic">
                        Each piece is meticulously inspected by our master craftsmen before dispatch. 
                     </p>
                  </div>

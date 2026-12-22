@@ -1,168 +1,78 @@
 "use client";
 
-import { useState, useEffect } from "react";
+// Testimonials: one large serif quote at a time on bone, stars, the customer's name, "Verified purchase", and quiet
+// previous/next buttons with a counter. Reviews come from the section (admin-typed, or real approved reviews when the
+// section's source is "reviews"; see page-data-resolver) or from siteData.testimonials.
+import { useState } from "react";
 import Link from "next/link";
-import { Star, ChevronLeft, ChevronRight, CheckCircle2, ArrowRight } from "lucide-react";
-import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
+import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { useSiteData } from "@/context/SiteContext";
+import { calmCase } from "./homeUtils";
 
-const TestimonialCard = ({ review, isActive, position, onSwipe, labels, multiplier = 220 }) => {
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateX = useTransform(mouseY, [-200, 200], [10, -10]);
-  const rotateY = useTransform(mouseX, [-200, 200], [-10, 10]);
+const norm = (r) => ({
+  name: r.name || r.customerName || "Customer",
+  text: r.text || r.comment || "",
+  rating: Math.max(0, Math.min(5, Number(r.rating) || 5)),
+  product: r.productName || r.product || "",
+  productHref: r.productHref || "",
+});
 
-  const handleMouseMove = (e) => {
-    if (!isActive) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    mouseX.set(x);
-    mouseY.set(y);
-  };
-
-  const handleMouseLeave = () => {
-    mouseX.set(0);
-    mouseY.set(0);
-  };
-
-  return (
-    <motion.div
-      drag={isActive ? "x" : false}
-      dragConstraints={{ left: 0, right: 0 }}
-      onDragEnd={(e, { offset, velocity }) => {
-        if (Math.abs(offset.x) > 80 || Math.abs(velocity.x) > 400) {
-          onSwipe(offset.x > 0 ? "prev" : "next");
-        }
-      }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      initial={false}
-      animate={{
-        scale: isActive ? 1 : 0.75,
-        x: position * multiplier,
-        zIndex: isActive ? 30 : 20 - Math.abs(position),
-        opacity: isActive ? 1 : 0.5,
-        rotateY: position * -35,
-        y: isActive ? 0 : 20,
-        filter: isActive ? "blur(0px)" : "blur(4px)",
-      }}
-      style={{
-        rotateX: isActive ? rotateX : 0,
-        rotateY: isActive ? rotateY : (position * -35),
-        transformStyle: "preserve-3d",
-      }}
-      transition={{ type: "spring", stiffness: 300, damping: 30, mass: 0.8 }}
-      className={`absolute w-[82vw] sm:w-[350px] md:w-[460px] bg-white rounded-[24px] md:rounded-[40px] p-5 sm:p-8 md:p-12 shadow-2xl shadow-black/[0.04] border border-black/[0.05] flex flex-col gap-4 sm:gap-6 group cursor-grab active:cursor-grabbing select-none`}
-    >
-      <div style={{ transform: "translateZ(50px)" }} className="flex items-center justify-between">
-        <div className="flex items-center gap-3 md:gap-4">
-          <div className="w-10 h-10 md:w-14 md:h-14 rounded-full bg-black text-white flex items-center justify-center font-bold text-base md:text-xl shadow-xl overflow-hidden relative">
-            {review.name[0]}
-            <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent" />
-          </div>
-          <div className="flex flex-col">
-            <h3 className="text-black font-bold text-[12px] sm:text-[14px] md:text-[18px] heading-font tracking-tighter leading-none uppercase">{review.name}</h3>
-            <span className="text-black/30 text-[7px] md:text-[9px] font-bold uppercase tracking-[0.2em] mt-1.5">{labels.verifiedLabel}</span>
-          </div>
-        </div>
-        <div className="flex gap-0.5">
-          {[...Array(5)].map((_, i) => (
-            <Star key={i} className={`w-3 h-3 md:w-4 md:h-4 ${i < review.rating ? 'fill-primary text-primary' : 'text-black/10'}`} />
-          ))}
-        </div>
-      </div>
-      <div className="w-full h-px bg-black/[0.05]" />
-      <div style={{ transform: "translateZ(30px)" }} className="relative">
-        <p className="text-black text-[11px] sm:text-sm md:text-lg font-medium leading-[1.5] heading-font tracking-tight italic">&quot;{review.text}&quot;</p>
-      </div>
-      <div style={{ transform: "translateZ(40px)" }} className="flex items-center gap-2 pt-1 sm:pt-2">
-        <div className="w-4 h-4 md:w-6 md:h-6 rounded-full bg-black flex items-center justify-center"><CheckCircle2 className="w-2.5 h-2.5 md:w-4 md:h-4 text-white" /></div>
-        <span className="text-black/30 text-[7px] md:text-[9px] font-bold uppercase tracking-[0.2em]">{labels.verifiedLabel} Account</span>
-      </div>
-    </motion.div>
-  );
-};
-
-export default function Testimonials({
-  title,
-  label,
-  buttonText,
-  verifiedLabel,
-  reviews: propReviews
-}) {
+export default function Testimonials({ title, label, verifiedLabel, reviews: propReviews, headingLevel = "h2" }) {
   const siteData = useSiteData();
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [multiplier, setMultiplier] = useState(220);
+  const source = Array.isArray(propReviews) && propReviews.length ? propReviews : siteData?.testimonials?.reviews || [];
+  const reviews = source.map(norm).filter((r) => r.text);
+  const [index, setIndex] = useState(0);
+  if (!reviews.length) return null;
 
-  useEffect(() => {
-    const handleResize = () => {
-      setMultiplier(window.innerWidth < 640 ? 120 : (window.innerWidth < 768 ? 160 : 220));
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const testimonialsConfig = {
-    title: title || siteData?.testimonials?.title || "CUSTOMER LOVE",
-    label: label || siteData?.testimonials?.label || "REVIEWS",
-    buttonText: buttonText || siteData?.testimonials?.buttonText || "WRITE A REVIEW",
-    verifiedLabel: verifiedLabel || siteData?.testimonials?.verifiedLabel || "Verified Account",
-    reviews: propReviews || siteData?.testimonials?.reviews || []
-  };
-
-  const reviews = testimonialsConfig.reviews;
-
-  const handleSwipe = (direction) => {
-    if (!reviews.length) return;
-    if (direction === "next") {
-      setCurrentIndex((prev) => (prev + 1) % reviews.length);
-    } else {
-      setCurrentIndex((prev) => (prev - 1 + reviews.length) % reviews.length);
-    }
-  };
-
-  const getPosition = (index) => {
-    if (!reviews.length) return 0;
-    let diff = index - currentIndex;
-    if (diff > reviews.length / 2) diff -= reviews.length;
-    if (diff < -reviews.length / 2) diff += reviews.length;
-    return diff;
-  };
+  const Heading = headingLevel;
+  const current = reviews[index % reviews.length];
+  const go = (step) => setIndex((i) => (i + step + reviews.length) % reviews.length);
+  const pad = (n) => String(n).padStart(2, "0");
+  const verified = verifiedLabel && !/account/i.test(verifiedLabel) ? verifiedLabel : "Verified purchase";
 
   return (
-    <section className="container mx-auto px-2 sm:px-4 md:px-8 py-2 md:py-4 overflow-hidden relative">
-      <div className="bg-white border border-black/5 rounded-[32px] md:rounded-[40px] shadow-sm overflow-hidden py-16 md:py-20 px-6 md:px-16 relative z-10">
-        <div className="flex items-end justify-between mb-8 md:mb-12 gap-6">
-          <div className="space-y-3 md:space-y-4 flex-1 min-w-0">
-            <div className="inline-flex items-center bg-black text-white px-3 py-1 rounded-full">
-              <p className="text-[8px] md:text-[10px] font-bold tracking-[0.2em] uppercase">{testimonialsConfig.label}</p>
-            </div>
-            <h2 className="text-[22px] md:text-[30px] font-bold heading-font tracking-tighter text-[#000000] uppercase leading-tight break-words">{testimonialsConfig.title}</h2>
-          </div>
-          <div className="flex gap-2 shrink-0">
-            <button onClick={() => handleSwipe("prev")} className="w-10 h-10 md:w-16 md:h-16 rounded-full border border-black/10 flex items-center justify-center hover:bg-black hover:text-white transition-all duration-500 active:scale-90 group"><ChevronLeft className="w-5 h-5 md:w-8 md:h-8 transition-transform duration-500 group-hover:-translate-x-1" /></button>
-            <button onClick={() => handleSwipe("next")} className="w-10 h-10 md:w-16 md:h-16 rounded-full border border-black/10 flex items-center justify-center hover:bg-black hover:text-white transition-all duration-500 active:scale-90 group"><ChevronRight className="w-5 h-5 md:w-8 md:h-8 transition-transform duration-500 group-hover:translate-x-1" /></button>
-          </div>
-        </div>
+    <section className="bg-bone">
+      <div className="pl-container pl-section">
+        <div className="mx-auto max-w-[880px] text-center">
+          <p className="pl-eyebrow">{calmCase(label || siteData?.testimonials?.label || "Reviews")}</p>
+          <Heading className="sr-only">{calmCase(title || siteData?.testimonials?.title || "What our customers say")}</Heading>
 
-        <div className="relative h-[350px] md:h-[500px] flex items-center justify-center perspective-[2000px]">
-          {reviews.map((review, index) => {
-            const position = getPosition(index);
-            if (Math.abs(position) > 1) return null;
-            return <TestimonialCard key={index} review={review} isActive={position === 0} position={position} onSwipe={handleSwipe} labels={testimonialsConfig} multiplier={multiplier} />;
-          })}
-        </div>
-
-        <div className="flex flex-col items-center">
-          <div className="mt-4 md:mt-6 flex gap-3">
-            {reviews.map((_, i) => (
-              <button key={i} onClick={() => setCurrentIndex(i)} className={`h-1 transition-all duration-700 rounded-full ${i === currentIndex ? 'w-14 bg-black' : 'w-3 bg-black/5'}`} />
+          <div className="mt-8 flex justify-center gap-1" aria-label={`Rated ${current.rating} out of 5`} role="img">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Star key={i} className={`h-4 w-4 ${i < current.rating ? "fill-saddle text-saddle" : "text-sand"}`} strokeWidth={1.5} aria-hidden="true" />
             ))}
           </div>
+
+          {/* min-height keeps the buttons from jumping when quotes differ in length */}
+          <figure key={index} className="mt-8 min-h-[220px] md:min-h-[260px] pl-quote-fade">
+            <blockquote className="pl-display-m text-ink">&ldquo;{current.text}&rdquo;</blockquote>
+            <figcaption className="mt-8 font-[family-name:var(--font-ui)] text-[13px] text-ink">
+              <span className="font-medium">{current.name}</span>
+              <span className="text-stone"> · {verified}</span>
+              {current.product && (
+                <span className="block mt-1 text-stone">
+                  {current.productHref ? <Link href={current.productHref} className="pl-link">{current.product}</Link> : current.product}
+                </span>
+              )}
+            </figcaption>
+          </figure>
+
+          {reviews.length > 1 && (
+            <div className="mt-10 flex items-center justify-center gap-6">
+              <button type="button" onClick={() => go(-1)} aria-label="Previous review" className="flex h-11 w-11 items-center justify-center border border-line text-ink transition-colors hover:border-ink">
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+              <span className="font-[family-name:var(--font-ui)] text-[12px] tabular-nums tracking-[0.12em] text-stone" aria-live="polite">
+                {pad(index + 1)} / {pad(reviews.length)}
+              </span>
+              <button type="button" onClick={() => go(1)} aria-label="Next review" className="flex h-11 w-11 items-center justify-center border border-line text-ink transition-colors hover:border-ink">
+                <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
+      <style>{`.pl-quote-fade{animation:pl-quote-fade 500ms cubic-bezier(0.22,1,0.36,1)}@keyframes pl-quote-fade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion: reduce){.pl-quote-fade{animation:none}}`}</style>
     </section>
   );
 }

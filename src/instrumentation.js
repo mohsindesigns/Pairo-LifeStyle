@@ -11,4 +11,7 @@ export async function register() {
 
   const { startMarketingScheduler } = await import('./lib/marketingScheduler');
   startMarketingScheduler();
+
+  const { startDhlPickupScheduler } = await import('./lib/dhlPickupScheduler');
+  startDhlPickupScheduler();
 }

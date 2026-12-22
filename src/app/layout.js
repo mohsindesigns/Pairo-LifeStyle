@@ -1,4 +1,4 @@
-import { Inter, Poppins, Montserrat } from "next/font/google";
+import { Inter, Inter_Tight, Lora, Anton, Poppins, Montserrat, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import AuthProvider from "@/components/providers/AuthProvider";
@@ -27,6 +27,12 @@ import SecurityShield from "@/components/common/SecurityShield";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const poppins = Poppins({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-poppins" });
+// The storefront's display face (revamp): headings, prices on the product page, editorial lines.
+const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton", display: "swap" });
+const lora = Lora({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], variable: "--font-lora", display: "swap" });
+const instrumentSerif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument", display: "swap" });
+// Display face of the store preview (src/components/store): tight modern grotesk for headlines.
+const interTight = Inter_Tight({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-inter-tight", display: "swap" });
 const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800", "900"], variable: "--font-montserrat" });
 
 export const revalidate = 60; // Enable ISR, cache public pages for 60 seconds
@@ -159,7 +165,7 @@ export default async function RootLayout({ children }) {
 
     // Compute product counts in a single aggregation pipeline to avoid N+1 queries
     const categoryCounts = await Product.aggregate([
-      { $match: { isDeleted: false, status: 'Published' } },
+      { $match: { isDeleted: { $ne: true }, status: 'Published' } },
       { $unwind: '$categories' },
       { $group: { _id: '$categories', count: { $sum: 1 } } }
     ]);
@@ -244,7 +250,7 @@ export default async function RootLayout({ children }) {
   const isProduction = process.env.PAIRO_ENABLE_ANTI_INSPECT === "true";
 
   return (
-      <html lang="en">
+      <html lang="en" className={`${inter.variable} ${instrumentSerif.variable} ${interTight.variable} ${lora.variable} ${anton.variable}`}>
         <head>
           <ScriptLoader location="head" />
           <script dangerouslySetInnerHTML={{ __html: PINTEREST_BOOT_SCRIPT }} />
@@ -391,7 +397,7 @@ export default async function RootLayout({ children }) {
             />
           )}
         </head>
-        <body className={`${inter.variable} ${poppins.variable} ${montserrat.variable} font-sans antialiased`}>
+        <body className={`${inter.variable} ${poppins.variable} ${montserrat.variable} ${instrumentSerif.variable} font-sans antialiased`}>
           {isProduction && <SecurityShield />}
           <ScriptLoader location="body_top" />
         <AuthProvider>

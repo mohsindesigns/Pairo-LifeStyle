@@ -62,7 +62,7 @@ export default function SectionRenderer({ sections = [] }) {
           if (!Component) {
             console.error(`CRITICAL: Section type "${section.type}" not found in registry.`);
             return process.env.NODE_ENV === 'development' ? (
-              <div key={section.id} className="p-10 border border-dashed border-orange-300 bg-orange-50 text-orange-700 m-4 rounded-xl">
+              <div key={section.id} className="pl-container my-6 p-10 border border-dashed border-line bg-bone text-stone">
                 Missing Component: <strong>{section.type}</strong>
               </div>
             ) : null;

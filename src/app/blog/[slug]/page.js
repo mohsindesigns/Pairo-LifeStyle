@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
-import SiteConfig from "@/models/SiteConfig";
 import Product from "@/models/Product";
 import BlogDetailClient from "@/components/blog/BlogDetailClient";
 import mongoose from "mongoose";
@@ -70,30 +69,31 @@ export default async function BlogDetail({ params }) {
     }
   }
 
-  const config = await SiteConfig.findOne({ key: 'main' }).lean();
-  let featuredProduct = config?.blogs?.featuredProduct || {
-    id: "default",
-    name: "Archival Piece",
-    image: "/placeholder.jpg",
-    label: "FEATURED"
-  };
-
-  if (post.featuredProductId) {
-    const dbProduct = await Product.findOne({
-      $or: [
-        { _id: mongoose.isValidObjectId(post.featuredProductId) ? post.featuredProductId : null },
-        { slug: post.featuredProductId }
-      ],
-      status: "Published",
-      isDeleted: { $ne: true }
-    }).lean();
-
-    if (dbProduct) {
-      featuredProduct = {
-        ...JSON.parse(JSON.stringify(dbProduct)),
-        id: dbProduct._id.toString(),
-        label: "FEATURED"
-      };
+  // "Shop the story": the post's featured product first (unless "show featured product" is off), then pieces from its category, topped up with the newest
+  // published products (4 in all), shown with the storefront ProductCard.
+  const productBase = { status: "Published", isDeleted: { $ne: true } };
+  let shopProducts = [];
+  {
+    if (post.featuredProductId && post.showFeaturedProduct !== false) {
+      const dbProduct = await Product.findOne({
+        $or: [
+          { _id: mongoose.isValidObjectId(post.featuredProductId) ? post.featuredProductId : null },
+          { slug: post.featuredProductId }
+        ],
+        ...productBase
+      }).populate("categories").populate("primaryCategory").lean();
+      if (dbProduct) shopProducts.push(dbProduct);
+    }
+    const catId = shopProducts[0]?.primaryCategory?._id;
+    if (catId) {
+      const sameCat = await Product.find({ ...productBase, _id: { $nin: shopProducts.map((p) => p._id) }, $or: [{ primaryCategory: catId }, { categories: catId }] })
+        .populate("categories").populate("primaryCategory").sort({ createdAt: -1 }).limit(4 - shopProducts.length).lean();
+      shopProducts = [...shopProducts, ...sameCat];
+    }
+    if (shopProducts.length < 4) {
+      const more = await Product.find({ ...productBase, _id: { $nin: shopProducts.map((p) => p._id) } })
+        .populate("categories").populate("primaryCategory").sort({ createdAt: -1 }).limit(4 - shopProducts.length).lean();
+      shopProducts = [...shopProducts, ...more];
     }
   }
 
@@ -135,7 +135,7 @@ export default async function BlogDetail({ params }) {
       <BlogDetailClient
         post={serializedPost}
         posts={serializedPosts}
-        featuredProduct={featuredProduct}
+        shopProducts={JSON.parse(JSON.stringify(shopProducts))}
         postDate={postDate}
       />
     </>

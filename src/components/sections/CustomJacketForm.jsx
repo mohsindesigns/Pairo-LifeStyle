@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
-import { Upload, X, Check, AlertCircle, ArrowRight, Loader2, ImageIcon } from "lucide-react";
+import { Upload, X, Check, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { displayCase } from "./_shared";
 
 const JACKET_TYPES = ["Biker Jacket", "Bomber Jacket", "Racer Jacket", "Aviator / Shearling", "Trench Coat", "Blazer", "Vest / Gilet", "Custom / Other"];
 const LEATHER_TYPES = ["Full-Grain Cowhide", "Top-Grain Lambskin", "Genuine Suede", "Shearling", "Nappa Leather", "Distressed Leather", "Vegan Leather", "Custom Specification"];
@@ -13,25 +13,40 @@ const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "Custom (provide 
 const BUDGET_RANGES = ["Under $300", "$300 – $500", "$500 – $800", "$800 – $1,200", "$1,200 – $2,000", "$2,000+", "Flexible"];
 const COUNTRIES = ["United States", "United Kingdom", "Canada", "Australia", "Germany", "France", "UAE", "Saudi Arabia", "Pakistan", "India", "Other"];
 
-const InputField = ({ label, required, error, children }) => (
-  <div className="space-y-1.5">
-    <label className="block text-[12px] font-bold uppercase tracking-wider text-foreground/70">
-      {label} {required && <span className="text-red-500">*</span>}
+const InputField = ({ label, name, required, error, children }) => (
+  <div>
+    <label htmlFor={name ? `cj-${name}` : undefined} className="mb-2 block font-[family-name:var(--font-ui)] text-[12px] font-medium text-ink">
+      {label}
+      {required && <span className="ml-0.5 text-brass" aria-hidden="true">*</span>}
     </label>
     {children}
     {error && (
-      <p className="text-red-500 text-[12px] flex items-center gap-1">
-        <AlertCircle className="w-3 h-3" /> {error}
+      <p role="alert" className="mt-1.5 flex items-center gap-1.5 font-[family-name:var(--font-ui)] text-[12px] text-saddle">
+        <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> {error}
       </p>
     )}
   </div>
 );
 
-const inputClass = "w-full bg-white border border-border rounded-lg px-4 py-3 text-[14px] text-foreground placeholder:text-foreground/50 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all duration-200";
-const selectClass = `${inputClass} cursor-pointer`;
+// One numbered step of the brief: number, title, a tick once its key fields are filled.
+const FormStep = ({ n, title, optional, done, children }) => (
+  <fieldset className="border border-line bg-paper p-6 md:p-8">
+    <legend className="sr-only">{title}</legend>
+    <div className="mb-6 flex items-baseline gap-4 border-b border-line pb-5">
+      <span className="font-[family-name:var(--font-display)] text-[32px] leading-none text-brass">{String(n).padStart(2, "0")}</span>
+      <h3 className="font-[family-name:var(--font-display)] text-[26px] leading-tight text-ink">{title}</h3>
+      {optional && <span className="font-[family-name:var(--font-ui)] text-[12px] text-stone">{optional}</span>}
+      {done && <Check className="ml-auto h-4 w-4 self-center text-ink" strokeWidth={1.5} aria-label="Done" />}
+    </div>
+    {children}
+  </fieldset>
+);
+
+const inputClass = "pl-input";
+const selectClass = "pl-input cursor-pointer";
 
 export default function CustomJacketForm({
-  formTitle = "START YOUR BESPOKE INQUIRY",
+  formTitle = "Start your custom jacket",
   formSubtitle = "Complete the form below and our expert team will contact you within 24 hours to discuss your vision.",
   headingLevel = "h2"
 }) {
@@ -160,250 +175,219 @@ export default function CustomJacketForm({
 
   if (submitted) {
     return (
-      <section id="inquiry-form" className="container mx-auto px-4 md:px-8 py-20">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-2xl mx-auto text-center bg-white border border-border rounded-[32px] p-12 shadow-xl"
-        >
-          <div className="w-20 h-20 rounded-full bg-primary flex items-center justify-center mx-auto mb-6">
-            <Check className="w-10 h-10 text-white" />
+      <section id="inquiry-form" className="pl-section bg-bone">
+        <div className="pl-container">
+          <div className="mx-auto max-w-[640px] border border-line bg-paper px-6 py-14 text-center md:px-14 md:py-20">
+            <span className="mx-auto mb-8 flex h-14 w-14 items-center justify-center border border-ink text-ink">
+              <Check className="h-6 w-6" strokeWidth={1.5} />
+            </span>
+            <h3 className="pl-display-m text-ink">Thank you, we have your brief</h3>
+            <p className="mx-auto mt-6 max-w-[48ch] font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink-soft">
+              Our team will review your specifications and contact you within <strong className="font-medium text-ink">24 hours</strong> to start on your jacket.
+            </p>
+            <p className="pl-eyebrow mt-8">A confirmation is on its way to your inbox</p>
           </div>
-          <h3 className="font-heading text-3xl font-black text-foreground mb-4">Inquiry Received!</h3>
-          <p className="text-foreground/80 text-base leading-relaxed mb-8">
-            Thank you for your interest in a bespoke Pairo jacket. Our expert team will review your specifications and contact you within <strong>24 hours</strong> to begin crafting your vision.
-          </p>
-          <p className="text-[12px] text-foreground/60 uppercase tracking-widest">Check your inbox for a confirmation email</p>
-        </motion.div>
+        </div>
       </section>
     );
   }
 
+  const summary = [
+    ["Jacket", form.jacketType],
+    ["For", form.gender],
+    ["Leather", form.preferredLeather],
+    ["Colour", form.preferredColor],
+    ["Size", form.size],
+    ["References", uploadedFiles.length ? `${uploadedFiles.length} image${uploadedFiles.length > 1 ? "s" : ""}` : ""],
+  ];
+  const stepsDone = [
+    form.firstName && form.lastName && form.email && form.phone,
+    form.jacketType && form.preferredLeather,
+    uploadedFiles.length > 0,
+    form.additionalNotes.trim(),
+  ];
+
   return (
-    <section id="inquiry-form" className="bg-secondary py-10 md:py-16">
-      <div className="container mx-auto px-4 md:px-8 max-w-6xl">
+    <section id="inquiry-form" className="pl-section scroll-mt-20 bg-bone">
+      <div className="pl-container">
         {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-14"
-        >
-          <span className="inline-block text-[11px] font-bold uppercase tracking-[4px] text-primary/80 mb-4">
-            Bespoke Inquiry
-          </span>
-          <Heading className="font-heading text-4xl md:text-5xl font-black text-foreground tracking-tight mb-4">
-            {formTitle}
-          </Heading>
-          <p className="text-foreground/80 max-w-xl mx-auto text-base leading-relaxed">{formSubtitle}</p>
-        </motion.div>
+        <div className="mb-12 max-w-[720px] md:mb-16">
+          <p className="pl-eyebrow mb-4">Your brief</p>
+          <Heading className="pl-display-l text-ink">{displayCase(formTitle)}</Heading>
+          {formSubtitle && <p className="mt-6 max-w-[60ch] font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink-soft">{formSubtitle}</p>}
+        </div>
 
-        {/* 2-Column Form Layout */}
-        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
-          
-          {/* Left Column: Details & Specs */}
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="bg-white rounded-[32px] shadow-xl border border-border p-8 md:p-10 space-y-8 h-full flex flex-col justify-between"
-          >
-            <div>
-              {/* Section: Personal Info */}
-              <div>
-                <h3 className="font-heading text-lg font-black text-foreground mb-6 flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-full bg-primary text-white text-[12px] font-bold flex items-center justify-center">1</span>
-                  Personal Information
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <InputField label="First Name" required error={errors.firstName}>
-                    <input type="text" name="firstName" value={form.firstName} onChange={handleChange} placeholder="John" className={inputClass} />
-                  </InputField>
-                  <InputField label="Last Name" required error={errors.lastName}>
-                    <input type="text" name="lastName" value={form.lastName} onChange={handleChange} placeholder="Doe" className={inputClass} />
-                  </InputField>
-                  <InputField label="Email Address" required error={errors.email}>
-                    <input type="email" name="email" value={form.email} onChange={handleChange} placeholder="john@example.com" className={inputClass} />
-                  </InputField>
-                  <InputField label="Phone Number" required error={errors.phone}>
-                    <input type="tel" name="phone" value={form.phone} onChange={handleChange} placeholder="+1 (555) 000-0000" className={inputClass} />
-                  </InputField>
-                  <InputField label="Country" error={errors.country}>
-                    <ThemedSelect name="country" value={form.country} onChange={handleChange} className={selectClass}>
-                      <option value="">Select country...</option>
-                      {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+        <form onSubmit={handleSubmit} noValidate className="grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
+          <div className="space-y-6 lg:col-span-8">
+            <FormStep n={1} title="About you" done={stepsDone[0]}>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <InputField label="First name" name="firstName" required error={errors.firstName}>
+                  <input id="cj-firstName" type="text" name="firstName" autoComplete="given-name" value={form.firstName} onChange={handleChange} placeholder="John" className={inputClass} aria-invalid={!!errors.firstName} />
+                </InputField>
+                <InputField label="Last name" name="lastName" required error={errors.lastName}>
+                  <input id="cj-lastName" type="text" name="lastName" autoComplete="family-name" value={form.lastName} onChange={handleChange} placeholder="Doe" className={inputClass} aria-invalid={!!errors.lastName} />
+                </InputField>
+                <InputField label="Email" name="email" required error={errors.email}>
+                  <input id="cj-email" type="email" name="email" autoComplete="email" value={form.email} onChange={handleChange} placeholder="you@example.com" className={inputClass} aria-invalid={!!errors.email} />
+                </InputField>
+                <InputField label="Phone" name="phone" required error={errors.phone}>
+                  <input id="cj-phone" type="tel" name="phone" autoComplete="tel" value={form.phone} onChange={handleChange} placeholder="+1 (555) 000-0000" className={inputClass} aria-invalid={!!errors.phone} />
+                </InputField>
+                <InputField label="Country" error={errors.country}>
+                  <ThemedSelect name="country" value={form.country} onChange={handleChange} className={selectClass}>
+                    <option value="">Select country</option>
+                    {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </ThemedSelect>
+                </InputField>
+                <InputField label="City" name="city" error={errors.city}>
+                  <input id="cj-city" type="text" name="city" autoComplete="address-level2" value={form.city} onChange={handleChange} placeholder="New York" className={inputClass} />
+                </InputField>
+              </div>
+            </FormStep>
+
+            <FormStep n={2} title="Your jacket" done={stepsDone[1]}>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <InputField label="Jacket type" required error={errors.jacketType}>
+                  <ThemedSelect name="jacketType" value={form.jacketType} onChange={handleChange} className={selectClass}>
+                    <option value="">Select jacket type</option>
+                    {JACKET_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                  </ThemedSelect>
+                </InputField>
+                <InputField label="Made for" error={errors.gender}>
+                  <ThemedSelect name="gender" value={form.gender} onChange={handleChange} className={selectClass}>
+                    <option value="">Select</option>
+                    <option value="Men">Men</option>
+                    <option value="Women">Women</option>
+                    <option value="Unisex">Unisex</option>
+                  </ThemedSelect>
+                </InputField>
+                <InputField label="Leather" required error={errors.preferredLeather}>
+                  <ThemedSelect name="preferredLeather" value={form.preferredLeather} onChange={handleChange} className={selectClass}>
+                    <option value="">Select leather</option>
+                    {LEATHER_TYPES.map(l => <option key={l} value={l}>{l}</option>)}
+                  </ThemedSelect>
+                </InputField>
+                <InputField label="Colour" name="preferredColor" error={errors.preferredColor}>
+                  <input id="cj-preferredColor" type="text" name="preferredColor" value={form.preferredColor} onChange={handleChange} placeholder="e.g. Cognac brown, jet black" className={inputClass} />
+                </InputField>
+                <div className="sm:col-span-2">
+                  <InputField label="Size" error={errors.size}>
+                    <ThemedSelect name="size" value={form.size} onChange={handleChange} className={selectClass}>
+                      <option value="">Select size</option>
+                      {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
                     </ThemedSelect>
-                  </InputField>
-                  <InputField label="City" error={errors.city}>
-                    <input type="text" name="city" value={form.city} onChange={handleChange} placeholder="New York" className={inputClass} />
                   </InputField>
                 </div>
               </div>
+            </FormStep>
 
-              {/* Divider */}
-              <div className="border-t border-border my-8" />
-
-              {/* Section: Jacket Specs */}
-              <div>
-                <h3 className="font-heading text-lg font-black text-foreground mb-6 flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-full bg-primary text-white text-[12px] font-bold flex items-center justify-center">2</span>
-                  Jacket Specifications
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <InputField label="Jacket Type" required error={errors.jacketType}>
-                    <ThemedSelect name="jacketType" value={form.jacketType} onChange={handleChange} className={selectClass}>
-                      <option value="">Select jacket type...</option>
-                      {JACKET_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                    </ThemedSelect>
-                  </InputField>
-                  <InputField label="Gender" error={errors.gender}>
-                    <ThemedSelect name="gender" value={form.gender} onChange={handleChange} className={selectClass}>
-                      <option value="">Select gender...</option>
-                      <option value="Men">Men</option>
-                      <option value="Women">Women</option>
-                      <option value="Unisex">Unisex</option>
-                    </ThemedSelect>
-                  </InputField>
-                  <InputField label="Preferred Leather" required error={errors.preferredLeather}>
-                    <ThemedSelect name="preferredLeather" value={form.preferredLeather} onChange={handleChange} className={selectClass}>
-                      <option value="">Select leather type...</option>
-                      {LEATHER_TYPES.map(l => <option key={l} value={l}>{l}</option>)}
-                    </ThemedSelect>
-                  </InputField>
-                  <InputField label="Preferred Color" error={errors.preferredColor}>
-                    <input type="text" name="preferredColor" value={form.preferredColor} onChange={handleChange} placeholder="e.g. Cognac Brown, Jet Black" className={inputClass} />
-                  </InputField>
-                  <div className="sm:col-span-2">
-                    <InputField label="Size" error={errors.size}>
-                      <ThemedSelect name="size" value={form.size} onChange={handleChange} className={selectClass}>
-                        <option value="">Select size...</option>
-                        {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </ThemedSelect>
-                    </InputField>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Right Column: References, Notes & Submit (Merged into a single Card) */}
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="bg-white rounded-[32px] shadow-xl border border-border p-8 md:p-10 space-y-8 h-full flex flex-col justify-between"
-          >
-            {/* References Card Section */}
-            <div>
-              <h3 className="font-heading text-lg font-black text-foreground mb-2 flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-primary text-white text-[12px] font-bold flex items-center justify-center">3</span>
-                Reference Images
-                <span className="text-[12px] font-normal text-foreground/60">(optional, max 5)</span>
-              </h3>
-              <p className="text-foreground/70 text-[13px] mb-5 leading-relaxed">Upload photos of designs, colors, or styles that inspire you. JPG, PNG, WebP — max 8MB each.</p>
-
-              {/* Upload Area */}
-              <div
+            <FormStep n={3} title="References" optional="Optional, up to 5" done={stepsDone[2]}>
+              <p className="-mt-1 mb-5 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-stone">
+                Photos of a design, a film costume, a colour or a detail you love. A phone photo of a sketch is fine.
+              </p>
+              <button
+                type="button"
                 onClick={() => !uploading && fileInputRef.current?.click()}
-                className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-200 ${uploading ? "border-primary bg-primary/5 cursor-wait" : "border-border hover:border-primary hover:bg-primary/3 cursor-pointer"}`}
+                disabled={uploading || uploadedFiles.length >= 5}
+                className={`flex w-full flex-col items-center gap-3 border border-dashed p-8 text-center transition-colors duration-200 ${uploading ? "cursor-wait border-ink bg-bone" : "border-sand hover:border-ink hover:bg-bone/60"} disabled:cursor-not-allowed`}
               >
-                <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleFileSelect} className="hidden" />
                 {uploading ? (
-                  <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-8 h-8 text-primary animate-spin" />
-                    <p className="text-primary font-medium text-sm">Uploading...</p>
-                  </div>
+                  <>
+                    <Loader2 className="h-6 w-6 animate-spin text-ink" strokeWidth={1.5} />
+                    <span className="font-[family-name:var(--font-ui)] text-[14px] text-ink">Uploading…</span>
+                  </>
                 ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Upload className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-foreground text-sm">Click to upload reference images</p>
-                      <p className="text-foreground/60 text-xs mt-1">or drag and drop here</p>
-                    </div>
-                  </div>
+                  <>
+                    <Upload className="h-6 w-6 text-ink" strokeWidth={1.5} />
+                    <span className="font-[family-name:var(--font-ui)] text-[14px] font-medium text-ink">Add reference images</span>
+                    <span className="font-[family-name:var(--font-ui)] text-[12px] text-stone">JPG, PNG, WebP or GIF, up to 8 MB each</span>
+                  </>
                 )}
-              </div>
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleFileSelect} className="hidden" />
 
-              {/* Uploaded files grid */}
               {uploadedFiles.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
                   {uploadedFiles.map((file, i) => (
-                    <div key={i} className="relative group rounded-xl overflow-hidden bg-muted aspect-square border border-border">
-                      <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
+                    <li key={i} className="relative aspect-square overflow-hidden border border-line bg-bone">
+                      <img src={file.url} alt={file.name} className="h-full w-full object-cover" />
                       <button
                         type="button"
                         onClick={() => removeFile(i)}
-                        className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label={`Remove ${file.name}`}
+                        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center bg-ink/80 text-paper transition-colors hover:bg-ink"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
+            </FormStep>
 
-            {/* Divider */}
-            <div className="border-t border-border" />
+            <FormStep n={4} title="Details" optional="Optional" done={stepsDone[3]}>
+              <InputField label="Anything else we should know?" name="additionalNotes" error={errors.additionalNotes}>
+                <textarea
+                  id="cj-additionalNotes"
+                  name="additionalNotes"
+                  value={form.additionalNotes}
+                  onChange={handleChange}
+                  rows={5}
+                  placeholder="Embroidery, hardware, lining, fit, a deadline, measurements…"
+                  className={`${inputClass} !h-auto min-h-[150px] resize-y py-3.5`}
+                />
+              </InputField>
+              <p className="mt-1.5 text-right font-[family-name:var(--font-ui)] text-[12px] tabular-nums text-stone">
+                {form.additionalNotes.length}/2000
+              </p>
+            </FormStep>
+          </div>
 
-            {/* Notes & Submit Section */}
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-heading text-lg font-black text-foreground mb-6 flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-full bg-primary text-white text-[12px] font-bold flex items-center justify-center">4</span>
-                  Additional Notes
-                </h3>
-                <InputField label="Anything else we should know?" error={errors.additionalNotes}>
-                  <textarea
-                    name="additionalNotes"
-                    value={form.additionalNotes}
-                    onChange={handleChange}
-                    rows={4}
-                    placeholder="Share any additional details about your vision, special requirements, embroidery, hardware preferences, lining details, etc."
-                    className={`${inputClass} resize-none`}
-                  />
-                </InputField>
-                <p className="text-[11px] text-foreground/50 mt-1.5 text-right">
-                  {form.additionalNotes.length}/2000
-                </p>
-              </div>
+          {/* Summary + submit */}
+          <aside className="lg:sticky lg:top-28 lg:col-span-4">
+            <div className="border border-line bg-paper p-6 md:p-8">
+              <p className="pl-eyebrow">Summary</p>
+              <dl className="mt-5 divide-y divide-line border-y border-line">
+                {summary.map(([k, v]) => (
+                  <div key={k} className="flex items-baseline justify-between gap-4 py-3 font-[family-name:var(--font-ui)] text-[14px]">
+                    <dt className="text-stone">{k}</dt>
+                    <dd className={`text-right ${v ? "text-ink" : "text-stone/60"}`}>{v || "—"}</dd>
+                  </div>
+                ))}
+              </dl>
 
-              <div className="border-t border-border pt-6">
+              <ol className="mt-6 space-y-2 font-[family-name:var(--font-ui)] text-[13px] text-ink-soft">
+                <li className="flex gap-3"><span className="tabular-nums text-brass">1</span>We reply within 24 hours with questions and a quote.</li>
+                <li className="flex gap-3"><span className="tabular-nums text-brass">2</span>You approve the design, leather and measurements.</li>
+                <li className="flex gap-3"><span className="tabular-nums text-brass">3</span>We make your jacket by hand and ship it to you.</li>
+              </ol>
+
+              <div className="mt-6">
                 <TurnstileWidget
                   ref={turnstileRef}
                   onVerify={(token) => setTurnstileToken(token)}
                   onExpire={() => setTurnstileToken("")}
                 />
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full flex items-center justify-center gap-3 bg-primary text-white px-10 py-4 font-bold text-[13px] uppercase tracking-widest rounded-lg hover:bg-primary/90 transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed group"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      Submit Inquiry
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                    </>
-                  )}
-                </button>
-                <p className="text-[11px] text-foreground/65 mt-3 leading-relaxed">
-                  By submitting, you agree that we may contact you regarding your inquiry. No payment is required at this stage.
-                </p>
               </div>
+
+              <button type="submit" disabled={submitting} className="pl-btn pl-btn-primary pl-btn-block group mt-4 disabled:cursor-not-allowed disabled:opacity-60">
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                    Sending…
+                  </>
+                ) : (
+                  <>
+                    Send my brief
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.5} />
+                  </>
+                )}
+              </button>
+              <p className="mt-4 font-[family-name:var(--font-ui)] text-[12px] leading-relaxed text-stone">
+                No payment now. By sending, you agree that we may contact you about your inquiry.
+              </p>
             </div>
-          </motion.div>
-          
+          </aside>
         </form>
       </div>
     </section>

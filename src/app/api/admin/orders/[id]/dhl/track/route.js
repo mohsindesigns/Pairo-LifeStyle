@@ -7,10 +7,14 @@ import Order from "@/models/Order";
 import { orderLookupQuery } from "@/lib/orderLookup";
 import { getDhlSettings, trackDhlShipment, DhlError } from "@/lib/dhl/client";
 import { readTrackingResponse } from "@/lib/dhl/payload";
+import { recordCollectionScan } from "@/lib/dhl/pickupTracking";
 
 export const dynamic = "force-dynamic";
 
-/** The DHL scans of the order's shipment, newest first. Also remembered on the order (dhl.lastTrackedAt / lastStatus). */
+/**
+ * The DHL scans of the order's shipment, newest first. Also remembered on the order (dhl.lastTrackedAt / lastStatus), and
+ * on its courier pickup once DHL has the parcel (pickupUpdated).
+ */
 export async function GET(req, { params }) {
   try {
     await dbConnect();
@@ -50,7 +54,14 @@ export async function GET(req, { params }) {
       console.error("[DHL Tracking] could not remember the status:", e?.message || e);
     }
 
-    return NextResponse.json({ success: true, tracking });
+    let pickupUpdated = false;
+    try {
+      pickupUpdated = await recordCollectionScan({ trackingNumber: number, environment, tracking, countryCode: settings.shipper?.countryCode });
+    } catch (e) {
+      console.error("[DHL Tracking] could not update the pickup:", e?.message || e);
+    }
+
+    return NextResponse.json({ success: true, tracking, pickupUpdated });
   } catch (error) {
     console.error("[DHL Tracking Error]", error);
     return NextResponse.json({ error: "The DHL tracking could not be loaded. Please try again." }, { status: 500 });

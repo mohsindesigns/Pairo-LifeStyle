@@ -1,32 +1,43 @@
+// 404: a calm serif line and the few places worth going next.
 import Link from "next/link";
-import { ArrowRight, FileQuestion } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+
+const LINKS = [
+  { href: "/shop", label: "Shop all jackets" },
+  { href: "/custom-jacket", label: "Design a custom jacket" },
+  { href: "/size-chart", label: "Size guide" },
+  { href: "/contact", label: "Contact us" },
+];
 
 export default function NotFound() {
   return (
-    <div className="min-h-[75vh] flex flex-col items-center justify-center bg-white px-4 text-center">
-      <div className="mb-6 p-5 bg-neutral-50 rounded-full text-black border border-black/5">
-        <FileQuestion className="w-16 h-16 stroke-[1.2]" />
+    <main className="bg-paper">
+      <div className="pl-container grid min-h-[70vh] items-center gap-14 py-20 md:grid-cols-12 md:py-28">
+        <div className="md:col-span-7">
+          <p className="pl-eyebrow mb-6">Error 404</p>
+          <h1 className="pl-display-xl max-w-[14ch] text-ink">This page has gone missing.</h1>
+          <p className="mt-7 max-w-[46ch] font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink-soft md:text-[17px]">
+            The link may be old, or the page may have moved. Everything else is right where you left it.
+          </p>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Link href="/" className="pl-btn pl-btn-primary">Back to home</Link>
+            <Link href="/shop" className="pl-btn pl-btn-secondary">Shop the collection</Link>
+          </div>
+        </div>
+        <nav aria-label="Popular pages" className="md:col-span-5">
+          <p className="pl-eyebrow mb-4">You might be looking for</p>
+          <ul className="border-t border-line">
+            {LINKS.map((l) => (
+              <li key={l.href} className="border-b border-line">
+                <Link href={l.href} className="group flex items-center justify-between py-5 font-[family-name:var(--font-display)] text-[24px] leading-tight text-ink">
+                  {l.label}
+                  <ArrowRight className="h-5 w-5 text-stone transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink" strokeWidth={1.5} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
-      
-      <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-neutral-400 mb-2">
-        Error 404
-      </p>
-      
-      <h1 className="text-2xl md:text-3xl font-extrabold uppercase tracking-widest text-black mb-4 heading-font">
-        PAGE NOT FOUND
-      </h1>
-      
-      <p className="text-xs md:text-sm text-neutral-500 max-w-md mb-8 leading-relaxed font-medium">
-        The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.
-      </p>
-      
-      <Link
-        href="/"
-        className="group relative overflow-hidden bg-black text-white px-8 md:px-12 py-3.5 md:py-4 rounded-full font-bold text-[9px] md:text-xs uppercase tracking-[0.3em] shadow-xl transition-all active:scale-95 inline-flex items-center gap-3"
-      >
-        <span>Return to Home</span>
-        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-      </Link>
-    </div>
+    </main>
   );
 }

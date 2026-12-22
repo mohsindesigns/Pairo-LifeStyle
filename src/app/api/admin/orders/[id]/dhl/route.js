@@ -13,6 +13,7 @@ import { getDhlSettings, createDhlShipment, getDhlRates, getProductCustoms, reso
 import {
   buildShipmentRequest,
   customsPreview,
+  goodsValueToShip,
   readShipmentResponse,
   shipmentProblems,
   normalizePackages,
@@ -24,6 +25,7 @@ import {
   PickupError,
   pickupJSON,
   activePickupFor,
+  pickupForOrder,
   bookPickup,
   changePickup,
   cancelPickup,
@@ -66,15 +68,6 @@ function todayInKarachi() {
       .map((p) => [p.type, p.value]),
   );
   return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-/** What the goods still to ship are worth: each line's paid unit price × the units not refunded. */
-function goodsValueToShip(order) {
-  const total = (order?.items || []).reduce((sum, it) => {
-    const units = Math.max(0, (Number(it.quantity) || 0) - (Number(it.refundedQuantity) || 0));
-    return sum + Math.max(0, Number(it.priceAtPurchase) || 0) * units;
-  }, 0);
-  return Math.round(total * 100) / 100;
 }
 
 /** DHL's estimated delivery ("2026-12-14", or a date and time) as a Date; a bare date is kept at noon UTC. */
@@ -125,8 +118,8 @@ export async function GET(req, { params }) {
       products: DHL_PRODUCTS,
       customs,
       shipment: shipmentOf(order),
-      // The courier pickup collecting this order's label, and the settings' defaults for booking one.
-      pickup: pickupJSON(await activePickupFor(order._id)),
+      // The courier pickup collecting (or that collected) this order's label, and the settings' defaults for booking one.
+      pickup: pickupJSON(await pickupForOrder(order)),
       pickupDefaults: settings.pickup,
       today: shipperToday(settings.shipper.countryCode),
     });

@@ -133,23 +133,23 @@ export function useBagShippingRates({ enabled, subtotal, items, setSelectedShipp
 export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeByPromo }) {
   return (
     <div className="space-y-2.5">
-      <label className="flex items-center justify-between gap-3 text-[11px] font-bold text-black/60 uppercase tracking-wider">
+      <label className="flex items-center justify-between gap-3 text-[13px] text-stone">
         <span>Ship to</span>
         <ThemedSelect
           value={bag.country}
           onChange={(e) => bag.setCountry(e.target.value)}
-          className="max-w-[60%] bg-white border border-neutral-300 rounded-[4px] px-2 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-black outline-none focus:border-black"
+          className="max-w-[60%] bg-paper border border-line px-3 py-2 text-[13px] text-ink outline-none focus:border-ink"
         >
           <option value="" disabled>Choose a country</option>
           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </ThemedSelect>
       </label>
-      {bag.status === "loading" && <p className="text-[11px] text-black/50">Checking shipping options…</p>}
+      {bag.status === "loading" && <p className="text-[12px] text-stone">Checking shipping options…</p>}
       {bag.status === "free" && bag.country && (
-        <p className="text-[11px] font-semibold text-black/60" role="status">Free delivery to this country.</p>
+        <p className="text-[12px] text-stone" role="status">Free delivery to this country.</p>
       )}
       {bag.status === "none" && bag.country && (
-        <p className="text-[11px] text-black/50" role="status">Shipping options are shown at checkout.</p>
+        <p className="text-[12px] text-stone" role="status">Shipping options are shown at checkout.</p>
       )}
       {bag.status === "ready" && (
         <fieldset className="space-y-2" aria-label="Shipping method">
@@ -159,20 +159,20 @@ export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeBy
             return (
               <label
                 key={rate.methodId}
-                className={`flex items-center gap-3 rounded-[4px] border bg-white px-3 py-2.5 cursor-pointer transition-colors ${on ? "border-black" : "border-neutral-200 hover:border-neutral-400"}`}
+                className={`flex items-center gap-3 border bg-paper px-3.5 py-3 cursor-pointer transition-colors ${on ? "border-ink" : "border-line hover:border-stone"}`}
               >
                 <input
                   type="radio"
                   name="bag-shipping-method"
                   checked={on}
                   onChange={() => { setSelectedShipping(rate); rememberShippingChoice(rate.methodId); }}
-                  className="accent-black m-0"
+                  className="accent-[#16120f] m-0"
                 />
-                <span className="flex-1 min-w-0 text-[12px] font-semibold text-black">
+                <span className="flex-1 min-w-0 text-[13px] text-ink">
                   {rate.methodName}
-                  {rate.description ? <small className="block text-[11px] font-normal text-black/50">{rate.description}</small> : null}
+                  {rate.description ? <small className="block text-[12px] text-stone">{rate.description}</small> : null}
                 </span>
-                <span className="text-[12px] font-bold text-black font-mono">{free ? "Free" : `$${formatMoney(rate.cost)}`}</span>
+                <span className="text-[13px] text-ink tabular-nums">{free ? "Free" : `$${formatMoney(rate.cost)}`}</span>
               </label>
             );
           })}

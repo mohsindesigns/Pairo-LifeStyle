@@ -1,6 +1,10 @@
 "use client";
 
+// Policy and other text pages: a serif title, then the text in a 68ch reading column (pl-prose). Long pages
+// (4+ headings) get a quiet "On this page" list: a sticky column on desktop, a fold-out on phones.
+import { useMemo } from "react";
 import { sanitizeRichHtml } from "@/lib/sanitize";
+import { displayCase } from "./_shared";
 
 function makeLinksDofollow(html) {
   if (!html) return "";
@@ -19,132 +23,100 @@ function makeLinksDofollow(html) {
   });
 }
 
+const decode = (s) =>
+  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ");
+
+const slugify = (s) =>
+  s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "section";
+
+// Give every <h2> an id (for the contents list) and collect the headings worth listing.
+function withHeadingIds(html) {
+  const toc = [];
+  const used = new Set();
+  const out = html.replace(/<h2(\s[^>]*)?>([\s\S]*?)<\/h2>/gi, (m, attrs = "", inner) => {
+    const text = decode(inner.replace(/<[^>]+>/g, "")).trim();
+    if (!text || /\sid=/i.test(attrs)) return m;
+    let id = slugify(text);
+    while (used.has(id)) id += "-x";
+    used.add(id);
+    if (!/^last updated/i.test(text)) toc.push({ id, text });
+    return `<h2${attrs} id="${id}">${inner}</h2>`;
+  });
+  return { html: out, toc };
+}
+
+const PROSE_EXTRAS = `
+  .pl-rt h1 { font-family: var(--font-display); font-weight: 400; color: var(--color-ink); font-size: 2.2rem; line-height: 1.1; margin: 1.4em 0 0.5em; }
+  .pl-rt h2 { scroll-margin-top: 110px; }
+  .pl-rt h4, .pl-rt h5, .pl-rt h6 { font-family: var(--font-ui); font-weight: 600; color: var(--color-ink); font-size: 15px; margin: 1.4em 0 0.4em; }
+  .pl-rt > *:first-child { margin-top: 0; }
+  .pl-rt ol > li[data-list="bullet"] { list-style-type: disc; }
+  .pl-rt li[data-list="ordered"] { list-style-type: decimal; }
+  .pl-rt blockquote { border-left: 2px solid var(--color-brass); padding: 4px 0 4px 20px; margin: 1.6em 0; font-family: var(--font-display); font-size: 1.35rem; line-height: 1.35; color: var(--color-ink); }
+  .pl-rt hr { border: 0; border-top: 1px solid var(--color-line); margin: 2.2em 0; }
+  .pl-rt em { font-style: italic; }
+  .pl-rt table { width: 100%; border-collapse: collapse; margin: 1.4em 0; font-size: 14px; display: block; overflow-x: auto; }
+  .pl-rt th, .pl-rt td { border-bottom: 1px solid var(--color-line); padding: 10px 12px 10px 0; text-align: left; vertical-align: top; }
+  .pl-rt th { color: var(--color-ink); font-weight: 600; }
+  .pl-rt img { max-width: 100%; height: auto; margin: 1.6em auto; display: block; }
+  .pl-rt img[data-align="left"] { margin: 1.6em auto 1.6em 0; }
+  .pl-rt img[data-align="right"] { margin: 1.6em 0 1.6em auto; }
+  .pl-rt img[data-align="float-left"] { float: left; margin: 0.4em 1.5em 1em 0; display: inline-block; max-width: 50%; }
+  .pl-rt img[data-align="float-right"] { float: right; margin: 0.4em 0 1em 1.5em; display: inline-block; max-width: 50%; }
+  .pl-rt::after { content: ""; display: table; clear: both; }
+`;
+
 export default function RichTextSection({ title = "", content = "", headingLevel = "h1" }) {
+  const { html, toc } = useMemo(
+    () => withHeadingIds(makeLinksDofollow(sanitizeRichHtml(content || ""))),
+    [content]
+  );
   if (!content && !title) return null;
+
+  const HeadingTag = headingLevel;
+  const isTop = headingLevel === "h1";
+  const showToc = toc.length >= 4;
+
+  const tocList = (
+    <ol className="space-y-2.5 font-[family-name:var(--font-ui)] text-[13px] leading-snug">
+      {toc.map((h) => (
+        <li key={h.id}>
+          <a href={`#${h.id}`} className="text-stone transition-colors hover:text-ink">{h.text}</a>
+        </li>
+      ))}
+    </ol>
+  );
 
   return (
     <>
-      <style>{`
-        .rich-text-body h1,
-        .rich-text-body h1 * {
-          font-size: 20px;
-          font-weight: 900;
-          color: var(--primary) !important;
-          margin: 28px 0 12px;
-          line-height: 1.3;
-          text-transform: uppercase;
-          letter-spacing: 0.02em;
-        }
-        .rich-text-body h2,
-        .rich-text-body h2 * {
-          font-size: 15px;
-          font-weight: 900;
-          color: var(--primary) !important;
-          margin: 24px 0 10px;
-          line-height: 1.4;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-        .rich-text-body h3,
-        .rich-text-body h3 * {
-          font-size: 13px;
-          font-weight: 800;
-          color: var(--primary) !important;
-          margin: 18px 0 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-        .rich-text-body p,
-        .rich-text-body p * {
-          font-size: 13px;
-          font-weight: 400;
-          color: #000000 !important;
-          line-height: 1.8;
-          margin-bottom: 12px;
-        }
-        .rich-text-body ul,
-        .rich-text-body ol {
-          padding-left: 22px;
-          margin-bottom: 14px;
-          color: #000000 !important;
-        }
-        .rich-text-body li,
-        .rich-text-body li * {
-          font-size: 13px;
-          font-weight: 400;
-          color: #000000 !important;
-          line-height: 1.8;
-          margin-bottom: 5px;
-        }
-        .rich-text-body ul li { list-style-type: disc; }
-        .rich-text-body ol li { list-style-type: decimal; }
-        .rich-text-body blockquote,
-        .rich-text-body blockquote * {
-          border-left: 3px solid var(--primary);
-          padding: 10px 16px;
-          margin: 18px 0;
-          background: #f8f8f8;
-          font-size: 13px;
-          color: #000000 !important;
-          font-style: italic;
-        }
-        .rich-text-body a,
-        .rich-text-body a * {
-          color: #000000 !important;
-          text-decoration: underline;
-          font-weight: 600;
-        }
-        .rich-text-body strong { font-weight: 700; color: #000000 !important; }
-        .rich-text-body em { font-style: italic; color: #000000 !important; }
-        .rich-text-body u { text-decoration: underline; color: #000000 !important; }
-        .rich-text-body hr {
-          border: none;
-          border-top: 1px solid #e0e0e0;
-          margin: 24px 0;
-        }
-        .rich-text-body img {
-          border-radius: 8px;
-          max-width: 100%;
-        }
-        .rich-text-body img[data-align="center"], .rich-text-body img:not([data-align]) {
-          margin: 1.5rem auto;
-          display: block;
-        }
-        .rich-text-body img[data-align="left"] {
-          margin: 1.5rem auto 1.5rem 0;
-          display: block;
-        }
-        .rich-text-body img[data-align="right"] {
-          margin: 1.5rem 0 1.5rem auto;
-          display: block;
-        }
-        .rich-text-body img[data-align="float-left"] {
-          float: left;
-          margin: 0.5rem 1.5rem 1rem 0;
-          display: inline-block;
-        }
-        .rich-text-body img[data-align="float-right"] {
-          float: right;
-          margin: 0.5rem 0 1rem 1.5rem;
-          display: inline-block;
-        }
-      `}</style>
+      <style>{PROSE_EXTRAS}</style>
+      <section className={`bg-paper ${isTop ? "pt-14 pb-20 md:pt-20 md:pb-28" : "py-16 md:py-24"}`}>
+        <div className="pl-container">
+          {title && (
+            <header className={`border-b border-line ${isTop ? "pb-10 md:pb-14" : "pb-8"} mb-10 md:mb-14`}>
+              <HeadingTag className={`${isTop ? "pl-display-l" : "pl-display-m"} max-w-[20ch] text-ink`}>{displayCase(title)}</HeadingTag>
+            </header>
+          )}
 
-      <section className="py-10 md:py-16 bg-white min-h-[50vh]">
-        <div className="container mx-auto px-2 sm:px-4 md:px-8">
-          <div className="w-full">
-            {(() => {
-              const HeadingTag = headingLevel;
-              return title && (
-                <HeadingTag className="text-[16px] sm:text-[20px] font-black uppercase tracking-[0.06em] text-black mb-8 pb-4 border-b border-black/10">
-                  {title}
-                </HeadingTag>
-              );
-            })()}
+          <div className={showToc ? "grid gap-10 lg:grid-cols-12 lg:gap-14" : ""}>
+            {showToc && (
+              <>
+                <details className="border-y border-line py-4 lg:hidden">
+                  <summary className="cursor-pointer font-[family-name:var(--font-ui)] text-[13px] font-medium text-ink">On this page</summary>
+                  <div className="pt-4">{tocList}</div>
+                </details>
+                <nav aria-label="On this page" className="hidden lg:col-span-3 lg:block">
+                  <div className="sticky top-28">
+                    <p className="pl-eyebrow mb-5">On this page</p>
+                    {tocList}
+                  </div>
+                </nav>
+              </>
+            )}
             {content && (
               <div
-                className="rich-text-body"
-                dangerouslySetInnerHTML={{ __html: makeLinksDofollow(sanitizeRichHtml(content)) }}
+                className={`pl-prose pl-rt text-[16px] ${showToc ? "lg:col-span-9" : ""}`}
+                dangerouslySetInnerHTML={{ __html: html }}
               />
             )}
           </div>

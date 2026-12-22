@@ -4,8 +4,7 @@ import { useState, useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
-  Globe, Share2, Plus, X, Eye, EyeOff,
-  Camera, MessageSquare, Link2, Users, ChevronDown, ChevronUp,
+  Plus, X, Eye, EyeOff, ChevronDown, ChevronUp,
 } from "lucide-react";
 import MediaPickerModal from "@/components/admin/MediaPickerModal";
 import SignupFormsNotice from "@/components/admin/settings/SignupFormsNotice";
@@ -16,6 +15,10 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Postbox, Notice, Skeleton } from "@/components/admin/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import SocialIcon from "@/components/common/SocialIcon";
+import { PaymentMark } from "@/components/common/PaymentMarks";
+import { PAYMENT_MARKS } from "@/lib/paymentMarks";
+import { SOCIAL_PLATFORMS, socialHref, socialLabel, socialRows } from "@/lib/socialLinks";
 
 const generateId = () => Math.random().toString(36).substring(2, 11);
 
@@ -112,16 +115,6 @@ const STORE_CURRENCIES = [
   ['PKR', 'Pakistani Rupee (Rs)'],
 ];
 const CHECKOUT_CURRENCY = 'USD';
-
-/* ── SOCIAL PLATFORMS ─────────────────────────────────────────── */
-const SOCIALS = [
-  { key: 'facebook', label: 'Facebook', Icon: Users },
-  { key: 'instagram', label: 'Instagram', Icon: Camera },
-  { key: 'twitter', label: 'X / Twitter', Icon: MessageSquare },
-  { key: 'linkedin', label: 'LinkedIn', Icon: Link2 },
-  { key: 'youtube', label: 'YouTube', Icon: Share2 },
-  { key: 'tiktok', label: 'TikTok', Icon: Globe },
-];
 
 /* ═══════════════════════════════════════════════════════════════
    TAB: General
@@ -764,6 +757,7 @@ function FooterTab({ config, onChange, dbCategories, dbBlogs, dbPages }) {
     return () => { alive = false; };
   }, []);
   const setFc = (u) => onChange({ ...config, footerConfig: { ...fc, ...u } });
+  const marks = Array.isArray(fc.paymentMarks) ? fc.paymentMarks : PAYMENT_MARKS.map((m) => m.key);
 
   const columns = (fc.footerColumns || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
 
@@ -826,6 +820,35 @@ function FooterTab({ config, onChange, dbCategories, dbBlogs, dbPages }) {
               onMove={(i, dir) => moveColumn(i, dir)}
             />
           ))}
+        </div>
+      </Postbox>
+
+      {/* Payment logos & SSL badge */}
+      <Postbox title="Payment logos and SSL badge">
+        <p className="wp-desc mt-0 mb-2">Shown above the copyright line. Only methods your checkout accepts are listed; none show while card payments are off.</p>
+        <div className="wp-frow items-start">
+          <span className="wp-flabel pt-1">Payment logos</span>
+          <div className="flex flex-wrap gap-x-5 gap-y-3" style={ctrlWrap}>
+            {PAYMENT_MARKS.map((m) => (
+              <label key={m.key} className="wp-check" htmlFor={`footer-pay-${m.key}`}>
+                <input
+                  id={`footer-pay-${m.key}`}
+                  type="checkbox"
+                  checked={marks.includes(m.key)}
+                  onChange={(e) => setFc({ paymentMarks: PAYMENT_MARKS.map((x) => x.key).filter((k) => (k === m.key ? e.target.checked : marks.includes(k))) })}
+                />
+                <span className="inline-flex rounded-[4px] border border-[#dcdcde]" aria-hidden="true"><PaymentMark mark={m} className="h-5 w-8" /></span>
+                {m.label}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="wp-frow">
+          <span className="wp-flabel">SSL badge</span>
+          <label className="wp-check" htmlFor="footer-ssl-badge">
+            <input id="footer-ssl-badge" type="checkbox" checked={fc.showSecureBadge !== false} onChange={(e) => setFc({ showSecureBadge: e.target.checked })} />
+            Show &ldquo;SSL secure checkout&rdquo;
+          </label>
         </div>
       </Postbox>
 
@@ -1012,32 +1035,47 @@ function FooterTab({ config, onChange, dbCategories, dbBlogs, dbPages }) {
    TAB: Social Links
    ═══════════════════════════════════════════════════════════════ */
 function SocialLinksTab({ config, onChange }) {
-  const socialLinks = config.socialLinks || SOCIALS.map(p => ({ platform: p.key, url: '', enabled: false }));
-  const get = (platform) => socialLinks.find(s => s.platform === platform) || { platform, url: '', enabled: false };
-  const set = (platform, u) => {
-    const existing = socialLinks.find(s => s.platform === platform);
-    const updated = existing
-      ? socialLinks.map(s => s.platform === platform ? { ...s, ...u } : s)
-      : [...socialLinks, { platform, url: '', enabled: false, ...u }];
-    onChange({ ...config, socialLinks: updated });
+  const rows = socialRows(config.socialLinks);
+  const save = (next) => onChange({ ...config, socialLinks: next });
+  const set = (i, u) => save(rows.map((r, j) => (j === i ? { ...r, ...u } : r)));
+  // A link typed into an empty row is meant to be shown; clearing it hides the row.
+  const setUrl = (i, url) => set(i, { url, ...(!rows[i].url && url ? { enabled: true } : {}), ...(!url ? { enabled: false } : {}) });
+  const move = (i, by) => {
+    const next = [...rows];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    save(next);
   };
 
   return (
     <Postbox title="Social media profiles">
-      <p className="wp-desc mt-0 mb-2">Enter your social media URLs. Enable them to show in the footer.</p>
-      {SOCIALS.map(({ key, label, Icon }) => {
-        const link = get(key);
+      <p className="wp-desc mt-0 mb-2">Paste your profile links and tick the ones to show in the footer. Use the arrows to change their order.</p>
+      {rows.map((link, i) => {
+        const key = link.platform;
+        const label = socialLabel(key);
+        const bad = !!link.url && !socialHref(key, link.url);
         return (
           <div key={key} className="wp-frow">
             <label className="wp-flabel inline-flex items-center gap-2" htmlFor={`social-${key}-url`}>
-              <Icon className="w-4 h-4 text-[#646970] shrink-0" aria-hidden="true" /> {label}
+              <SocialIcon platform={key} className="w-4 h-4 text-[#646970] shrink-0" /> {label}
             </label>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1" style={ctrlWrap}>
-              <input id={`social-${key}-url`} className="wp-input flex-[1_1_220px] min-w-0 max-w-[420px]" value={link.url} onChange={e => set(key, { url: e.target.value })} placeholder={`https://${key}.com/yourprofile`} />
+              <input
+                id={`social-${key}-url`}
+                className="wp-input flex-[1_1_220px] min-w-0 max-w-[420px]"
+                value={link.url || ''}
+                onChange={e => setUrl(i, e.target.value)}
+                placeholder={SOCIAL_PLATFORMS.find(p => p.key === key)?.placeholder || 'https://'}
+                aria-invalid={bad || undefined}
+              />
               <label className="wp-check whitespace-nowrap" htmlFor={`social-${key}-enabled`}>
-                <input id={`social-${key}-enabled`} type="checkbox" checked={link.enabled || false} onChange={() => set(key, { enabled: !link.enabled })} />
-                <span className={link.enabled ? 'text-[#2f6f1a] font-semibold' : 'wp-muted'}>{link.enabled ? 'Active' : 'Inactive'}</span>
+                <input id={`social-${key}-enabled`} type="checkbox" checked={!!link.enabled} disabled={!link.url} onChange={e => set(i, { enabled: e.target.checked })} />
+                <span className={link.enabled ? 'text-[#2f6f1a] font-semibold' : 'wp-muted'}>{link.enabled ? 'Shown' : 'Hidden'}</span>
               </label>
+              <span className="inline-flex">
+                <button type="button" className={iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${label} up`}><ChevronUp className="w-4 h-4" aria-hidden="true" /></button>
+                <button type="button" className={iconBtn} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${label} down`}><ChevronDown className="w-4 h-4" aria-hidden="true" /></button>
+              </span>
+              {bad && <p className="wp-small m-0 w-full text-[#b32d2e]">This is not a full link, so it won&rsquo;t show. Paste the whole address, like {SOCIAL_PLATFORMS.find(p => p.key === key)?.placeholder || 'https://…'}.</p>}
             </div>
           </div>
         );

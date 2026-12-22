@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Cookie, X, Shield } from "lucide-react";
 import { cookieConsentText } from "@/lib/cookieConsentText";
 
 // The wording comes from Settings > Notices & Consent (`text`, from the root layout).
@@ -12,8 +11,6 @@ export default function CookieConsent({ text: saved }) {
   // Shopper-facing only: never cover the admin or the admin login.
   const pathname = usePathname() || "";
   const isAdminArea = pathname.startsWith("/admin");
-  // On the checkout the full card would cover the form fields and the pay button on a phone, so it is a slim bar there.
-  const isCheckout = pathname.startsWith("/checkout");
 
   useEffect(() => {
     // Check if user has already made a choice
@@ -39,63 +36,35 @@ export default function CookieConsent({ text: saved }) {
 
   if (!isVisible || isAdminArea) return null;
 
-  const slimBar = (
-      <div role="dialog" aria-label="Cookie settings" className={`${isCheckout ? "" : "md:hidden "}fixed bottom-0 inset-x-0 z-[9999] bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-3 py-2 flex items-center gap-2 text-black font-sans`}>
-        <p className="flex-1 min-w-0 text-[12px] leading-snug text-neutral-600 font-medium">{text.shortBody}</p>
-        <button onClick={handleDecline} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider text-neutral-500 border border-neutral-300">{text.declineLabel}</button>
-        <button onClick={handleAccept} className="px-3 py-2 rounded-[4px] text-[11px] font-bold uppercase tracking-wider bg-black text-white">{text.acceptLabel}</button>
-      </div>
-  );
-
-  if (isCheckout) return slimBar;
-
+  // One slim, square bar for every page (on the checkout too: never a card over the form or the pay button).
   return (
-    <>
-    {slimBar}
-    <div className="hidden md:block fixed bottom-6 right-6 left-6 md:left-auto md:max-w-md z-[9999] animate-in fade-in slide-in-from-bottom-5 duration-500">
-      <div className="bg-white border border-black/10 rounded-[4px] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.15)] text-black font-sans flex flex-col gap-4">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[4px] bg-neutral-100 flex items-center justify-center text-black border border-neutral-200 shadow-inner">
-              <Cookie className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
-                {text.title} <Shield className="w-4 h-4 text-black" />
-              </h4>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-bold">{text.subtitle}</p>
-            </div>
-          </div>
-          <button 
-            onClick={handleDecline}
-            className="text-neutral-400 hover:text-black transition-colors p-1 hover:bg-neutral-100 rounded-[4px]"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Description */}
-        <p className="text-[12px] text-neutral-600 leading-relaxed font-medium whitespace-pre-line">{text.body}</p>
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3 pt-2">
+    <div
+      role="dialog"
+      aria-label="Cookie settings"
+      className="fixed inset-x-0 bottom-0 z-[90] border-t border-line bg-paper text-ink font-[family-name:var(--font-ui)] animate-in fade-in slide-in-from-bottom-2 duration-500"
+    >
+      <div className="pl-container flex flex-col gap-3 py-3 md:flex-row md:items-center md:gap-6">
+        <p className="min-w-0 flex-1 text-[12px] leading-snug text-ink-soft md:text-[13px]">
+          <span className="hidden font-medium text-ink md:inline">{text.title}. </span>
+          {text.shortBody}
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
           <button
+            type="button"
             onClick={handleDecline}
-            className="px-4 py-2.5 rounded-[4px] text-[11px] font-bold uppercase tracking-wider text-neutral-500 hover:text-black border border-neutral-300 hover:bg-neutral-50 transition-all duration-200"
+            className="h-10 flex-1 border border-line px-5 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-soft transition-colors hover:border-ink hover:text-ink md:flex-none"
           >
             {text.declineLabel}
           </button>
           <button
+            type="button"
             onClick={handleAccept}
-            className="px-5 py-2.5 rounded-[4px] text-[11px] font-bold uppercase tracking-wider bg-black text-white hover:bg-neutral-900 active:scale-[0.98] transition-all duration-200 shadow-sm"
+            className="h-10 flex-1 border border-ink bg-ink px-5 text-[11px] font-medium uppercase tracking-[0.14em] text-paper transition-colors hover:bg-ink-soft md:flex-none"
           >
             {text.acceptLabel}
           </button>
         </div>
       </div>
     </div>
-    </>
   );
 }

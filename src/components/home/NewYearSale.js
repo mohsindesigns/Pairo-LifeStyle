@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { siteHref } from "./homeUtils";
 
-// Homepage "New Year Sale" section: a full-width wavy band in the theme colour (a lighter wave peeking out behind
-// it, top and bottom), a centred heading, one line of text, a live countdown and one button.
-// The "% off" and the countdown come from the live site-wide automatic coupon (resolved on the server into
-// `liveDiscount`, see src/lib/page-data-resolver.js). Without one it falls back to the section's fallback figure,
-// and with neither it renders nothing, so it never promises a discount shoppers won't get at checkout.
-
-const HEADING_COLOR = "#E9CFA3"; // warm cream-gold, reads on the espresso band
+// Homepage sale band (new_year_sale): a calm ink band with an eyebrow, a serif headline, one line of text, a live
+// countdown and one button. The "% off" and the countdown come from the live site-wide automatic coupon (resolved on
+// the server into `liveDiscount`, see src/lib/page-data-resolver.js). Without one it falls back to the section's
+// fallback figure, and with neither it renders nothing, so it never promises a discount shoppers won't get at checkout.
 
 function useCountdown(endDate) {
   const [left, setLeft] = useState(null); // null until mounted: no server/client mismatch
@@ -24,25 +23,6 @@ function useCountdown(endDate) {
   if (left === null) return null;
   const s = Math.floor(left / 1000);
   return { done: left <= 0, days: Math.floor(s / 86400), hours: Math.floor((s % 86400) / 3600), mins: Math.floor((s % 3600) / 60), secs: s % 60 };
-}
-
-// Two wave layers: a light one behind (offset) and the band colour in front.
-function Waves({ flip = false }) {
-  return (
-    <div aria-hidden="true" className="relative w-full leading-[0]" style={flip ? { transform: "scaleY(-1)" } : undefined}>
-      <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="block w-full h-[56px] sm:h-[80px] md:h-[110px]">
-        <path
-          d="M0,52 C160,10 300,0 430,30 C560,60 640,74 800,56 C960,38 1050,8 1200,18 C1320,26 1390,44 1440,40 L1440,120 L0,120 Z"
-          className="fill-primary"
-          style={{ opacity: 0.28 }}
-        />
-        <path
-          d="M0,64 C120,44 240,30 380,46 C520,62 600,88 760,80 C920,72 1020,40 1170,38 C1300,36 1380,52 1440,58 L1440,120 L0,120 Z"
-          className="fill-primary"
-        />
-      </svg>
-    </div>
-  );
 }
 
 export default function NewYearSale({
@@ -66,44 +46,34 @@ export default function NewYearSale({
   if (!value) return null;
 
   const H = headingLevel === "h1" ? "h1" : "h2";
-  const off = isPercent ? `${value}% Off` : `$${value} Off`;
+  const off = isPercent ? `${value}% off` : `$${value} off`;
   const label = (eyebrow || live?.label || "New Year Sale").trim();
-  const title = heading || `${label}: ${off}`;
-  const text = subheading || "Fresh leather for a fresh start. Your discount is applied automatically at checkout, no code needed.";
+  const title = heading || `${off} every jacket`;
+  const text = subheading || "Applied automatically at checkout, no code needed.";
 
   return (
-    <section className="w-full my-6 md:my-10" aria-label={`${label}, ${off}`}>
-      <Waves />
-      <div className="bg-primary text-white -my-px">
-        <div className="container mx-auto px-6 py-10 md:py-14 flex flex-col items-center text-center">
-          <H className="heading-font font-bold text-3xl sm:text-4xl md:text-5xl leading-tight tracking-tight" style={{ color: HEADING_COLOR }}>
-            {title}
-          </H>
-          <p className="mt-3 md:mt-4 max-w-xl text-sm md:text-base text-white/85 leading-relaxed">{text}</p>
+    <section className="bg-ink text-paper" aria-label={`${label}, ${off}`}>
+      <div className="pl-container pl-section flex flex-col items-center text-center">
+        <p className="pl-eyebrow text-paper/70">{label}</p>
+        <H className="pl-display-l text-paper mt-5 max-w-[18ch]">{title}</H>
+        <p className="pl-body text-paper/75 mt-5 max-w-[52ch]">{text}</p>
 
-          {countdown && !countdown.done && (
-            <div className="mt-7 md:mt-8 flex items-start justify-center gap-2 sm:gap-4" role="timer" aria-label="Time left in the sale">
-              {[["Days", countdown.days], ["Hours", countdown.hours], ["Minutes", countdown.mins], ["Seconds", countdown.secs]].map(([unit, n], i) => (
-                <div key={unit} className="flex items-start gap-2 sm:gap-4">
-                  {i > 0 && <span className="text-2xl md:text-3xl font-bold text-white/70 leading-none pt-1.5 md:pt-2" aria-hidden="true">:</span>}
-                  <div className="min-w-[52px] sm:min-w-[68px]">
-                    <div className="text-3xl sm:text-4xl md:text-[44px] font-bold tabular-nums leading-none">{String(n).padStart(2, "0")}</div>
-                    <div className="mt-2 text-[11px] sm:text-xs text-white/80">{unit}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        {countdown && !countdown.done && (
+          <div className="mt-10 grid grid-cols-4 border-y border-white/15" role="timer" aria-label="Time left in the sale">
+            {[["Days", countdown.days], ["Hours", countdown.hours], ["Minutes", countdown.mins], ["Seconds", countdown.secs]].map(([unit, n], i) => (
+              <div key={unit} className={`px-4 py-5 sm:px-8 ${i > 0 ? "border-l border-white/15" : ""}`}>
+                <div className="font-[family-name:var(--font-display)] text-[34px] sm:text-[44px] leading-none tabular-nums">{String(n).padStart(2, "0")}</div>
+                <div className="mt-2 font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.14em] text-paper/60">{unit}</div>
+              </div>
+            ))}
+          </div>
+        )}
 
-          <Link
-            href={ctaLink || "/shop"}
-            className="mt-8 md:mt-10 inline-flex items-center justify-center rounded-full px-9 h-12 md:h-[52px] text-sm font-bold bg-[#FBF6EE] text-primary shadow-[0_10px_30px_-12px_rgba(0,0,0,0.5)] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-white"
-          >
-            {ctaText || "Shop now"}
-          </Link>
-        </div>
+        <Link href={siteHref(ctaLink)} className="pl-btn pl-btn-light mt-10">
+          {ctaText || "Shop the sale"}
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </div>
-      <Waves flip />
     </section>
   );
 }

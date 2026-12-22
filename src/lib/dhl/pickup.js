@@ -49,6 +49,53 @@ export function shipperToday(shipperCountryCode = "PK", now = new Date()) {
   return `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`;
 }
 
+/** The moment (ms) of a day and time on the shipper's clock. */
+function shipperMoment(date, time, shipperCountryCode) {
+  const offset = UTC_OFFSETS[String(shipperCountryCode || "").toUpperCase()] ?? 0;
+  return Date.parse(`${date}T${time}:00Z`) - offset * 60000;
+}
+
+const MINUTE = 60000;
+const SCAN_GRACE = 60 * MINUTE; // couriers' scans can reach DHL's tracking a while after the collection
+
+/** When (ms) a pickup without any scan counts as missed: an hour after its window closes. */
+export function pickupDeadline(pickup, shipperCountryCode = "PK") {
+  const close = isTime(pickup.closeTime) ? pickup.closeTime : "18:00";
+  const ready = isTime(pickup.readyTime) ? pickup.readyTime : "00:00";
+  return shipperMoment(pickup.date, close > ready ? close : ready, shipperCountryCode) + SCAN_GRACE;
+}
+
+/**
+ * Is it time to ask DHL about this pickup? From its ready time, every half hour; once it is flagged (or only some of
+ * its labels are still without a scan) every three hours.
+ */
+export function pickupCheckDue(pickup, shipperCountryCode = "PK", now = new Date()) {
+  const t = now.getTime();
+  if (t < shipperMoment(pickup.date, isTime(pickup.readyTime) ? pickup.readyTime : "00:00", shipperCountryCode)) return false;
+  const last = pickup.checkStartedAt ? new Date(pickup.checkStartedAt).getTime() : 0;
+  const settled = !!pickup.missedAt || pickup.status === "collected";
+  const deadline = pickupDeadline(pickup, shipperCountryCode);
+  if (!settled && t >= deadline && last < deadline) return true;
+  return t - last >= (settled ? 180 : 30) * MINUTE;
+}
+
+// Tracking lines that say nothing about DHL holding the parcel: label data, a planned or failed collection, and customs
+// paperwork (which can start before the parcel moves).
+const NOT_A_COLLECTION = /information received|\blabel\b|electronic|clearance|customs|pick-?\s?up (is |was |has been )?(request|schedul|arrang|book|attempt|fail|cancel|not\b)|\bnot (yet |been )?(ready|picked|collected|received|available)|unable to|attempted/i;
+
+/** The scan that shows DHL has the parcel: the courier's "picked up" scan, or else its earliest scan. { at, text } or null. */
+export function collectionScan(tracking, now = new Date()) {
+  const scans = (tracking?.events || [])
+    .filter((e) => e.timestamp > 0 && !NOT_A_COLLECTION.test(e.description || ""))
+    .sort((a, b) => a.timestamp - b.timestamp);
+  const scan = scans.find((e) => e.code === "PU") || scans[0];
+  if (!scan) return null;
+  return {
+    at: new Date(Math.min(scan.timestamp, now.getTime())),
+    text: [scan.description || "Scanned by DHL", scan.at.slice(0, 16), scan.location].filter(Boolean).join(", "),
+  };
+}
+
 /**
  * The pickup's planned time as DHL wants it ("2026-12-18T10:00:00 GMT+05:00"): the ready time on that day, or, today
  * after the ready time has passed, a quarter of an hour from now (DHL refuses a time in the past).

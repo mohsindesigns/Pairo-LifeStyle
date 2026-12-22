@@ -69,6 +69,8 @@ export async function getProductsForShop({ categoryId } = {}) {
       if (url && altMap[url]) imageAlts[url] = altMap[url];
     }
     serialized.imageAlts = imageAlts;
-    return serialized;
+    // Nested ObjectIds (attribute values, options...) and Dates must be plain values too, or React
+    // logs "Only plain objects can be passed to Client Components" for every product.
+    return JSON.parse(JSON.stringify(serialized));
   });
 }

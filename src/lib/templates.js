@@ -24,6 +24,8 @@ export const TEMPLATE_REGISTRY = {
       "testimonials",
       "rack_3d",
       "new_year_sale",
+      "craft_story",
+      "made_to_measure",
       "signup_form"
     ],
     defaultSections: [
@@ -33,10 +35,12 @@ export const TEMPLATE_REGISTRY = {
       { type: "product_grid", config: { title: "NEW ARRIVALS", limit: 16 } },
       { type: "feature_marquee", config: {} },
       { type: "product_grid", config: { title: "TOP SELLING", limit: 16 } },
+      { type: "craft_story", config: {} },
+      { type: "made_to_measure", config: {} },
       { type: "banner_feature", config: {} },
       { type: "category_showcase", config: {} },
-      { type: "blog_grid", config: {} },
-      { type: "testimonials", config: {} }
+      { type: "testimonials", config: {} },
+      { type: "blog_grid", config: {} }
     ]
   },
   about: {

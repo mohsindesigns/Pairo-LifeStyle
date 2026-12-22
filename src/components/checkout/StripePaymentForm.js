@@ -114,33 +114,33 @@ export default function StripePaymentForm({ returnUrl, idempotencyKey, onValidat
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {!isReady && (
         <div className="space-y-3">
-          <div className="w-full h-10 bg-neutral-100 animate-pulse rounded-[4px]" />
-          <div className="w-full h-10 bg-neutral-100 animate-pulse rounded-[4px]" />
+          <div className="w-full h-12 bg-bone animate-pulse" />
+          <div className="w-full h-12 bg-bone animate-pulse" />
         </div>
       )}
       <div className={isReady ? "" : "hidden"}>
         <PaymentElement options={PAYMENT_ELEMENT_OPTIONS} onChange={(event) => setMethodType(event?.value?.type || "")} />
       </div>
       {errorMessage && (
-        <p role="alert" className="text-xs text-red-500 font-semibold">{errorMessage}</p>
+        <p role="alert" className="text-[13px] text-[#9b2c2c]">{errorMessage}</p>
       )}
       {securitySlot}
       <button
         type="submit"
         disabled={disabled || !isReady || isSubmitting}
-        className="w-full bg-black text-white hover:bg-neutral-900 py-4 rounded-[4px] text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+        className="pl-btn pl-btn-primary pl-btn-block h-14 disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Processing...</span>
+            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+            <span>Processing…</span>
           </>
         ) : (
           <>
-            <span>Complete Order</span>
+            <span>Pay now</span>
             <ArrowRight className="w-4 h-4" />
           </>
         )}

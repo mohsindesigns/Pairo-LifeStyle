@@ -19,6 +19,14 @@ const nextConfig = {
       },
     ],
   },
+  // Local review only: with UPLOADS_FALLBACK_ORIGIN set (e.g. https://pairolifestyle.com in .env.local), an upload that
+  // isn't on this machine is served from that site, so a copy of the live catalogue shows its photos. afterFiles: after
+  // public/ files, before the [slug] routes that would otherwise catch /uploads/x. Unset = no rewrite.
+  async rewrites() {
+    const origin = process.env.UPLOADS_FALLBACK_ORIGIN;
+    if (!origin || !/^https:\/\/[\w.-]+$/.test(origin)) return [];
+    return { afterFiles: [{ source: "/uploads/:path*", destination: `${origin}/uploads/:path*` }] };
+  },
   async redirects() {
     return [
       {

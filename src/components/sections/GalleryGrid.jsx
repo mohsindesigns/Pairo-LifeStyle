@@ -1,54 +1,36 @@
 "use client";
 
+// Gallery: our work as an even grid of 4:5 photos with their names, opening a detail view that links to the product.
+// Items come from the section config, else /api/gallery/items.
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingBag, X } from "lucide-react";
+import { ArrowRight, ShoppingBag, X } from "lucide-react";
+import { SectionIntro } from "./_shared";
 
-function GalleryCard({ item, index, onClick }) {
+function GalleryCard({ item, onClick }) {
   return (
-    <motion.button
+    <button
       type="button"
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.5, delay: (index % 4) * 0.08 }}
-      className="group block w-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 rounded-[14px] md:rounded-[20px]"
+      className="group block w-full cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
       onClick={onClick}
       aria-label={`View ${item.title || "gallery item"}`}
     >
-      <div className="relative aspect-[4/5] bg-[var(--secondary)] rounded-[14px] md:rounded-[20px] overflow-hidden border border-[var(--border)] shadow-sm group-hover:shadow-lg transition-shadow duration-500">
+      <div className="relative aspect-[4/5] overflow-hidden bg-bone">
         {item.image ? (
-          <Image
-            src={item.image}
-            alt={item.title || "Gallery Item"}
-            fill
-            loading="lazy"
-            sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 280px"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            quality={75}
-          />
+          <img src={item.image} alt={item.title || "Gallery item"} loading="lazy" className="absolute inset-0 h-full w-full object-cover pl-img-zoom" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-muted">
-            <ShoppingBag className="w-10 h-10 text-border" />
+          <div className="flex h-full w-full items-center justify-center">
+            <ShoppingBag className="h-8 w-8 text-sand" strokeWidth={1.5} />
           </div>
         )}
-
-        {/* Hover overlay with the name only */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3 md:p-4">
-          {item.title && (
-            <p
-              style={{ fontFamily: "var(--brand-font)" }}
-              className="font-heading font-black text-white text-sm md:text-base leading-tight line-clamp-2"
-            >
-              {item.title}
-            </p>
-          )}
-        </div>
       </div>
-
-    </motion.button>
+      {item.title && (
+        <p className="mt-3 line-clamp-2 font-[family-name:var(--font-ui)] text-[13px] leading-snug text-ink-soft transition-colors group-hover:text-ink">
+          {item.title}
+        </p>
+      )}
+    </button>
   );
 }
 
@@ -74,167 +56,145 @@ function GalleryDetailModal({ item, onClose }) {
     : "/shop";
 
   return (
-    <div
-      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 md:p-8"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25 }}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/80 p-4 md:p-8"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.title || "Gallery item"}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="relative max-w-4xl w-full bg-white rounded-[20px] md:rounded-[28px] overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-[1.2fr_1fr] h-auto md:h-[min(85vh,560px)] max-h-[92vh] overflow-y-auto md:overflow-hidden"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 12 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="relative grid max-h-[92vh] w-full max-w-5xl grid-cols-1 overflow-y-auto bg-paper md:h-[min(86vh,640px)] md:grid-cols-[1.25fr_1fr] md:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
         <button
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 text-black shadow-md flex items-center justify-center hover:bg-white hover:scale-105 transition-all z-20"
+          className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center bg-paper text-ink transition-colors hover:bg-bone"
         >
-          <X className="w-5 h-5" />
+          <X className="h-5 w-5" strokeWidth={1.5} />
         </button>
 
-        {/* Left Side: Image */}
-        <div className="relative h-[45vh] md:h-full bg-neutral-100 min-h-[240px]">
+        <div className="relative h-[50vh] min-h-[260px] bg-bone md:h-full">
           {item.image ? (
-            <Image
-              src={item.image}
-              alt={item.title || "Gallery Product"}
-              fill
-              sizes="(max-width: 768px) 100vw, 55vw"
-              className="object-contain"
-              priority
-            />
+            <img src={item.image} alt={item.title || "Gallery item"} className="absolute inset-0 h-full w-full object-contain" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <ShoppingBag className="w-16 h-16 text-border" />
+            <div className="flex h-full w-full items-center justify-center">
+              <ShoppingBag className="h-12 w-12 text-sand" strokeWidth={1.5} />
             </div>
           )}
         </div>
 
-        {/* Right Side: Details */}
-        <div className="p-6 md:p-10 flex flex-col justify-between bg-white overflow-hidden h-full">
-          <div className="space-y-4">
-            <span className="text-[9px] font-black uppercase tracking-[3px] text-foreground/45">
-              Gallery Item
-            </span>
-            <h2
-              style={{ fontFamily: "var(--brand-font)" }}
-              className="font-heading font-black text-xl md:text-2xl text-foreground leading-tight tracking-tight"
-            >
-              {item.title}
-            </h2>
+        <div className="flex flex-col justify-between gap-8 p-6 md:p-10">
+          <div>
+            <p className="pl-eyebrow mb-4">From our workshop</p>
+            <h2 className="pl-display-s text-ink">{item.title}</h2>
+            {item.description && (
+              <p className="mt-4 max-h-[30vh] overflow-y-auto font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-ink-soft md:max-h-[260px]">
+                {item.description}
+              </p>
+            )}
+            <p className="mt-4 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-stone">
+              Want one like this, or with your own changes? We make every piece to order.
+            </p>
           </div>
-
-          {/* Bottom: View Product button */}
-          <div className="pt-4 mt-4 border-t border-border flex flex-col gap-4">
-            <Link
-              href={productUrl}
-              onClick={onClose}
-              className="w-full inline-flex items-center justify-center bg-black text-white py-3.5 rounded-xl font-bold text-[11px] uppercase tracking-widest hover:bg-neutral-800 transition-all duration-300 shadow-md active:scale-98"
-            >
-              View Product
+          <div className="flex flex-col gap-3">
+            <Link href={productUrl} onClick={onClose} className="pl-btn pl-btn-primary pl-btn-block">
+              View product <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+            </Link>
+            <Link href="/custom-jacket" onClick={onClose} className="pl-btn pl-btn-secondary pl-btn-block">
+              Make it custom
             </Link>
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }
 
-// Stable reference: a fresh [] default on every render would re-run the loading effect forever.
+// Stable reference: a fresh [] default on every render would re-run the loading effect.
 const NO_ITEMS = [];
 
 export default function GalleryGrid({
-  sectionTitle = "OUR WORK",
-  sectionLabel = "FEATURED PIECES",
-  sectionDescription = "A carefully curated selection of our finest pieces — each one a testament to premium leather craftsmanship.",
+  sectionTitle = "Our work",
+  sectionLabel = "Gallery",
+  sectionDescription = "A selection of pieces from our workshop, each one cut and finished by hand.",
   emptyText = "Gallery coming soon. Check back for our latest work.",
   headingLevel = "h2",
   customItems = NO_ITEMS
 }) {
-  // Start from the items configured in the dashboard so the first paint is already the real content.
+  // The items configured in the dashboard render straight away; without them, the list comes from the API.
   const hasCustom = Array.isArray(customItems) && customItems.length > 0;
-  const [items, setItems] = useState(hasCustom ? customItems : []);
-  const [loading, setLoading] = useState(!hasCustom);
+  const [fetched, setFetched] = useState([]);
+  const [fetching, setFetching] = useState(!hasCustom);
   const [activeItem, setActiveItem] = useState(null);
-  const Heading = headingLevel;
 
   useEffect(() => {
-    if (customItems && customItems.length > 0) {
-      setItems(customItems);
-      setLoading(false);
-    } else {
-      setLoading(true);
-      fetch("/api/gallery/items")
-        .then(r => r.json())
-        .then(data => {
-          if (Array.isArray(data)) setItems(data);
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }
-  }, [customItems]);
+    if (hasCustom) return undefined;
+    let alive = true;
+    fetch("/api/gallery/items")
+      .then(r => r.json())
+      .then(data => {
+        if (alive && Array.isArray(data)) setFetched(data);
+      })
+      .catch(() => {})
+      .finally(() => alive && setFetching(false));
+    return () => { alive = false; };
+  }, [hasCustom]);
+
+  const items = hasCustom ? customItems : fetched;
+  const loading = !hasCustom && fetching;
 
   return (
-    <section className="container mx-auto max-w-6xl px-4 md:px-8 py-10 md:py-16">
-      {/* Section Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6 }}
-        className="text-center mb-14"
-      >
-        <span className="inline-block text-[11px] font-bold uppercase tracking-[4px] text-primary/60 mb-4">
-          {sectionLabel}
-        </span>
-        <Heading className="font-heading text-4xl md:text-5xl font-black text-foreground tracking-tight mb-4">
-          {sectionTitle}
-        </Heading>
-        <p className="text-foreground/60 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-          {sectionDescription}
-        </p>
-      </motion.div>
+    <section className="pl-section bg-paper">
+      <div className="pl-container">
+        <SectionIntro
+          label={sectionLabel}
+          title={sectionTitle}
+          description={sectionDescription}
+          headingLevel={headingLevel}
+          className="mb-12 md:mb-16"
+        />
 
-      {/* Grid */}
-      {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
-          {[0, 1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="rounded-[14px] md:rounded-[20px] overflow-hidden border border-border animate-pulse">
-              <div className="aspect-[4/5] bg-muted" />
-            </div>
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <div className="text-center py-20">
-          <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mx-auto mb-5">
-            <ShoppingBag className="w-9 h-9 text-border" />
+        {loading ? (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-12 lg:grid-cols-4">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => (
+              <div key={i} className="animate-pulse">
+                <div className="aspect-[4/5] bg-bone" />
+                <div className="mt-3 h-3 w-2/3 bg-bone" />
+              </div>
+            ))}
           </div>
-          <p className="text-foreground/40 text-base">{emptyText}</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
-          {items.map((item, index) => (
-            <GalleryCard
-              key={item._id || index}
-              item={item}
-              index={index}
-              onClick={() => setActiveItem(item)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Detail Modal */}
-      <AnimatePresence>
-        {activeItem && (
-          <GalleryDetailModal
-            item={activeItem}
-            onClose={() => setActiveItem(null)}
-          />
+        ) : items.length === 0 ? (
+          <div className="border-t border-line py-20 text-center">
+            <p className="font-[family-name:var(--font-ui)] text-[15px] text-stone">{emptyText}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-12 lg:grid-cols-4">
+            {items.map((item, index) => (
+              <GalleryCard key={item._id || index} item={item} onClick={() => setActiveItem(item)} />
+            ))}
+          </div>
         )}
+
+        <div className="mt-16 flex flex-col items-start justify-between gap-6 border-t border-line pt-10 md:mt-24 md:flex-row md:items-center">
+          <p className="pl-display-s max-w-[24ch] text-ink">Have a piece in mind? We can make it for you.</p>
+          <Link href="/custom-jacket" className="pl-btn pl-btn-primary">
+            Start a custom jacket <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+          </Link>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {activeItem && <GalleryDetailModal item={activeItem} onClose={() => setActiveItem(null)} />}
       </AnimatePresence>
     </section>
   );

@@ -1,101 +1,168 @@
 "use client";
 
+// Size chart: one chart at a time, chosen from a row of tabs (Men's jacket, Women's jacket…), shown large; tap to
+// see it full screen. Charts come from the section config, else /api/size-chart/items.
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Ruler } from "lucide-react";
+import Link from "next/link";
+import { Maximize2, X } from "lucide-react";
+import { SectionIntro } from "./_shared";
 
-// Stable reference: a fresh [] default on every render would re-run the loading effect forever.
+// Stable reference: a fresh [] default on every render would re-run the loading effect.
 const NO_CHARTS = [];
 
 export default function SizeChartDisplay({
-  sectionTitle = "SIZE CHARTS",
-  sectionLabel = "MEASUREMENTS",
-  sectionDescription = "Use these detailed size charts to find your perfect fit.",
+  sectionTitle = "Size charts",
+  sectionLabel = "Measurements",
+  sectionDescription = "Use these size charts to find your fit.",
   headingLevel = "h2",
   customCharts = NO_CHARTS
 }) {
-  // Start from the charts configured in the dashboard so the first paint is already the real content.
+  // The charts configured in the dashboard render straight away; without them, the list comes from the API.
   const hasCustom = Array.isArray(customCharts) && customCharts.length > 0;
-  const [items, setItems] = useState(hasCustom ? customCharts : []);
-  const [loading, setLoading] = useState(!hasCustom);
-  const Heading = headingLevel;
+  const [fetched, setFetched] = useState([]);
+  const [fetching, setFetching] = useState(!hasCustom);
+  const [active, setActive] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
-    if (customCharts && customCharts.length > 0) {
-      setItems(customCharts);
-      setLoading(false);
-    } else {
-      setLoading(true);
-      fetch("/api/size-chart/items")
-        .then(r => r.json())
-        .then(data => {
-          if (Array.isArray(data)) setItems(data);
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }
-  }, [customCharts]);
+    if (hasCustom) return undefined;
+    let alive = true;
+    fetch("/api/size-chart/items")
+      .then(r => r.json())
+      .then(data => {
+        if (alive && Array.isArray(data)) setFetched(data);
+      })
+      .catch(() => {})
+      .finally(() => alive && setFetching(false));
+    return () => { alive = false; };
+  }, [hasCustom]);
+
+  useEffect(() => {
+    if (!zoomed) return undefined;
+    const onKey = (e) => e.key === "Escape" && setZoomed(false);
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [zoomed]);
+
+  const items = (hasCustom ? customCharts : fetched).filter((c) => c?.image);
+  const loading = !hasCustom && fetching;
+  const current = items[Math.min(active, items.length - 1)];
+  const chartName = (c, i) => c?.title || `Chart ${i + 1}`;
 
   return (
-    <section className="container mx-auto px-4 md:px-8 py-10 md:py-16">
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6 }}
-        className="text-center mb-14"
-      >
-        <span className="inline-block text-[11px] font-bold uppercase tracking-[4px] text-primary/60 mb-4">
-          {sectionLabel}
-        </span>
-        <Heading className="font-heading text-4xl md:text-5xl font-black text-foreground tracking-tight mb-4">
-          {sectionTitle}
-        </Heading>
-        <p className="text-foreground/60 text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-          {sectionDescription}
-        </p>
-      </motion.div>
+    <section className="pl-section bg-paper">
+      <div className="pl-container">
+        <SectionIntro
+          label={sectionLabel}
+          title={sectionTitle}
+          description={sectionDescription}
+          headingLevel={headingLevel}
+          className="mb-10 md:mb-14"
+        />
 
-      {/* Charts */}
-      {loading ? (
-        <div className="space-y-10">
-          {[0, 1].map(i => (
-            <div key={i} className="rounded-[24px] border border-border overflow-hidden animate-pulse">
-              <div className="h-12 bg-muted" />
-              <div className="aspect-[16/9] bg-muted/60" />
-            </div>
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <div className="text-center py-20">
-          <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mx-auto mb-5">
-            <Ruler className="w-9 h-9 text-border" />
+        {loading ? (
+          <div className="animate-pulse">
+            <div className="mb-8 h-11 border-b border-line" />
+            <div className="aspect-[16/9] bg-bone" />
           </div>
-          <p className="text-foreground/40 text-base">Size charts coming soon.</p>
-        </div>
-      ) : (
-        <div className="space-y-10">
-          {items.map((item, index) => (
-            <motion.div
-              key={item._id || index}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: index * 0.1 }}
-              className="rounded-[24px] border border-border overflow-hidden shadow-md bg-white"
-            >
-              {/* Chart image */}
-              <div className="relative overflow-hidden">
-                <img
-                  src={item.image}
-                  alt="Size Chart"
-                  className="w-full h-auto"
-                  loading="lazy"
-                />
+        ) : items.length === 0 ? (
+          <div className="border-t border-line py-20 text-center">
+            <p className="font-[family-name:var(--font-ui)] text-[15px] text-stone">Size charts coming soon.</p>
+          </div>
+        ) : (
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+            <div className="lg:col-span-8">
+              {items.length > 1 && (
+                <div role="tablist" aria-label="Size charts" className="-mx-5 mb-8 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-line px-5 md:mx-0 md:px-0">
+                  {items.map((c, i) => {
+                    const on = i === active;
+                    return (
+                      <button
+                        key={c._id || i}
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => setActive(i)}
+                        className={`-mb-px shrink-0 border-b-2 px-4 py-3 font-[family-name:var(--font-ui)] text-[13px] transition-colors first:pl-0 ${on ? "border-ink text-ink" : "border-transparent text-stone hover:text-ink"}`}
+                      >
+                        {chartName(c, i).replace(/\s*size chart$/i, "")}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {current && (
+                <figure role="tabpanel">
+                  <button
+                    type="button"
+                    onClick={() => setZoomed(true)}
+                    className="group relative block w-full border border-line bg-white text-left"
+                    aria-label={`Open ${chartName(current, active)} full screen`}
+                  >
+                    <img src={current.image} alt={chartName(current, active)} className="h-auto w-full" />
+                    <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center bg-paper/90 text-ink opacity-80 transition-opacity group-hover:opacity-100">
+                      <Maximize2 className="h-4 w-4" strokeWidth={1.5} />
+                    </span>
+                  </button>
+                  <figcaption className="mt-3 flex items-baseline justify-between gap-4 font-[family-name:var(--font-ui)] text-[13px] text-stone">
+                    <span className="text-ink">{chartName(current, active)}</span>
+                    {current.description && <span>{current.description}</span>}
+                  </figcaption>
+                </figure>
+              )}
+            </div>
+
+            <aside className="lg:col-span-4">
+              <div className="border-t border-ink pt-6 lg:sticky lg:top-28">
+                <h2 className="font-[family-name:var(--font-display)] text-[26px] leading-tight text-ink">How to measure</h2>
+                <dl className="mt-6 divide-y divide-line border-y border-line font-[family-name:var(--font-ui)] text-[14px]">
+                  {[
+                    ["Chest", "Around the fullest part of the chest, under the arms, tape level."],
+                    ["Waist", "Around your natural waistline, where you would wear a belt."],
+                    ["Sleeve", "From the shoulder seam to the wrist bone, arm relaxed."],
+                    ["Length", "From the base of the collar down to where the jacket should end."],
+                  ].map(([k, v]) => (
+                    <div key={k} className="py-4">
+                      <dt className="font-medium text-ink">{k}</dt>
+                      <dd className="mt-1 leading-relaxed text-ink-soft">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-6 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-ink-soft">
+                  Between two sizes? Take the larger for a jacket worn over layers. Or have one made to your measurements.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link href="/custom-jacket" className="pl-btn pl-btn-primary">Made to measure</Link>
+                  <Link href="/contact" className="pl-btn pl-btn-secondary">Ask us</Link>
+                </div>
               </div>
-            </motion.div>
-          ))}
+            </aside>
+          </div>
+        )}
+      </div>
+
+      {zoomed && current && (
+        <div
+          className="fixed inset-0 z-[100] overflow-auto bg-ink/90 p-4 md:p-10"
+          role="dialog"
+          aria-modal="true"
+          aria-label={chartName(current, active)}
+          onClick={() => setZoomed(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setZoomed(false)}
+            aria-label="Close"
+            className="fixed right-4 top-4 z-10 flex h-10 w-10 items-center justify-center bg-paper text-ink hover:bg-bone"
+          >
+            <X className="h-5 w-5" strokeWidth={1.5} />
+          </button>
+          <img src={current.image} alt={chartName(current, active)} className="mx-auto h-auto w-full max-w-[1400px] bg-white" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
     </section>

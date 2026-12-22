@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -29,12 +29,12 @@ function OfferNotices({ notices, compact, className }) {
     <div
       role="status"
       aria-live="polite"
-      className={`rounded-[var(--radius,12px)] border border-black/10 bg-black/[0.03] text-foreground ${compact ? "px-3 py-2.5" : "px-4 py-3"} ${className}`}
+      className={`border border-line bg-bone/60 font-[family-name:var(--font-ui)] text-ink ${compact ? "px-3 py-2.5" : "px-4 py-3"} ${className}`}
     >
       <ul className="space-y-1">
         {notices.map((n) => (
-          <li key={n.key || n.message} className={`flex items-start gap-2 text-foreground/80 leading-snug ${compact ? "text-[11px]" : "text-[13px]"}`}>
-            <Info className={`shrink-0 mt-0.5 text-foreground/50 ${compact ? "w-3.5 h-3.5" : "w-4 h-4"}`} aria-hidden="true" />
+          <li key={n.key || n.message} className={`flex items-start gap-2 text-ink-soft leading-snug ${compact ? "text-[12px]" : "text-[13px]"}`}>
+            <Info className={`shrink-0 mt-0.5 text-stone ${compact ? "w-3.5 h-3.5" : "w-4 h-4"}`} strokeWidth={1.5} aria-hidden="true" />
             <span>{n.message}</span>
           </li>
         ))}
@@ -73,17 +73,10 @@ function SaleBox({ compact, className }) {
     <div
       role="status"
       aria-live="polite"
-      className={`relative overflow-hidden rounded-[var(--radius,12px)] border border-primary/20 bg-primary/[0.06] text-foreground ${compact ? "px-3 py-2.5" : "px-4 py-3.5"} ${className}`}
+      className={`border-l-2 border-brass bg-bone/60 font-[family-name:var(--font-ui)] text-ink ${compact ? "px-3 py-2.5" : "px-4 py-3.5"} ${className}`}
     >
-      <div className="flex items-start gap-3">
-        <span className={`shrink-0 inline-flex items-center justify-center rounded-full bg-primary text-white ${compact ? "w-7 h-7" : "w-9 h-9"}`}>
-          <Sparkles className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className={`font-bold uppercase tracking-[0.12em] text-primary ${compact ? "text-[11px]" : "text-[12px]"}`}>{title}</p>
-          <p className={`text-foreground/70 leading-snug ${compact ? "text-[11px] mt-0.5" : "text-[13px] mt-1"}`}>{detail}</p>
-        </div>
-      </div>
+      <p className={`font-medium uppercase tracking-[0.14em] text-brass ${compact ? "text-[11px]" : "text-[12px]"}`}>{title}</p>
+      <p className={`text-ink-soft leading-snug ${compact ? "text-[12px] mt-0.5" : "text-[13px] mt-1"}`}>{detail}</p>
     </div>
   );
 }

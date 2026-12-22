@@ -1,77 +1,41 @@
-"use client";
-
-import { motion } from "framer-motion";
-import Image from "next/image";
+// About: the philosophy block — a tall photo beside the story, then the craft points as numbered notes.
+import { displayCase } from "./_shared";
 
 export default function StorySection({
-  label = "THE JOURNEY",
-  title = "DEFINING A NEW STANDARDS OF QUALITY",
+  label = "The journey",
+  title = "Defining a new standard of quality",
   description = "Pairo was born from a simple observation: the world didn't need more products; it needed better ones. We focus on the intersection of intentional design and uncompromising quality.",
   image = "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&q=80",
   features = [
-    { title: "Pure Materials", desc: "We source only the finest sustainable materials from certified global partners." },
-    { title: "Master Craft", desc: "Every piece is overseen by master artisans with decades of experience." }
-  ]
+    { title: "Pure materials", desc: "We source only the finest materials from certified partners." },
+    { title: "Master craft", desc: "Every piece is overseen by artisans with decades of experience." },
+  ],
+  headingLevel = "h2",
 }) {
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.2 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { y: 30, opacity: 0 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
-    }
-  };
-
+  const Heading = headingLevel;
   return (
-    <section className="container mx-auto px-2 sm:px-4 md:px-8 py-12 md:py-16">
-      <div className="bg-background border border-border rounded-[32px] md:rounded-[40px] shadow-sm overflow-hidden py-16 md:py-24 px-6 md:px-16">
-        <div className="grid lg:grid-cols-2 gap-20 items-center">
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={containerVariants}
-            className="space-y-10"
-          >
-            <motion.div variants={itemVariants} className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="h-[1.5px] w-8 bg-foreground/30" />
-                <span className="text-foreground/90 text-[10px] md:text-xs font-bold tracking-[0.3em] uppercase">{label}</span>
-              </div>
-              <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold heading-font tracking-tighter text-foreground uppercase leading-[1.05] max-w-[15ch] md:max-w-none">
-                {title}
-              </h2>
-            </motion.div>
-            <motion.p variants={itemVariants} className="text-foreground/90 text-lg md:text-xl max-w-xl leading-relaxed font-sans">
-              {description}
-            </motion.p>
-            <motion.div variants={itemVariants} className="grid sm:grid-cols-2 gap-8 pt-6">
-              {features.map((feature, i) => (
-                <div key={i} className="p-8 rounded-3xl bg-secondary border border-border space-y-4 hover:bg-primary transition-all duration-500 group">
-                  <h3 className="text-lg font-bold uppercase tracking-tight text-primary group-hover:text-white transition-colors duration-500">{feature.title}</h3>
-                  <p className="text-sm text-foreground group-hover:text-white/95 leading-relaxed transition-colors duration-500">{feature.desc}</p>
-                </div>
+    <section className="pl-section bg-paper">
+      <div className="pl-container grid items-center gap-12 lg:grid-cols-12 lg:gap-20">
+        <div className="relative aspect-[4/5] overflow-hidden bg-bone lg:col-span-6">
+          {image && <img src={image} alt={displayCase(title)} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+        </div>
+        <div className="lg:col-span-6 lg:max-w-[560px]">
+          {label && <p className="pl-eyebrow mb-5">{label}</p>}
+          <Heading className="pl-display-l text-ink">{displayCase(title)}</Heading>
+          {description && <p className="mt-7 font-[family-name:var(--font-ui)] text-[16px] md:text-[17px] leading-relaxed text-ink-soft">{description}</p>}
+          {features?.length > 0 && (
+            <ol className="mt-12 border-t border-line">
+              {features.map((f, i) => (
+                <li key={i} className="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-7">
+                  <span className="font-[family-name:var(--font-display)] text-[22px] leading-none text-brass">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h3 className="font-[family-name:var(--font-ui)] text-[13px] font-medium uppercase tracking-[0.14em] text-ink">{displayCase(f.title)}</h3>
+                    {f.desc && <p className="mt-2.5 font-[family-name:var(--font-ui)] text-[15px] leading-relaxed text-ink-soft">{f.desc}</p>}
+                  </div>
+                </li>
               ))}
-            </motion.div>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 1 }}
-            className="relative aspect-square rounded-[40px] overflow-hidden shadow-2xl"
-          >
-            <Image src={image} alt={title} fill className="object-cover" />
-          </motion.div>
+            </ol>
+          )}
         </div>
       </div>
     </section>

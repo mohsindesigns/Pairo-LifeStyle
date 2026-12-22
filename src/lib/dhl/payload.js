@@ -102,6 +102,24 @@ export function normalizePackages(packages) {
 /** The units of an order line still being shipped: its quantity minus the units refunded. */
 const unitsToShip = (it) => Math.max(0, (Number(it?.quantity) || 0) - (Number(it?.refundedQuantity) || 0));
 
+/**
+ * What the customer paid for the goods still to ship: each line's price × the units not refunded, minus their share of
+ * the order's discounts (sale or coupon, and referral). Same split as a refund's (src/lib/refunds/calc.js). No shipping
+ * or tax. This is the declared customs value unless staff enter another.
+ */
+export function goodsValueToShip(order) {
+  const items = order?.items || [];
+  const fin = order?.financials || {};
+  const price = (it) => Math.max(0, Number(it?.priceAtPurchase) || 0);
+  const goods = items.reduce((s, it) => s + price(it) * unitsToShip(it), 0);
+  const subtotal = Number(fin.subtotal) > 0
+    ? Number(fin.subtotal)
+    : items.reduce((s, it) => s + price(it) * (Number(it?.quantity) || 0), 0);
+  const discounts = Math.max(0, Number(fin.discountTotal) || 0) + Math.max(0, Number(fin.affiliateDiscountAmount) || 0);
+  const share = subtotal > 0 ? goods / subtotal : 0;
+  return Math.max(0, round(goods - discounts * share, 2));
+}
+
 /** An order line as the customs invoice names it: the product's customs description, else its name and variant. */
 function customsName(it, customs, fallbackDescription) {
   return clip(customs.description || [it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || fallbackDescription || "Apparel", 512);
@@ -129,8 +147,8 @@ export function customsPreview(order, store, productCustoms) {
 }
 
 /**
- * The customs lines for an order: one per order line still being shipped (quantity minus refunded), priced at what
- * was paid per unit. With `declaredValue` the unit prices are scaled so the lines add up to exactly that amount
+ * The customs lines for an order: one per order line still being shipped (quantity minus refunded). The unit prices
+ * are scaled so the lines add up to exactly `declaredValue`, else to what was paid after discounts (goodsValueToShip)
  * (DHL checks that the declared value and the lines agree). Gross weight is shared out by quantity.
  * Each line carries its product's HS code, customs description and country of manufacture (`productCustoms`: product
  * id → Product.customs), falling back to the store's `hsCode` / `manufacturerCountry` where the product has none.
@@ -152,7 +170,7 @@ export function buildCustomsLines(order, { totalWeight, declaredValue, hsCode, m
   if (lines.length === 0) throw new Error("This order has nothing left to ship.");
 
   const goodsValue = round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), 2);
-  const target = declaredValue != null && declaredValue !== "" ? round(declaredValue, 2) : goodsValue;
+  const target = declaredValue != null && declaredValue !== "" ? round(declaredValue, 2) : goodsValueToShip(order);
   if (!(target > 0)) throw new Error("Enter the declared customs value: the items on this order add up to 0.");
   if (goodsValue > 0 && target !== goodsValue) {
     const factor = target / goodsValue;
@@ -378,7 +396,9 @@ export function buildShipmentRequest({ settings, order, receiverCountryCode, pac
       invoice: { number: reference || "INVOICE", date: invoiceDate },
       exportReason: "sale",
     };
-    imageOptions.push({ typeCode: "invoice", isRequested: true, invoiceType: "commercial" });
+    // The landscape layout: the same invoice as DHL's default, with room for a dotted HS code on one line. DHL prints
+    // "OB:" (outbound, the export code) before the code itself.
+    imageOptions.push({ typeCode: "invoice", isRequested: true, invoiceType: "commercial", templateName: "COMMERCIAL_INVOICE_L_10" });
   }
 
   return {

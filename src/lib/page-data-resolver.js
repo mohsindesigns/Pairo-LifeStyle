@@ -232,6 +232,36 @@ export async function resolvePageSections(sections) {
          config.liveDiscount = live ? JSON.parse(JSON.stringify(live)) : null;
       }
 
+      // Testimonials from real customers (source "reviews"): approved 5-star reviews with a real comment, featured
+      // first, then newest. Only a first name and initial and the product name leave the server.
+      if (section.type === 'testimonials' && config.source === 'reviews') {
+        const Review = (await import("@/models/Review")).default;
+        const limit = Math.min(Math.max(Number(config.limit) || 8, 1), 12);
+        const base = {
+          status: 'Approved', rating: 5, isDeleted: { $ne: true }, shadowBanned: { $ne: true },
+          $expr: { $gt: [{ $strLenCP: { $ifNull: ['$comment', ''] } }, 60] },
+        };
+        // Reviews of published jackets and coats first (this is a leather store), then any others to fill up.
+        const outerwearIds = await Product.find({
+          isDeleted: { $ne: true }, status: 'Published',
+          name: { $regex: 'jacket|coat|leather|shearling|blazer', $options: 'i', $not: /santa|claus|christmas|grinch/i },
+        }).distinct('_id');
+        const findReviews = (extra, n) => Review.find({ ...base, ...extra }).sort({ isFeatured: -1, createdAt: -1 }).limit(n)
+          .populate({ path: 'productId', select: 'name slug isDeleted status' })
+          .select('customerName comment rating productId').lean();
+        let rows = await findReviews({ productId: { $in: outerwearIds } }, limit);
+        if (rows.length < limit) rows = rows.concat(await findReviews({ productId: { $nin: outerwearIds } }, limit - rows.length));
+        const shortName = (n = '') => {
+          const [first, last] = String(n).trim().split(/\s+/);
+          return first ? `${first}${last ? ` ${last[0].toUpperCase()}.` : ''}` : 'Customer';
+        };
+        const reviews = rows.map((r) => {
+          const p = r.productId && !r.productId.isDeleted && r.productId.status === 'Published' ? r.productId : null;
+          return { name: shortName(r.customerName), text: r.comment.trim(), rating: r.rating, productName: p?.name || '', productHref: p?.slug ? `/product/${p.slug}` : '' };
+        });
+        if (reviews.length) config.reviews = reviews;
+      }
+
       // Resolve Category Showcase Data
       if (section.type === 'category_showcase') {
         let categories = [];

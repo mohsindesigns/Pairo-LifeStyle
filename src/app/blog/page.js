@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import dbConnect from "@/lib/db";
 import Blog from "@/models/Blog";
 import { resolveSEOMetadata, escapeJsonLd } from "@/lib/seo-resolver";
@@ -21,57 +21,47 @@ export async function generateMetadata() {
   return metadata;
 }
 
-// ── Blog Card ──────────────────────────────────────────────────────────────
+// ── Cards ──────────────────────────────────────────────────────────────────
+const Meta = ({ post, light = false }) => {
+  const showCategory = post.category && post.category.trim() && post.category.toLowerCase() !== "uncategorized";
+  return (
+    <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 font-[family-name:var(--font-ui)] text-[12px] ${light ? "text-paper/75" : "text-stone"}`}>
+      {showCategory && <span className="uppercase tracking-[0.14em] text-[11px]">{post.category}</span>}
+      {showCategory && <span aria-hidden="true">·</span>}
+      <time dateTime={post.iso}>{post.date}</time>
+    </p>
+  );
+};
+
+// The newest story: a large photo with the title beside it.
+const LeadStory = ({ post }) => (
+  <Link href={`/blog/${post.slug}`} className="group grid items-center gap-8 md:grid-cols-12 md:gap-12">
+    <div className="relative aspect-[4/3] overflow-hidden bg-bone md:col-span-7">
+      {post.image && <img src={post.image} alt={post.title} className="absolute inset-0 h-full w-full object-cover pl-img-zoom" fetchPriority="high" />}
+    </div>
+    <div className="md:col-span-5">
+      <p className="pl-eyebrow mb-5">Latest story</p>
+      <h2 className="pl-display-l text-ink transition-colors group-hover:text-ink-soft">{post.title}</h2>
+      {post.excerpt && <p className="mt-6 line-clamp-4 font-[family-name:var(--font-ui)] text-[16px] leading-relaxed text-ink-soft">{post.excerpt}</p>}
+      <div className="mt-6"><Meta post={post} /></div>
+      <span className="pl-link mt-8 inline-flex items-center gap-2 font-[family-name:var(--font-ui)] text-[13px] font-medium text-ink">
+        Read the story <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.5} />
+      </span>
+    </div>
+  </Link>
+);
+
 const BlogCard = ({ post }) => (
-  <Link href={`/blog/${post.slug}`} className="group block h-full">
-    <article className="h-full flex flex-col bg-white border border-neutral-100 overflow-hidden hover:shadow-[0_4px_24px_rgba(0,0,0,0.08)] transition-shadow duration-300">
-      {/* Thumbnail */}
-      <div className="relative overflow-hidden shrink-0">
-        {post.image ? (
-          <img
-            src={post.image}
-            alt={post.title}
-            className="block w-full h-auto transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-neutral-100 to-neutral-200" />
-        )}
+  <Link href={`/blog/${post.slug}`} className="group block">
+    <article>
+      <div className="relative aspect-[3/2] overflow-hidden bg-bone">
+        {post.image && <img src={post.image} alt={post.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover pl-img-zoom" />}
       </div>
-
-      {/* Body */}
-      <div className="flex flex-col flex-1 p-5 gap-3">
-        {/* Meta */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {post.category && post.category.trim() && post.category.toLowerCase() !== "uncategorized" && (
-            <>
-              <span className="text-[9px] font-black tracking-[0.22em] uppercase text-neutral-400">
-                {post.category}
-              </span>
-              <span className="w-1 h-1 rounded-full bg-neutral-200 shrink-0" />
-            </>
-          )}
-          <span className="text-[9px] font-semibold tracking-wider text-neutral-400">
-            {post.date}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h3
-          style={{ fontFamily: "var(--brand-font)" }}
-          className="text-[15px] font-bold uppercase tracking-tight text-black leading-snug group-hover:text-neutral-600 transition-colors"
-        >
-          {post.title}
-        </h3>
-
-        {/* Spacer + Read more */}
-        <div className="mt-auto pt-4 border-t border-neutral-100 flex items-center justify-between">
-          <span className="text-[10px] font-bold tracking-[0.15em] text-black uppercase">
-            Read More
-          </span>
-          <ArrowUpRight className="w-4 h-4 text-black/30 group-hover:text-black group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-200" />
-        </div>
-      </div>
+      <div className="mt-5"><Meta post={post} /></div>
+      <h3 className="mt-3 font-[family-name:var(--font-display)] text-[24px] leading-[1.15] text-ink transition-colors group-hover:text-ink-soft md:text-[26px]">
+        {post.title}
+      </h3>
+      {post.excerpt && <p className="mt-3 line-clamp-2 font-[family-name:var(--font-ui)] text-[14px] leading-relaxed text-ink-soft">{post.excerpt}</p>}
     </article>
   </Link>
 );
@@ -87,23 +77,26 @@ export default async function BlogArchive() {
     Page.findOne({ slug: "blog", status: "Published", isDeleted: { $ne: true } }).lean()
   ]);
 
-  const posts = dbBlogs.map(b => ({
-    id: b._id.toString(),
-    title: b.title,
-    slug: b.slug,
-    image: b.image,
-    category: b.category,
-    date: new Date(b.publishedAt || b.createdAt).toLocaleDateString("en-US", {
-      month: "long", day: "numeric", year: "numeric"
-    })
-  }));
+  const posts = dbBlogs.map(b => {
+    const when = new Date(b.publishedAt || b.createdAt);
+    return {
+      id: b._id.toString(),
+      title: b.title,
+      slug: b.slug,
+      image: b.image,
+      category: b.category,
+      excerpt: (b.excerpt || b.seo?.description || "").trim(),
+      iso: when.toISOString(),
+      date: when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    };
+  });
+  const [lead, ...rest] = posts;
 
   // Hero config from admin page builder
   const heroSection = page?.sections?.find(s => s.type === "blog_hero");
-  const badge       = heroSection?.config?.badge        || "Pairo Archive & Journal";
-  const heading     = heroSection?.config?.heading      || "Editorial Stories";
+  const badge       = heroSection?.config?.badge        || "The journal";
+  const heading     = heroSection?.config?.heading      || "Stories from the workshop";
   const subheading  = heroSection?.config?.subheading   || "";
-  const editionLabel = heroSection?.config?.editionLabel || "VOLUME 2026 // EDITION 0.1";
 
   const { structuredData } = await resolveSEOMetadata({
     entity: page || {},
@@ -114,7 +107,7 @@ export default async function BlogArchive() {
   });
 
   return (
-    <div className="bg-[#FAFAF9] min-h-screen text-black">
+    <div className="min-h-screen bg-paper text-ink">
       {structuredData && (
         <script
           type="application/ld+json"
@@ -122,64 +115,44 @@ export default async function BlogArchive() {
         />
       )}
 
-      {/* ── Hero Header ─────────────────────────────────── */}
-      <section className="pt-14 pb-8 border-b border-black/[0.06] bg-white">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2 max-w-2xl">
-              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-400">
-                {badge}
-              </p>
-              <h1
-                style={{ fontFamily: "var(--brand-font)" }}
-                className="text-[28px] md:text-[40px] font-bold tracking-tight text-black leading-none"
-              >
-                {heading}
-              </h1>
-              {subheading && (
-                <p className="text-[13px] text-neutral-500 leading-relaxed max-w-lg pt-1">
-                  {subheading}
-                </p>
-              )}
-            </div>
-            <span className="text-[9px] font-bold tracking-[0.2em] text-neutral-300 uppercase shrink-0">
-              {editionLabel}
-            </span>
+      {/* ── Header ──────────────────────────────────────── */}
+      <header className="pl-container pt-14 pb-12 md:pt-20 md:pb-16">
+        <div className="flex flex-col gap-6 border-b border-line pb-10 md:flex-row md:items-end md:justify-between md:pb-14">
+          <div className="max-w-2xl">
+            <p className="pl-eyebrow mb-5">{badge}</p>
+            <h1 className="pl-display-xl text-ink">{heading}</h1>
           </div>
+          {subheading && <p className="max-w-[44ch] font-[family-name:var(--font-ui)] text-[15px] leading-relaxed text-ink-soft md:text-right">{subheading}</p>}
         </div>
-      </section>
+      </header>
 
-      {/* ── Card Grid ───────────────────────────────────── */}
-      <section className="py-10 md:py-14">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8">
-          {posts.length === 0 ? (
-            <div className="text-center py-20 border border-black/[0.05] bg-white">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-neutral-400">
-                No stories published yet.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {posts.map(post => (
-                <BlogCard key={post.id} post={post} />
-              ))}
-            </div>
-          )}
-        </div>
+      {/* ── Stories ─────────────────────────────────────── */}
+      <section className="pl-container pb-24 md:pb-32">
+        {posts.length === 0 ? (
+          <p className="border-t border-line py-20 text-center font-[family-name:var(--font-ui)] text-[15px] text-stone">
+            No stories published yet.
+          </p>
+        ) : (
+          <>
+            <LeadStory post={lead} />
+            {rest.length > 0 && (
+              <div className="mt-20 grid grid-cols-1 gap-x-8 gap-y-14 border-t border-line pt-14 sm:grid-cols-2 md:mt-28 md:pt-20 lg:grid-cols-3">
+                {rest.map(post => (
+                  <BlogCard key={post.id} post={post} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {/* ── Newsletter ──────────────────────────────────── */}
-      <section className="py-14 md:py-20 bg-black border-t border-white/5">
-        <div className="container mx-auto px-4 sm:px-6 md:px-8 text-center max-w-xl">
-          <span className="text-neutral-500 text-[9px] font-bold uppercase tracking-[0.3em] mb-4 block">
-            THE ELITE LIST
-          </span>
-          <h2
-            style={{ fontFamily: "var(--brand-font)" }}
-            className="text-xl md:text-[28px] font-bold tracking-tight text-white uppercase mb-8 leading-tight"
-          >
-            Subscribe to receive <br /> exclusive archive previews.
-          </h2>
+      <section className="bg-ink text-paper">
+        <div className="pl-container grid gap-10 py-20 md:grid-cols-2 md:items-end md:py-28">
+          <div>
+            <p className="pl-eyebrow mb-5 !text-paper/60">The letter</p>
+            <h2 className="pl-display-m max-w-[18ch] text-paper">New stories and first look at new pieces, by email.</h2>
+          </div>
           <BlogNewsletterForm dark />
         </div>
       </section>

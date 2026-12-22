@@ -1,144 +1,122 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+// Homepage hero (hero_slider): full-bleed campaign image, one serif line bottom-left, one button. With more than one
+// slide the images cross-fade every 7 s; quiet numbered lines bottom-right switch slides (docs/revamp/design-system.md).
+import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
-import MarqueeSection from "./MarqueeSection";
+import { ArrowRight } from "lucide-react";
 import { useSiteData } from "@/context/SiteContext";
+import { siteHref, imageSrc } from "./homeUtils";
 
+const SLIDE_MS = 7000;
 
 export default function Hero({
   slides: propSlides,
   brand: propBrand,
   labels: propLabels,
-  marqueeItems: propMarqueeItems,
   badge: propBadge,
-  headingLevel = "h1"
+  headingLevel = "h1",
 }) {
   const siteData = useSiteData();
+  const slides = (propSlides || siteData?.hero?.slides || []).filter((s) => s && (s.image || s.mobileImage));
+  const fallbackBadge = propBadge || siteData?.hero?.badge || propBrand?.tagline || "";
+  const labels = propLabels || siteData?.hero?.labels || {};
 
-  // Use props if available (Page Builder mode), otherwise fallback to SiteContext (Legacy mode)
-  const heroData = {
-    hero: {
-      slides: propSlides || siteData?.hero?.slides || [],
-      labels: propLabels || siteData?.hero?.labels || { viewCollection: "View Collection" },
-      marqueeItems: propMarqueeItems || siteData?.hero?.marqueeItems || [],
-      badge: propBadge || siteData?.hero?.badge || ""
-    },
-    brand: propBrand || siteData?.brand || { tagline: "Premium Shearling" }
-  };
+  const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = slides.length;
 
-  const { hero, brand } = heroData;
-
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [direction, setDirection] = useState(0);
-
-  const nextSlide = () => {
-    if (!hero.slides.length || hero.slides.length <= 1) return;
-    setDirection(1);
-    setCurrentSlide((prev) => (prev + 1) % hero.slides.length);
-  };
-
-  const prevSlide = () => {
-    if (!hero.slides.length || hero.slides.length <= 1) return;
-    setDirection(-1);
-    setCurrentSlide((prev) => (prev === 0 ? hero.slides.length - 1 : prev - 1));
-  };
+  const go = useCallback((i) => setCurrent(((i % count) + count) % count), [count]);
 
   useEffect(() => {
-    if (!hero.slides.length || hero.slides.length <= 1) return;
-    const timer = setInterval(() => {
-      setDirection(1);
-      setCurrentSlide((prev) => (prev + 1) % hero.slides.length);
-    }, 7000);
-    return () => clearInterval(timer);
-  }, [hero.slides.length]);
+    if (count <= 1 || paused) return;
+    const t = setTimeout(() => go(current + 1), SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [count, current, paused, go]);
 
-  if ((!siteData && !propSlides) || !hero.slides || hero.slides.length === 0) return <div className="h-[550px] md:h-[650px] lg:h-[750px] bg-black/5 rounded-[32px] md:rounded-[40px] m-4 md:m-8 animate-pulse" />;
+  if (count === 0) return <div className="h-[88svh] min-h-[560px] bg-ink" aria-hidden="true" />;
 
-  const currentSlideData = hero.slides[currentSlide] || {};
-  const slideBadge = currentSlideData.badge || hero.badge || brand?.tagline || "";
-
-  const slideVariants = {
-    initial: (direction) => ({ x: direction > 0 ? "20%" : "-20%", opacity: 0 }),
-    animate: { x: 0, opacity: 1, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } },
-    exit: (direction) => ({ x: direction > 0 ? "-20%" : "20%", opacity: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } }),
-  };
+  const slide = slides[current] || slides[0];
+  const eyebrow = slide.badge || fallbackBadge;
+  const buttonLabel = slide.buttonText || labels.viewCollection || "Shop now";
+  const Heading = headingLevel;
 
   return (
-    <section className="container mx-auto px-2 sm:px-4 md:px-8 my-6">
-      <div className="relative h-[550px] md:h-[650px] lg:h-[750px] rounded-[32px] md:rounded-[40px] shadow-2xl overflow-hidden bg-white [transform:translateZ(0)]">
-        <div className="relative h-[calc(100%-48px)] md:h-[calc(100%-56px)] overflow-hidden">
-          <AnimatePresence initial={false} custom={direction} mode="popLayout">
-            <motion.div key={currentSlide} custom={direction} variants={slideVariants} initial="initial" animate="animate" exit="exit" className="absolute inset-0 bg-black">
-              <div className="absolute inset-0">
-                {currentSlideData.mobileImage ? (
-                  <>
-                    <div className="block md:hidden absolute inset-0">
-                      <Image src={currentSlideData.mobileImage} alt={currentSlideData.title || "Hero banner"} fill className="object-cover object-center brightness-[0.9]" priority />
-                    </div>
-                    <div className="hidden md:block absolute inset-0">
-                      <Image src={currentSlideData.image} alt={currentSlideData.title || "Hero banner"} fill className="object-cover object-right md:object-center brightness-[0.9]" priority />
-                    </div>
-                  </>
-                ) : (
-                  <Image src={currentSlideData.image} alt={currentSlideData.title || "Hero banner"} fill className="object-cover object-right md:object-center brightness-[0.9]" priority />
-                )}
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/40 to-transparent md:from-black/70 md:via-black/20" />
-              <div className="container mx-auto px-6 md:px-16 h-full flex items-center relative z-10">
-                <div className="max-w-2xl">
-                  <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }} className="space-y-4 md:space-y-6">
-                    {slideBadge && (
-                      <div className="flex items-center gap-3">
-                        <div className="h-[1.5px] w-8 bg-white/30" />
-                        <span className="text-white/90 text-[10px] md:text-xs font-bold tracking-[0.3em] uppercase">{slideBadge}</span>
-                      </div>
-                    )}
-                    {React.createElement(
-                      headingLevel,
-                      { className: "text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white heading-font leading-[1.05] tracking-tight max-w-[15ch] md:max-w-none" },
-                      currentSlideData.title
-                    )}
-                    <p className="text-white/90 text-xs md:text-base lg:text-lg max-w-md leading-relaxed font-sans">{currentSlideData.subtitle}</p>
-                    <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3 sm:gap-4 pt-4 md:pt-6">
-                      {currentSlideData.link ? (
-                        <Link
-                          href={currentSlideData.link}
-                          className="group flex items-center justify-center gap-2 bg-white text-black px-6 sm:px-8 md:px-10 py-3 sm:py-3.5 md:py-4 rounded-full font-bold text-[10px] sm:text-xs md:text-sm tracking-widest uppercase transition-all duration-300 hover:bg-neutral-100 hover:scale-[1.03] active:scale-95 inline-flex shadow-xl relative z-20"
-                        >
-                          <span>{currentSlideData.buttonText || "Shop Now"}</span>
-                          <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-300 group-hover:translate-x-1" />
-                        </Link>
-                      ) : (
-                        <button className="group flex items-center justify-center gap-2 bg-white text-black px-6 sm:px-8 md:px-10 py-3 sm:py-3.5 md:py-4 rounded-full font-bold text-[10px] sm:text-xs md:text-sm tracking-widest uppercase transition-all duration-300 hover:bg-neutral-100 hover:scale-[1.03] active:scale-95 inline-flex shadow-xl">
-                          <span>{currentSlideData.buttonText || "Shop Now"}</span>
-                          <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-300 group-hover:translate-x-1" />
-                        </button>
-                      )}
-                    </div>
-                  </motion.div>
-                </div>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+    <section
+      className="relative h-[88svh] min-h-[560px] max-h-[980px] w-full overflow-hidden bg-ink text-paper"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      aria-roledescription={count > 1 ? "carousel" : undefined}
+    >
+      {slides.map((s, i) => {
+        const desktop = imageSrc(s.image || s.mobileImage);
+        const mobile = imageSrc(s.mobileImage || s.image);
+        const active = i === current;
+        return (
+          <div
+            key={i}
+            className="absolute inset-0 transition-opacity duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ opacity: active ? 1 : 0 }}
+            aria-hidden={!active}
+          >
+            {mobile !== desktop ? (
+              <>
+                <Image src={mobile} alt={s.title || "Pairo campaign"} fill priority={i === 0} sizes="100vw" className="object-cover object-center md:hidden" />
+                <Image src={desktop} alt={s.title || "Pairo campaign"} fill priority={i === 0} sizes="100vw" className="hidden md:block object-cover object-center" />
+              </>
+            ) : (
+              <Image src={desktop} alt={s.title || "Pairo campaign"} fill priority={i === 0} sizes="100vw" className={`object-cover object-center ${active ? "scale-100" : "scale-[1.04]"} transition-transform duration-[7000ms] ease-out`} />
+            )}
+          </div>
+        );
+      })}
 
-          {/* Slide Navigation Controls — only rendered if more than 1 slide */}
-          {hero.slides.length > 1 && (
-            <div className="absolute bottom-16 right-6 sm:bottom-16 sm:right-10 md:bottom-20 md:right-16 flex items-center gap-4 md:gap-8 z-30">
-              <div className="hidden md:flex items-center gap-3 text-white font-bold heading-font"><span className="text-xl">0{currentSlide + 1}</span><div className="w-8 h-[1px] bg-white/20" /><span className="text-white/30 text-sm text-center">0{hero.slides.length}</span></div>
-              <div className="flex gap-2">
-                <button onClick={prevSlide} className="w-10 h-10 md:w-12 md:h-12 rounded-full border border-white/10 flex items-center justify-center text-white hover:bg-white hover:text-black transition-all bg-black/20 backdrop-blur-sm active:scale-90"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5" /></button>
-                <button onClick={nextSlide} className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-white text-black flex items-center justify-center shadow-lg hover:bg-black hover:text-white transition-all active:scale-90"><ChevronRight className="w-4 h-4 md:w-5 md:h-5" /></button>
-              </div>
+      {/* Scrim: legible type over any photo */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-ink/10" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink/45 via-transparent to-transparent" />
+
+      <div className="relative z-10 flex h-full items-end">
+        <div className="pl-container pb-14 md:pb-20">
+          <div className="max-w-[820px]" key={current}>
+            {eyebrow && <p className="pl-eyebrow text-paper/75 mb-5">{eyebrow}</p>}
+            <Heading className="pl-display-xl text-paper max-w-[15ch] text-[clamp(2.75rem,min(7.2vw,10svh),7rem)]">{slide.title}</Heading>
+            {slide.subtitle && (
+              <p className="mt-6 max-w-[46ch] font-[family-name:var(--font-ui)] text-[15px] md:text-[17px] leading-relaxed text-paper/80">
+                {slide.subtitle}
+              </p>
+            )}
+            <div className="mt-9 flex flex-wrap items-center gap-4">
+              <Link href={siteHref(slide.link)} className="pl-btn pl-btn-light">
+                {buttonLabel}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
-          )}
+          </div>
         </div>
-
-        <MarqueeSection items={hero.marqueeItems} />
       </div>
+
+      {count > 1 && (
+        <div className="absolute bottom-14 right-5 md:bottom-20 md:right-10 z-20 flex items-center gap-4">
+          <span className="font-[family-name:var(--font-ui)] text-[12px] tabular-nums tracking-[0.14em] text-paper/70" aria-live="polite">
+            {String(current + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+          </span>
+          <div className="flex gap-1.5">
+            {slides.map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => go(i)}
+                aria-label={`Show slide ${i + 1}${s.title ? `: ${s.title}` : ""}`}
+                aria-current={i === current}
+                className="group flex h-8 items-center"
+              >
+                <span className={`block h-px transition-all duration-500 ${i === current ? "w-10 bg-paper" : "w-5 bg-paper/40 group-hover:bg-paper/70"}`} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

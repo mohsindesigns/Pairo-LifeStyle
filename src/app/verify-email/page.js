@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Check, X, Loader2 } from "lucide-react";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -13,11 +13,8 @@ function VerifyEmailContent() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (!token) {
-      setStatus("error");
-      setMessage("No verification token found in the link.");
-      return;
-    }
+    // No token: nothing to verify (the error below is derived from the link, not stored).
+    if (!token) return;
 
     const verify = async () => {
       try {
@@ -39,54 +36,51 @@ function VerifyEmailContent() {
     verify();
   }, [token]);
 
-  return (
-    <div className="max-w-md w-full bg-[#FAF9F6] border border-black/[0.06] rounded-[4px] p-10 shadow-sm text-center space-y-6">
-      {/* Logo */}
-      <p className="text-[10px] font-black uppercase tracking-[0.4em] text-black/40">Pairo Lifestyle</p>
+  const shownStatus = token ? status : "error";
+  const shownMessage = token ? message : "No verification token found in the link.";
 
-      {status === "loading" && (
-        <div className="space-y-4">
-          <Loader2 className="w-10 h-10 mx-auto text-black animate-spin" />
-          <p className="text-[11px] font-bold uppercase tracking-widest text-black">Verifying your email...</p>
+  return (
+    <div className="w-full text-center">
+      <p className="pl-eyebrow mb-8">Pairo Lifestyle</p>
+
+      {shownStatus === "loading" && (
+        <div className="space-y-6" role="status">
+          <Loader2 className="w-8 h-8 mx-auto text-ink animate-spin" strokeWidth={1.5} />
+          <h1 className="pl-display-m text-ink">Verifying your email…</h1>
         </div>
       )}
 
-      {status === "success" && (
-        <div className="space-y-5">
-          <CheckCircle2 className="w-12 h-12 mx-auto text-green-600" />
-          <div className="space-y-2">
-            <h1 className="text-[18px] font-black uppercase tracking-wider text-black">Email Verified!</h1>
-            <p className="text-[11px] text-black font-semibold leading-relaxed">{message}</p>
-            <p className="text-[10px] text-black/60 uppercase tracking-widest">Your account is now active.</p>
+      {shownStatus === "success" && (
+        <div className="space-y-6">
+          <div className="w-14 h-14 rounded-full bg-ink text-paper flex items-center justify-center mx-auto">
+            <Check className="w-6 h-6" strokeWidth={1.75} />
           </div>
-          <Link
-            href="/login"
-            className="inline-block w-full bg-black text-white py-3.5 rounded-[4px] text-[10px] font-black uppercase tracking-[0.25em] hover:bg-neutral-900 transition-all shadow-sm"
-          >
-            Sign In to Your Account
+          <div className="space-y-3">
+            <h1 className="pl-display-l text-ink">Email verified</h1>
+            <p className="text-[15px] text-stone leading-relaxed">{shownMessage}</p>
+            <p className="text-[13px] text-stone">Your account is now active.</p>
+          </div>
+          <Link href="/login" className="pl-btn pl-btn-primary pl-btn-block h-14">
+            Sign in to your account
           </Link>
         </div>
       )}
 
-      {status === "error" && (
-        <div className="space-y-5">
-          <XCircle className="w-12 h-12 mx-auto text-red-500" />
-          <div className="space-y-2">
-            <h1 className="text-[18px] font-black uppercase tracking-wider text-black">Verification Failed</h1>
-            <p className="text-[11px] text-black font-semibold leading-relaxed">{message}</p>
+      {shownStatus === "error" && (
+        <div className="space-y-6">
+          <div className="w-14 h-14 rounded-full border border-[#e8c9c4] text-[#7f2a22] flex items-center justify-center mx-auto">
+            <X className="w-6 h-6" strokeWidth={1.5} />
+          </div>
+          <div className="space-y-3">
+            <h1 className="pl-display-l text-ink">Verification failed</h1>
+            <p className="text-[15px] text-stone leading-relaxed" role="alert">{shownMessage}</p>
           </div>
           <div className="flex flex-col gap-3">
-            <Link
-              href="/signup"
-              className="inline-block w-full bg-black text-white py-3.5 rounded-[4px] text-[10px] font-black uppercase tracking-[0.25em] hover:bg-neutral-900 transition-all shadow-sm"
-            >
-              Sign Up Again
+            <Link href="/signup" className="pl-btn pl-btn-primary pl-btn-block">
+              Sign up again
             </Link>
-            <Link
-              href="/login"
-              className="inline-block w-full border border-black/15 text-black py-3.5 rounded-[4px] text-[10px] font-black uppercase tracking-[0.25em] hover:bg-neutral-50 transition-all"
-            >
-              Back to Login
+            <Link href="/login" className="pl-btn pl-btn-secondary pl-btn-block">
+              Back to sign in
             </Link>
           </div>
         </div>
@@ -97,14 +91,14 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-center pt-8 pb-20 px-6 font-sans">
-      <div className="max-w-md w-full mx-auto">
+    <div className="min-h-[80vh] bg-paper text-ink flex flex-col justify-center px-6 py-16 md:py-24">
+      <div className="max-w-[420px] w-full mx-auto">
         <Suspense
           fallback={
-            <div className="max-w-md w-full bg-[#FAF9F6] border border-black/[0.06] rounded-[4px] p-10 shadow-sm text-center space-y-4">
-              <p className="text-[10px] font-black uppercase tracking-[0.4em] text-black/40">Pairo Lifestyle</p>
-              <Loader2 className="w-10 h-10 mx-auto text-black animate-spin" />
-              <p className="text-[11px] font-bold uppercase tracking-widest text-black">Loading...</p>
+            <div className="w-full text-center space-y-6" role="status">
+              <p className="pl-eyebrow">Pairo Lifestyle</p>
+              <Loader2 className="w-8 h-8 mx-auto text-ink animate-spin" strokeWidth={1.5} />
+              <p className="text-[15px] text-stone">Loading…</p>
             </div>
           }
         >

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cartColorHex } from "@/lib/cartColor";
 import { formatMoney } from "@/lib/money";
 import { useShippingEstimate, shippingRowText, amountToFreeShipping } from "@/lib/useShippingEstimate";
-import { X, Plus, Minus, ShoppingBag, ArrowRight, Trash2 } from "lucide-react";
+import { X, Plus, Minus, ShoppingBag, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { useCart, getCartItemKey } from "@/context/CartContext";
 import { useSiteData } from "@/context/SiteContext";
@@ -15,34 +15,25 @@ import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 import BogoOffers from "@/components/common/BogoOffers";
 import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 
+// Cart drawer: paper panel, hairlines, 4:5 thumbnails. Presentation only — every
+// cart value (lines, discounts, shipping, gifts, quantities) comes from the same
+// hooks the cart page uses.
+const UI = "font-[family-name:var(--font-ui)]";
+
 export default function CartDrawer() {
   const siteData = useSiteData();
-  const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount, appliedPromo, discountTotal } = useCart();
+  const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount } = useCart();
   // Each applied promotion as its own Discount line (the automatic sale by name), adding up to the server's total.
   const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
   const shippingEstimate = useShippingEstimate();
   const freeShipLeft = amountToFreeShipping(shippingEstimate, (cartSubtotal || 0) - (affiliateDiscountAmount || 0));
 
-  const drawerVariants = {
-    hidden: { x: "100%" },
-    visible: {
-      x: 0,
-      transition: {
-        type: "spring",
-        damping: 30,
-        stiffness: 300,
-        staggerChildren: 0.05,
-        delayChildren: 0.1
-      }
-    },
-    exit: { x: "100%", transition: { type: "spring", damping: 30, stiffness: 300 } }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 10 },
-    visible: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: 10 }
-  };
+  const itemCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
+  const shippingFree = siteData?.commerce?.shippingEnabled === false;
+  const shipProgress = !shippingFree && freeShipLeft !== null && shippingEstimate?.freeShippingOver
+    ? Math.min(100, Math.max(0, ((shippingEstimate.freeShippingOver - freeShipLeft) / shippingEstimate.freeShippingOver) * 100))
+    : null;
+  const close = () => setIsCartOpen(false);
 
   return (
     <AnimatePresence>
@@ -52,201 +43,201 @@ export default function CartDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setIsCartOpen(false)}
-            className="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-[100]"
+            transition={{ duration: 0.35 }}
+            onClick={close}
+            className="fixed inset-0 z-[100] bg-ink/30"
+            aria-hidden="true"
           />
 
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            variants={drawerVariants}
-            className="fixed right-0 top-0 h-full w-full max-w-[380px] bg-white z-[101] shadow-2xl flex flex-col"
+          <motion.aside
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed right-0 top-0 z-[101] flex h-[100dvh] w-full max-w-[440px] flex-col bg-paper text-ink"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your bag"
           >
-            {/* Header - Compact */}
-            <div className="px-6 py-6 flex items-center justify-between border-b border-black/[0.03]">
-              <div className="space-y-0.5">
-                <p className="text-base font-bold heading-font uppercase tracking-tight">Your Bag</p>
-                <p className="text-[10px] text-black/50 font-bold uppercase tracking-widest">
-                  {cartItems.reduce((acc, item) => acc + item.quantity, 0)} Items
-                </p>
-              </div>
+            {/* Header */}
+            <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-line px-6">
+              <p className="font-[family-name:var(--font-display)] text-[28px] leading-none">
+                Your bag <span className={`${UI} align-middle text-[13px] text-stone`}>({itemCount})</span>
+              </p>
               <button
-                onClick={() => setIsCartOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 transition-all active:scale-90"
+                type="button"
+                onClick={close}
+                aria-label="Close bag"
+                className="-mr-2 flex h-11 w-11 items-center justify-center transition-colors hover:text-saddle"
               >
-                <X className="w-4 h-4 text-black/60" />
+                <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
 
+            {/* Free shipping: one quiet line */}
+            {cartItems.length > 0 && shipProgress !== null && (
+              <div className="shrink-0 border-b border-line px-6 py-3.5">
+                <p className={`${UI} text-[12px] text-ink-soft`}>
+                  {freeShipLeft > 0 ? <>Add ${formatMoney(freeShipLeft)} more for free shipping</> : "Your order ships free"}
+                </p>
+                <div className="mt-2 h-px w-full bg-line">
+                  <div className="h-px bg-ink transition-all duration-500" style={{ width: `${shipProgress}%` }} />
+                </div>
+              </div>
+            )}
 
-            {/* Cart Items - Tight Spacing */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 scrollbar-hide">
+            {/* Lines */}
+            <div className="flex-1 overflow-y-auto px-6 scrollbar-hide">
               {cartItems.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-4">
-                  <ShoppingBag className="w-8 h-8 text-black/5" />
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-black/50">Your bag is empty</p>
-                  <button
-                    onClick={() => setIsCartOpen(false)}
-                    className="text-[10px] font-bold uppercase tracking-[0.2em] underline underline-offset-4 hover:text-black/60"
-                  >
-                    Continue Shopping
+                <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
+                  <ShoppingBag className="h-7 w-7 text-stone" strokeWidth={1.25} aria-hidden="true" />
+                  <p className="pl-display-s">Your bag is empty</p>
+                  <button type="button" onClick={close} className="pl-btn pl-btn-secondary">
+                    Continue shopping
                   </button>
                 </div>
               ) : (
-                cartItems.map((item, idx) => {
-                  const uniqueKey = getCartItemKey(item);
-                  const itemImage = item.image || (Array.isArray(item.images) && item.images[0]) || "/placeholder.jpg";
-                  return (
-                    <motion.div
-                      layout
-                      variants={itemVariants}
-                      key={uniqueKey + idx}
-                      className="flex gap-4 relative group py-2"
-                    >
-                      <Link
-                        href={getProductUrl(item)}
-                        onClick={() => setIsCartOpen(false)}
-                        className="relative w-16 h-22 rounded-lg overflow-hidden bg-black/[0.02] shrink-0 border border-black/5 block hover:opacity-85 transition-opacity"
-                        title={item.name}
-                      >
-                        <Image
-                          src={itemImage}
-                          alt={item.name}
-                          fill
-                          className="object-cover"
-                          unoptimized={!itemImage.startsWith("http") && !itemImage.includes("cloudinary.com")}
-                        />
-                      </Link>
+                <ul className="divide-y divide-line">
+                  {cartItems.map((item, idx) => {
+                    const uniqueKey = getCartItemKey(item);
+                    const itemImage = item.image || (Array.isArray(item.images) && item.images[0]) || "/placeholder.jpg";
+                    const hasSize = item.selectedSize && item.selectedSize !== "Standard" && item.selectedSize !== "";
+                    const hasColor = item.selectedColor && item.selectedColor !== "Standard" && item.selectedColor !== "";
+                    const hex = hasColor ? cartColorHex(item) : null;
+                    return (
+                      <motion.li layout key={uniqueKey + idx} className="flex gap-4 py-5">
+                        <Link
+                          href={getProductUrl(item)}
+                          onClick={close}
+                          className="relative block aspect-[4/5] w-[84px] shrink-0 overflow-hidden bg-bone"
+                          title={item.name}
+                        >
+                          <Image
+                            src={itemImage}
+                            alt={item.name}
+                            fill
+                            sizes="84px"
+                            className="object-cover"
+                            unoptimized={!itemImage.startsWith("http") && !itemImage.includes("cloudinary.com")}
+                          />
+                        </Link>
 
-                      <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
-                        <div className="space-y-1">
-                          <div className="flex justify-between items-start gap-2">
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex items-start justify-between gap-3">
                             <Link
                               href={getProductUrl(item)}
-                              onClick={() => setIsCartOpen(false)}
-                              className="text-xs sm:text-sm font-bold heading-font uppercase tracking-tight truncate hover:underline hover:text-black/80 transition-all block"
+                              onClick={close}
+                              className={`${UI} line-clamp-2 text-[14px] leading-snug decoration-sand underline-offset-4 hover:underline`}
                               title={item.name}
                             >
                               {item.name}
                             </Link>
-                            <button
-                              onClick={() => removeFromCart(uniqueKey)}
-                              className="text-black/40 hover:text-red-500 transition-colors p-1"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <CartLinePrice
+                              item={item}
+                              line={priceLines[idx]}
+                              tone={saleTone}
+                              amountClassName={`${UI} text-[14px] font-medium tabular-nums whitespace-nowrap`}
+                            />
                           </div>
-                          {/* Selected Options (Size & Color) */}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-neutral-500 font-bold uppercase tracking-wider">
-                            {item.selectedSize && item.selectedSize !== "Standard" && item.selectedSize !== "" && (
-                              <span>Size: {item.selectedSize}</span>
-                            )}
-                            
-                            {item.selectedSize && item.selectedSize !== "Standard" && item.selectedSize !== "" && item.selectedColor && item.selectedColor !== "Standard" && item.selectedColor !== "" && (
-                              <span className="text-black/10">•</span>
-                            )}
 
-                            {item.giftOf && (
-                              <span className="px-1.5 py-px bg-black text-white rounded-sm">Free gift</span>
+                          <div className={`${UI} mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-stone`}>
+                            {hasSize && <span>Size {item.selectedSize}</span>}
+                            {hasColor && (
+                              <span className="inline-flex items-center gap-1.5">
+                                {hex && <span className="h-2.5 w-2.5 rounded-full border border-line" style={{ backgroundColor: hex }} aria-hidden="true" />}
+                                {item.selectedColor}
+                              </span>
                             )}
-                            {item.selectedColor && item.selectedColor !== "Standard" && item.selectedColor !== "" && (
-                              <div className="flex items-center gap-1">
-                                <span>Color: {item.selectedColor}</span>
-                                {cartColorHex(item) && <div className="w-2 h-2 rounded-full border border-black/10" style={{ backgroundColor: cartColorHex(item) }} />}
+                            {item.giftOf && <span className="text-brass">Free gift</span>}
+                          </div>
+
+                          <div className="mt-auto flex items-center justify-between pt-3">
+                            {item.giftOf ? (
+                              <span className={`${UI} text-[12px] text-stone`} aria-label={`Quantity ${item.quantity}`}>Qty {item.quantity}</span>
+                            ) : (
+                              <div className="flex h-9 items-center border border-line">
+                                <button
+                                  type="button"
+                                  onClick={() => updateQuantity(uniqueKey, -1)}
+                                  aria-label={`Decrease quantity of ${item.name}`}
+                                  className="flex h-full w-9 items-center justify-center text-ink-soft transition-colors hover:text-ink"
+                                >
+                                  <Minus className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                                </button>
+                                <span className={`${UI} w-6 text-center text-[13px] tabular-nums`}>{item.quantity}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateQuantity(uniqueKey, 1)}
+                                  aria-label={`Increase quantity of ${item.name}`}
+                                  className="flex h-full w-9 items-center justify-center text-ink-soft transition-colors hover:text-ink"
+                                >
+                                  <Plus className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                                </button>
                               </div>
                             )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between mt-2">
-                          {item.giftOf ? (
-                            <span className="text-xs font-bold" aria-label={`Quantity ${item.quantity}`}>Qty {item.quantity}</span>
-                          ) : (
-                          <div className="flex items-center gap-3 bg-[#F9F9F9] border border-black/[0.05] rounded-md px-2 py-1">
                             <button
-                              onClick={() => updateQuantity(uniqueKey, -1)}
-                              className="text-black/40 hover:text-black transition-colors"
+                              type="button"
+                              onClick={() => removeFromCart(uniqueKey)}
+                              className={`${UI} text-[12px] text-stone underline decoration-line underline-offset-4 transition-colors hover:text-ink hover:decoration-ink`}
                             >
-                              <Minus className="w-2 h-2" />
-                            </button>
-                            <span className="text-xs font-bold w-3 text-center">{item.quantity}</span>
-                            <button
-                              onClick={() => updateQuantity(uniqueKey, 1)}
-                              className="text-black/40 hover:text-black transition-colors"
-                            >
-                              <Plus className="w-2 h-2" />
+                              Remove
                             </button>
                           </div>
-                          )}
-                          <CartLinePrice item={item} line={priceLines[idx]} tone={saleTone} amountClassName="font-bold text-xs sm:text-sm heading-font tracking-tight" />
                         </div>
-                      </div>
-                    </motion.div>
-                  );
-                })
+                      </motion.li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
 
-            {/* Footer - Professional & Compact */}
+            {/* Summary */}
             {cartItems.length > 0 && (
-              <div className="p-6 space-y-4 bg-white border-t border-black/[0.03]">
+              <div className="shrink-0 space-y-4 border-t border-line px-6 pb-6 pt-5">
                 <SitewideSaleNotice compact />
                 <BogoOffers compact />
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center">
-                    <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Subtotal</span>
-                    <span className="text-lg font-bold heading-font tracking-tight">${formatMoney(cartSubtotal)}</span>
+                <dl className={`${UI} space-y-1.5 text-[13px]`}>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-stone">Subtotal</dt>
+                    <dd className="tabular-nums">${formatMoney(cartSubtotal)}</dd>
                   </div>
                   {discountLines.map((row) => (
-                    <div key={row.key} className="flex justify-between items-center gap-3" style={row.isSitewide ? { color: saleTone.text } : undefined}>
-                      <span className="uppercase tracking-widest font-bold text-[10px]">{row.label}</span>
-                      <span className="text-[12px] font-bold font-mono whitespace-nowrap">{"\u2212"}${formatMoney(row.amount)}</span>
+                    <div key={row.key} className="flex items-center justify-between gap-3" style={row.isSitewide ? { color: saleTone.text } : undefined}>
+                      <dt className={row.isSitewide ? "" : "text-stone"}>{row.label}</dt>
+                      <dd className="whitespace-nowrap tabular-nums">{"−"}${formatMoney(row.amount)}</dd>
                     </div>
                   ))}
                   {affiliateDiscount?.type !== 'None' && affiliateDiscountAmount > 0 && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-black uppercase tracking-widest font-bold text-[10px]">Referral Discount</span>
-                      <span className="text-[12px] font-bold text-black font-mono">-${affiliateDiscountAmount.toFixed(2)}</span>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-stone">Referral discount</dt>
+                      <dd className="tabular-nums">{"−"}${affiliateDiscountAmount.toFixed(2)}</dd>
                     </div>
                   )}
-                  <div className="flex justify-between items-center">
-                    <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Shipping</span>
-                    <span className="text-[10px] font-bold text-black/75 uppercase tracking-widest">
-                      {siteData?.commerce?.shippingEnabled === false ? "Free" : shippingRowText(shippingEstimate, cartSubtotal)}
-                    </span>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-stone">Shipping</dt>
+                    <dd>{shippingFree ? "Free" : shippingRowText(shippingEstimate, cartSubtotal)}</dd>
                   </div>
-                  {siteData?.commerce?.shippingEnabled !== false && freeShipLeft !== null && (
-                    <div className="pt-1">
-                      <p className="text-[10px] font-semibold text-black/60 tracking-wide">
-                        Add ${formatMoney(freeShipLeft)} more for free shipping
-                      </p>
-                      <div className="mt-1 h-[3px] w-full rounded-full bg-black/[0.06] overflow-hidden">
-                        <div
-                          className="h-full bg-black/70 rounded-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(0, ((shippingEstimate.freeShippingOver - freeShipLeft) / shippingEstimate.freeShippingOver) * 100))}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
+                </dl>
 
-                <div className="space-y-2">
+                <div className="grid gap-2 pt-1">
                   <Link
                     href="/checkout"
                     onClick={() => {
                       setIsCartOpen(false);
                       trackBeginCheckout(cartItems, cartSubtotal || 0);
                     }}
-                    className="w-full bg-black text-white h-12 rounded-lg font-bold uppercase tracking-[0.2em] text-[11px] flex items-center justify-center gap-2 hover:bg-black/90 active:scale-[0.98] transition-all"
+                    className="pl-btn pl-btn-primary pl-btn-block"
                   >
                     Checkout
-                    <ArrowRight className="w-3 h-3" />
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  </Link>
+                  <Link href="/cart" onClick={close} className="pl-btn pl-btn-secondary pl-btn-block">
+                    View bag
                   </Link>
                 </div>
               </div>
             )}
-          </motion.div>
+          </motion.aside>
         </>
       )}
     </AnimatePresence>
