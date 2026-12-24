@@ -287,6 +287,14 @@ const OrderSchema = new mongoose.Schema({
     creatingSince: Date,
   },
 
+  // The DHL undertaking letter's wording changed for this order only (src/lib/undertaking.js applyLetterEdits): per
+  // order line (index in items), the item name and/or "material declared" text to print instead of the product's.
+  undertaking: {
+    edits: { type: [{ _id: false, index: Number, productId: String, name: String, declared: String }], default: undefined },
+    editedAt: Date,
+    editedBy: { staffId: mongoose.Schema.Types.ObjectId, name: String },
+  },
+
   // The post-delivery "how did we do?" email (src/lib/feedbackEmailService.js). `sendingSince` is a short claim so two
   // senders can never mail the same order.
   feedbackEmail: {

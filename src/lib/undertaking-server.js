@@ -2,7 +2,7 @@
 import dbConnect from "@/lib/db";
 import SiteConfig from "@/models/SiteConfig";
 import { getDhlSettings, getProductCustoms } from "@/lib/dhl/client";
-import { undertakingSettings, undertakingLines } from "@/lib/undertaking";
+import { undertakingSettings, undertakingLines, applyLetterEdits } from "@/lib/undertaking";
 
 /** The undertaking settings with every default filled in. */
 export async function getUndertakingSettings() {
@@ -11,10 +11,14 @@ export async function getUndertakingSettings() {
   return undertakingSettings(config?.commerce?.dhl?.undertaking);
 }
 
-/** The order's lines still being shipped, each named as on the customs invoice, with its product's materials. */
+/**
+ * The order's lines still being shipped, each named as on the customs invoice, with its product's materials and the
+ * wording changed for this order only (order.undertaking.edits) applied. Needs `items` and `undertaking` loaded.
+ */
 export async function orderUndertakingLines(order) {
   const dhl = await getDhlSettings();
-  return undertakingLines(order, await getProductCustoms(order), { hsCode: dhl.hsCode, manufacturerCountry: dhl.manufacturerCountry });
+  const lines = undertakingLines(order, await getProductCustoms(order), { hsCode: dhl.hsCode, manufacturerCountry: dhl.manufacturerCountry });
+  return applyLetterEdits(lines, order?.undertaking?.edits);
 }
 
 /** A signatory by its place in the settings list ("" or out of range: none, a blank line to sign by hand). */

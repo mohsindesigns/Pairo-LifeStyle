@@ -23,7 +23,7 @@ export async function GET(req, { params }) {
     if (!can(session.user, "orders.view")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const { id } = await params;
-    const order = await orderLookupQuery(id).select("orderNumber createdAt shippingAddress items dhl").lean();
+    const order = await orderLookupQuery(id).select("orderNumber createdAt shippingAddress items dhl undertaking").lean();
     if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
     const settings = await getUndertakingSettings();

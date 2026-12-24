@@ -143,6 +143,7 @@ export function undertakingLines(order, productCustoms, store = {}) {
       const materials = normalizeMaterials(own.materials);
       return {
         index,
+        productId: it?.productId ? String(it.productId) : "",
         name: customsName(it, customs, "Apparel"),
         storeName: clip([it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || "Item", 200),
         quantity,
@@ -163,6 +164,59 @@ export function chooseLines(lines, requested) {
   if (!list || (typeof requested === "string" && !requested.trim())) return lines.filter((l) => l.needed);
   const wanted = new Set(list.map((v) => Number(String(v).trim())).filter((n) => Number.isInteger(n) && n >= 0));
   return lines.filter((l) => wanted.has(l.index));
+}
+
+export const MAX_EDIT_NAME = 200;
+export const MAX_EDIT_DECLARED = 300;
+
+/** The material text a line prints when nobody changed it for the order. */
+export function defaultDeclared(line) {
+  return line.materials.length ? line.materials.map(materialText).join("; ") : "No materials listed on the product.";
+}
+
+/**
+ * Per-order changes to the letter, as stored on the order: one per line still being shipped, only the fields that
+ * differ from the product's wording (an empty or unchanged field is dropped, so it follows the product again).
+ * Returns { edits } or { error } (a sentence for the admin).
+ */
+export function cleanLetterEdits(raw, lines) {
+  if (!Array.isArray(raw)) return { error: "The changes were sent in the wrong format." };
+  const byIndex = new Map(lines.map((l) => [l.index, l]));
+  const edits = [];
+  for (const e of raw) {
+    if (!isObject(e)) return { error: "The changes were sent in the wrong format." };
+    const line = byIndex.get(Number(e.index));
+    if (!line) return { error: "One of the items is no longer on this order. Reload the page." };
+    const name = typeof e.name === "string" ? e.name.replace(/\s+/g, " ").trim() : "";
+    const declared = typeof e.declared === "string" ? e.declared.replace(/\s+/g, " ").trim() : "";
+    if (name.length > MAX_EDIT_NAME) return { error: `An item name can be at most ${MAX_EDIT_NAME} characters.` };
+    if (declared.length > MAX_EDIT_DECLARED) return { error: `The material text can be at most ${MAX_EDIT_DECLARED} characters.` };
+    const edit = { index: line.index, productId: line.productId };
+    if (name && name !== (line.productName ?? line.name)) edit.name = name;
+    if (declared && declared !== defaultDeclared(line)) edit.declared = declared;
+    if (edit.name || edit.declared) edits.push(edit);
+  }
+  return { edits };
+}
+
+/** The lines with the order's own wording applied: name / declared replaced, `edited` set where changed. */
+export function applyLetterEdits(lines, edits) {
+  const byIndex = new Map((Array.isArray(edits) ? edits : []).map((e) => [Number(e?.index), e]));
+  return lines.map((l) => {
+    const found = byIndex.get(l.index);
+    // An edit only applies to the item it was made for, even if the order's items change later.
+    const e = found && String(found.productId ?? "") === l.productId ? found : null;
+    const name = typeof e?.name === "string" && e.name.trim() ? e.name.trim() : "";
+    const declared = typeof e?.declared === "string" && e.declared.trim() ? e.declared.trim() : "";
+    return {
+      ...l,
+      productName: l.name,
+      productDeclared: defaultDeclared(l),
+      name: name || l.name,
+      declared: declared || defaultDeclared(l),
+      edited: !!(name || declared),
+    };
+  });
 }
 
 const formatDate = (value) =>
@@ -196,7 +250,7 @@ export function undertakingDocument({ order, lines, settings, signatory = null, 
       name: l.name,
       hsCode: l.hsCode,
       quantity: l.quantity,
-      declared: l.materials.length ? l.materials.map(materialText).join("; ") : "No materials listed on the product.",
+      declared: l.declared || defaultDeclared(l),
     })),
     points: [...materialPoints, ...s.generalPoints],
     signatory: signatory ? { name: signatory.name, title: signatory.title } : null,
