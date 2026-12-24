@@ -11,6 +11,8 @@ import {
   undertakingDocument,
   cleanImageUrl,
   DEFAULT_UNDERTAKING,
+  cleanLetterEdits,
+  applyLetterEdits,
 } from "@/lib/undertaking";
 import { normalizeProductCustoms } from "@/lib/customs";
 import { buildCustomsLines } from "@/lib/dhl/payload";
@@ -142,5 +144,39 @@ describe("settings", () => {
     expect(s.letterhead.logoUrl).toBe("");
     expect(s.generalPoints).toEqual([]);
     expect(s.materialClauses.cow_leather).toBe(DEFAULT_UNDERTAKING.materialClauses.cow_leather);
+  });
+});
+
+describe("changing the wording for one order", () => {
+  const lines = undertakingLines(order, productCustoms, store);
+
+  it("keeps only what differs from the product, tied to the item it was made for", () => {
+    const { edits } = cleanLetterEdits([
+      { index: 0, name: "Men's Jacket, Faux Fur Trim", declared: "Collar: artificial (faux) fur, 100% polyester" }, // declared unchanged
+      { index: 2, name: "Cotton Logo Hoodie", declared: "" }, // nothing changed
+    ], lines);
+    expect(edits).toEqual([{ index: 0, productId: "a", name: "Men's Jacket, Faux Fur Trim" }]);
+  });
+
+  it("refuses items no longer on the order and over-long text", () => {
+    expect(cleanLetterEdits([{ index: 1, name: "x" }], lines).error).toMatch(/no longer on this order/);
+    expect(cleanLetterEdits([{ index: 0, name: "x".repeat(201) }], lines).error).toMatch(/at most 200/);
+    expect(cleanLetterEdits("nope", lines).error).toMatch(/wrong format/);
+  });
+
+  it("prints the order's wording on the letter, and the product's elsewhere", () => {
+    const edited = applyLetterEdits(lines, [{ index: 0, productId: "a", declared: "Collar trim: faux fur (acrylic)" }]);
+    expect(edited[0]).toMatchObject({ name: "Men's Polyester Jacket with Faux Fur Collar", declared: "Collar trim: faux fur (acrylic)", edited: true });
+    expect(edited[1]).toMatchObject({ declared: "Synthetic / textile, 100% cotton", edited: false });
+    const settings = undertakingSettings({});
+    const letter = undertakingDocument({ order, lines: chooseLines(edited, "0"), settings });
+    expect(letter.items[0].declared).toBe("Collar trim: faux fur (acrylic)");
+    // Editing again starts from the product's wording, not the edited one.
+    expect(cleanLetterEdits([{ index: 0, name: "Men's Polyester Jacket with Faux Fur Collar" }], edited).edits).toEqual([]);
+  });
+
+  it("never moves an edit onto another item if the order's items change", () => {
+    const edited = applyLetterEdits(lines, [{ index: 0, productId: "zzz", name: "Wrong item" }]);
+    expect(edited[0]).toMatchObject({ name: "Men's Polyester Jacket with Faux Fur Collar", edited: false });
   });
 });
