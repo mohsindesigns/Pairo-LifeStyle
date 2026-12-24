@@ -225,10 +225,8 @@ export function buildUndertakingPdf(letter, images = {}) {
   const stampY = sy + 4;
   if (images.stamp) {
     try { doc.image(images.stamp, stampX, stampY, { fit: [stampD, stampD], align: "center", valign: "center" }); } catch { /* leave it blank */ }
-  } else {
-    doc.save().lineWidth(0.75).dash(3, { space: 3 }).strokeColor(RULE).circle(stampX + stampD / 2, stampY + stampD / 2, stampD / 2).stroke().restore();
-    doc.font(F.regular).fontSize(7.5).fillColor(MUTED).text("Company stamp", stampX, stampY + stampD / 2 - 5, { width: stampD, align: "center" });
   }
+  // No stamp image: leave the space blank to stamp by hand (no placeholder printed).
 
   // ── Page numbers when the letter runs over ──
   const range = doc.bufferedPageRange();

@@ -156,7 +156,7 @@ export default function DhlUndertakingSettings() {
             </Row>
 
             <h3 className="wp-strong" style={{ fontSize: 14, margin: "18px 0 6px" }}>Signing</h3>
-            <Row label="Print signature and stamp" hint="Off: the letter leaves a line to sign and a circle to stamp by hand. On: prints the images below.">
+            <Row label="Print signature and stamp" hint="Off: the letter leaves a line to sign and blank space to stamp by hand. On: prints the images below.">
               <Switch on={form.useSignatureImages} onChange={(v) => set({ useSignatureImages: v })} label="Print the signature and stamp images" />
             </Row>
             <Row label="People who sign">
