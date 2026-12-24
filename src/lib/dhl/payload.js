@@ -100,7 +100,7 @@ export function normalizePackages(packages) {
 }
 
 /** The units of an order line still being shipped: its quantity minus the units refunded. */
-const unitsToShip = (it) => Math.max(0, (Number(it?.quantity) || 0) - (Number(it?.refundedQuantity) || 0));
+export const unitsToShip = (it) => Math.max(0, (Number(it?.quantity) || 0) - (Number(it?.refundedQuantity) || 0));
 
 /**
  * What the customer paid for the goods still to ship: each line's price × the units not refunded, minus their share of
@@ -121,7 +121,7 @@ export function goodsValueToShip(order) {
 }
 
 /** An order line as the customs invoice names it: the product's customs description, else its name and variant. */
-function customsName(it, customs, fallbackDescription) {
+export function customsName(it, customs, fallbackDescription) {
   return clip(customs.description || [it.name, it.selectedVariant?.title].filter(Boolean).join(" - ") || fallbackDescription || "Apparel", 512);
 }
 

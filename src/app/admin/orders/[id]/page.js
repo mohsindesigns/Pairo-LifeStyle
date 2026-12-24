@@ -18,6 +18,7 @@ import RefundItemsDialog from "@/components/admin/orders/RefundItemsDialog";
 import OrderRefundsPanel from "@/components/admin/orders/OrderRefundsPanel";
 import { ShipmentTrackingBox, CustomerSeesBox } from "@/components/admin/orders/ShipmentTracking";
 import DhlShipmentBox from "@/components/admin/orders/DhlShipmentBox";
+import DhlUndertakingBox from "@/components/admin/orders/DhlUndertakingBox";
 import { PreviewLink } from "@/components/ui/preview-panel";
 import OffsiteLink from "@/components/ui/OffsiteLink";
 
@@ -996,6 +997,8 @@ export default function OrderDetailPage() {
               </div>
             )}
           </Postbox>
+
+          {!order.isDeleted && <DhlUndertakingBox order={order} />}
 
           {!order.isDeleted && <CustomerSeesBox order={order} />}
 

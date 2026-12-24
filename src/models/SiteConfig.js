@@ -212,6 +212,25 @@ const SiteConfigSchema = new mongoose.Schema({
         height: { type: Number, default: 10 },
       },
       lastTest: { at: { type: Date }, ok: { type: Boolean }, message: { type: String } },
+      // The undertaking letter for DHL (Settings › Shipping › DHL Express › Undertaking). Read through
+      // src/lib/undertaking.js undertakingSettings(), which fills in every default (Farman Traders letterhead…).
+      undertaking: {
+        enabled: { type: Boolean },
+        letterhead: {
+          companyName: { type: String },
+          address: { type: String },
+          phone: { type: String },
+          email: { type: String },
+          logoUrl: { type: String },
+        },
+        addressee: { type: String },
+        intro: { type: String },
+        materialClauses: { type: Map, of: String, default: undefined },
+        generalPoints: { type: [String], default: undefined },
+        signatories: { type: [{ _id: false, name: String, title: String, signatureUrl: String }], default: undefined },
+        useSignatureImages: { type: Boolean },
+        stampUrl: { type: String },
+      },
     },
     // Abandoned-cart recovery emails (Admin > Orders > Abandoned Carts > Recovery emails)
     abandonedCart: {

@@ -9,6 +9,7 @@ import { Save, Loader2, PlugZap } from "lucide-react";
 import { Page, PageHeader, Notice } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ShippingTaxTabs from "@/components/admin/settings/ShippingTaxTabs";
+import DhlUndertakingSettings from "@/components/admin/settings/DhlUndertakingSettings";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import OffsiteLink from "@/components/ui/OffsiteLink";
@@ -623,6 +624,9 @@ export default function DhlExpressSettingsPage() {
               </FRow>
             </div>
           </section>
+
+          {/* ── 3c. Undertaking letter (saved on its own) ─────────────────────── */}
+          <DhlUndertakingSettings />
 
           {/* ── 4. Connection test ─────────────────────── */}
           <section id="dhl-test" className="wp-postbox" aria-labelledby="dhl-test-title" style={{ scrollMarginTop: 56 }}>
