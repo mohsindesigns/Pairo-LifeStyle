@@ -76,6 +76,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import ColorPicker from "@/components/ui/ColorPicker";
 import { COUNTRIES } from "@/lib/countries";
 import { hsCodeError } from "@/lib/customs";
+import { MATERIALS, MAX_MATERIALS } from "@/lib/customsMaterials";
 import HsCodePicker, { useHsCodes } from "./HsCodePicker";
 import { PreviewLink, openPreview } from "@/components/ui/preview-panel";
 
@@ -151,7 +152,7 @@ export default function ProductForm({ productId = null }) {
       stock: "",
       manageStock: true,
       shippingType: "Express",
-      customs: { hsCode: "", description: "", manufacturerCountry: "" },
+      customs: { hsCode: "", description: "", manufacturerCountry: "", materials: [] },
       color: "",
       gender: "unisex",
       ageGroup: "adult",
@@ -258,7 +259,7 @@ export default function ProductForm({ productId = null }) {
                         faqs: Array.isArray(prodData.faqs) ? prodData.faqs : [],
                         overview: prodData.overview || "",
                         shippingType: prodData.shippingType || "Express",
-                        customs: { hsCode: "", description: "", manufacturerCountry: "", ...(prodData.customs || {}) },
+                        customs: { hsCode: "", description: "", manufacturerCountry: "", ...(prodData.customs || {}), materials: Array.isArray(prodData.customs?.materials) ? prodData.customs.materials : [] },
                         sizeGuide: {
                            enabled: prodData.sizeGuide?.enabled || false,
                            chartImage: prodData.sizeGuide?.chartImage || "",
@@ -959,6 +960,33 @@ export default function ProductForm({ productId = null }) {
                                           <option value="">Store default</option>
                                           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                                        </ThemedSelect>
+                                    </div>
+                                    <div className="wp-frow">
+                                       <span className="wp-flabel">Materials to declare</span>
+                                       <div className="min-w-0" style={{ flex: "1 1 420px", display: "flex", flexDirection: "column", gap: 8 }}>
+                                          {(formData.customs?.materials || []).map((m, i) => {
+                                             const setMat = (key, value) => setFormData(prev => ({ ...prev, customs: { ...prev.customs, materials: (prev.customs?.materials || []).map((x, j) => (j === i ? { ...x, [key]: value } : x)) } }));
+                                             return (
+                                                <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                                                   <input aria-label={`Material ${i + 1} part`} className="wp-input" style={{ flex: "1 1 110px" }} placeholder="Part, e.g. Collar" maxLength={40} value={m.part || ""} onChange={(e) => setMat("part", e.target.value)} />
+                                                   <div style={{ flex: "1 1 190px" }}>
+                                                      <ThemedSelect aria-label={`Material ${i + 1}`} className="wp-select" value={m.material || ""} onChange={(e) => setMat("material", e.target.value)}>
+                                                         <option value="">Choose a material</option>
+                                                         {MATERIALS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                                                      </ThemedSelect>
+                                                   </div>
+                                                   <input aria-label={`Material ${i + 1} details`} className="wp-input" style={{ flex: "1 1 150px" }} placeholder="Details, e.g. 100% polyester" maxLength={80} value={m.details || ""} onChange={(e) => setMat("details", e.target.value)} />
+                                                   <button type="button" className="wp-btn" aria-label={`Remove material ${i + 1}`} onClick={() => setFormData(prev => ({ ...prev, customs: { ...prev.customs, materials: (prev.customs?.materials || []).filter((_, j) => j !== i) } }))}>Remove</button>
+                                                </div>
+                                             );
+                                          })}
+                                          {(formData.customs?.materials || []).length < MAX_MATERIALS && (
+                                             <button type="button" className="wp-btn" style={{ alignSelf: "flex-start" }} onClick={() => setFormData(prev => ({ ...prev, customs: { ...prev.customs, materials: [...(prev.customs?.materials || []), { part: "", material: "", details: "" }] } }))}>
+                                                + Add a material
+                                             </button>
+                                          )}
+                                       </div>
+                                       <p className="wp-hint">For the DHL undertaking letter. Artificial fur, leather, shearling, down and wool make the order&rsquo;s Undertaking box ask for one; rows without a material are not saved.</p>
                                     </div>
                                  </div>
                               )}

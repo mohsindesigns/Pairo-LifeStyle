@@ -27,9 +27,9 @@ describe("HS codes", () => {
 describe("a product's customs details", () => {
   it("are stored trimmed, with a valid country code or none", () => {
     expect(normalizeProductCustoms({ hsCode: " 4203.10 ", description: "  Men's   leather jacket ", manufacturerCountry: "pk" }))
-      .toEqual({ hsCode: "4203.10", description: "Men's leather jacket", manufacturerCountry: "PK" });
+      .toEqual({ hsCode: "4203.10", description: "Men's leather jacket", manufacturerCountry: "PK", materials: [] });
     expect(normalizeProductCustoms({ manufacturerCountry: "Pakistan" }).manufacturerCountry).toBe("");
-    expect(normalizeProductCustoms(null)).toEqual({ hsCode: "", description: "", manufacturerCountry: "" });
+    expect(normalizeProductCustoms(null)).toEqual({ hsCode: "", description: "", manufacturerCountry: "", materials: [] });
   });
 });
 

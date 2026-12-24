@@ -1,5 +1,6 @@
 // A product's customs details (Product › Customs): its HS code, the description customs reads and where it was made.
 // Pure, so the product editor, the products API and the DHL label (src/lib/dhl/payload.js) share one set of rules.
+import { normalizeMaterials } from "./customsMaterials";
 
 /** The digits of an HS code, to check and compare codes ("4203.10.00" → "42031000"). */
 export function hsCodeDigits(value) {
@@ -34,6 +35,8 @@ export function normalizeProductCustoms(raw) {
     hsCode: String(c.hsCode ?? "").replace(/\s+/g, " ").trim().slice(0, 40),
     description: String(c.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
     manufacturerCountry: /^[A-Z]{2}$/.test(country) ? country : "",
+    // What it's made of, for the DHL undertaking (src/lib/undertaking.js).
+    materials: normalizeMaterials(c.materials),
   };
 }
 

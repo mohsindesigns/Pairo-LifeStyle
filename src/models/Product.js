@@ -77,6 +77,8 @@ const ProductSchema = new mongoose.Schema({
     hsCode: { type: String, default: "" },
     description: { type: String, default: "" },
     manufacturerCountry: { type: String, default: "" }, // ISO code
+    // What it's made of, for the DHL undertaking letter (src/lib/undertaking.js): material is a MATERIALS code.
+    materials: { type: [{ _id: false, part: String, material: String, details: String }], default: undefined },
   },
   stats: [{
     label: String,
