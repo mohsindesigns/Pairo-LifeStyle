@@ -305,6 +305,19 @@ const OrderSchema = new mongoose.Schema({
     sendingSince: Date,
   },
 
+  // The automatic "please confirm your size" email (src/lib/sizeConfirmationService.js) waits a while after the order
+  // is placed (SIZE_CONFIRMATION_DELAY_MINUTES, default 30). `dueAt` is when it should go out; the scheduler
+  // (src/lib/sizeConfirmationScheduler.js) sends due ones and clears `dueAt`. Stored here so a restart never loses it.
+  // `sendingSince` is a short claim so two overlapping scans never send the same email twice.
+  sizeConfirmationEmail: {
+    dueAt: { type: Date, default: undefined },
+    sendingSince: { type: Date, default: undefined },
+    attempts: { type: Number, default: undefined },
+    lastError: { type: String, default: undefined },
+    doneAt: { type: Date, default: undefined },
+    outcome: { type: String, default: undefined },
+  },
+
   refunds: { type: [RefundSchema], default: [] },
 
   timeline: [{
@@ -324,6 +337,7 @@ OrderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 // Performance Indexes
 OrderSchema.index({ createdAt: -1 });
 OrderSchema.index({ 'refunds.status': 1 });
+OrderSchema.index({ 'sizeConfirmationEmail.dueAt': 1 }, { sparse: true });
 
 // Cancelling an order that was never paid cancels its payment too: the payment status becomes Cancelled and any Stripe
 // payment link is switched off so the customer can't pay for a cancelled order. Un-cancelling puts the payment back to
@@ -363,7 +377,7 @@ OrderSchema.post('save', async function deactivateCancelledPaymentLink(doc) {
 });
 
 // Dev hot reload keeps the previously compiled model; drop it when it predates the current schema so new fields aren't stripped.
-if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled') || !mongoose.models.Order.schema.path('marketingOptIn') || !mongoose.models.Order.schema.path('dhl.shipmentTrackingNumber'))) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Order && (!mongoose.models.Order.schema.path('refunds') || !mongoose.models.Order.schema.path('tracking.shippedAt') || !mongoose.models.Order.schema.path('payment.status').enumValues.includes('Cancelled') || !mongoose.models.Order.schema.path('marketingOptIn') || !mongoose.models.Order.schema.path('dhl.shipmentTrackingNumber') || !mongoose.models.Order.schema.path('sizeConfirmationEmail.dueAt'))) {
   mongoose.deleteModel('Order');
 }
 
