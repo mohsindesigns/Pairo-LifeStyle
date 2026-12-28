@@ -48,6 +48,7 @@ const PAY_SHORT = { "Cash on Delivery": "Cash on delivery", "Manual/Gift": "Manu
 const BOXES = [
   { key: "kpis", label: "Key figures" },
   { key: "target", label: "Sales target" },
+  { key: "salesTax", label: "Sales tax thresholds" },
   { key: "chart", label: "Net sales" },
   { key: "attention", label: "Needs your attention" },
   { key: "products", label: "Top products" },
@@ -442,6 +443,31 @@ export default function AdminDashboard() {
     );
   };
 
+  // US sales tax thresholds (Analytics > Sales Tax Thresholds): states over or close to their threshold.
+  const tx = d?.salesTax;
+  const taxBox = (phone) => {
+    if (!show("salesTax") || !tx) return null;
+    const act = tx.over + tx.soon;
+    const color = act ? "#d63638" : tx.close ? "#dba617" : G;
+    const names = tx.top.map((s) => `${s.name} ${Math.floor(s.progress * 100)}%`).join(" · ");
+    const head = act
+      ? `Sales tax: ${act} state${act === 1 ? "" : "s"} over the threshold, register to collect tax`
+      : tx.close
+        ? `Sales tax: ${tx.close} state${tx.close === 1 ? " is" : "s are"} close to the threshold`
+        : "Sales tax: no state is close to its threshold";
+    return (
+      <Link href="/admin/reports/sales-tax" className={`${BOX} flex ${phone ? "flex-col gap-1" : "items-center gap-3"} px-3 py-[9px] text-[#3c434a]! hover:bg-[#f6f7f7]`} style={act ? { borderLeft: `4px solid ${color}` } : undefined}>
+        <span className="flex items-center gap-2 min-w-0">
+          <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+          <strong className="font-semibold" style={{ color: act ? "#8a2424" : "#1d2327" }}>{head}</strong>
+        </span>
+        {names && <span className="flex-1 min-w-0 text-[12px]! text-[#50575e]! truncate">{names}</span>}
+        {!names && <span className="flex-1 text-[12px]! text-[#646970]!">{tx.registered ? `Registered in ${tx.registered} state${tx.registered === 1 ? "" : "s"}` : ""}</span>}
+        {!phone && <span className="text-[#2271b1]! font-semibold whitespace-nowrap">Thresholds</span>}
+      </Link>
+    );
+  };
+
   const dot = (a) => <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ background: a.count ? a.color || "#dba617" : "#00a32a" }} />;
   const countStyle = (a) => ({ color: a.count ? "#2271b1" : "#8c8f94" });
 
@@ -510,6 +536,7 @@ export default function AdminDashboard() {
               </div>
             )}
             {targetBox(false)}
+            {taxBox(false)}
 
             {(showChart || showAttn) && (
               <div className={`grid gap-4 items-start ${showChart && showAttn ? "min-[1100px]:grid-cols-[minmax(0,1fr)_352px]" : ""}`}>
@@ -754,6 +781,7 @@ export default function AdminDashboard() {
           <div className={`flex flex-col gap-[10px] ${dim}`}>
             {show("kpis") && kpis.length > 0 && <div className="grid grid-cols-2 gap-2">{kpis.map((k, i) => kpiTile(k, i, true))}</div>}
             {targetBox(true)}
+            {taxBox(true)}
 
             {showChart && (
               <section className={BOX}>

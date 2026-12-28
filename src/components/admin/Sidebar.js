@@ -75,6 +75,7 @@ export const MENUS = [
   { id: "analytics", title: "Analytics", icon: BarChart2, perm: "analytics.view", items: [
     { href: "/admin/analytics", label: "Store Analytics" },
     { href: "/admin/reports/sales", label: "Sales Report" },
+    { href: "/admin/reports/sales-tax", label: "Sales Tax Thresholds" },
     { href: "/admin/site-analytics", label: "Visitor Analytics" },
   ] },
   { id: "marketing", title: "Marketing", icon: Megaphone, perm: "promotions.view", items: [

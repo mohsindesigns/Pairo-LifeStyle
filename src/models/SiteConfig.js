@@ -237,6 +237,14 @@ const SiteConfigSchema = new mongoose.Schema({
       monthly:   { type: Number, default: 0 },
       updatedAt: { type: Date },
     },
+    // US sales tax thresholds (Analytics > Sales Tax Thresholds), saved by /api/admin/reports/sales-tax only.
+    // Built-in rules live in src/lib/salesTax.js; states{} holds staff's own rule for a state, registrations{} where the store collects tax.
+    salesTaxNexus: {
+      alertPercent: { type: Number },
+      states: { type: Map, of: new mongoose.Schema({ amount: Number, transactions: Number, rule: String, period: String }, { _id: false }), default: undefined },
+      registrations: { type: Map, of: new mongoose.Schema({ registered: Boolean, since: String, note: String }, { _id: false }), default: undefined },
+      updatedAt: { type: Date },
+    },
     // Abandoned-cart recovery emails (Admin > Orders > Abandoned Carts > Recovery emails)
     abandonedCart: {
       enabled:      { type: Boolean },                           // default on

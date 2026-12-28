@@ -12,18 +12,18 @@ const M = 40; // page margin
 const CW = W - M * 2; // content width
 const BOTTOM = H - 50;
 
-const INK = "#2B1D14";
-const BROWN = "#4A2C1E";
-const MUTED = "#7A6E63";
-const FAINT = "#A79C90";
-const LINE = "#E6DED3";
-const CREAM = "#F5F0E8";
-const GREEN = "#2E7D4F";
-const RED = "#B3261E";
-const BAR = "#8A5A3C";
+export const INK = "#2B1D14";
+export const BROWN = "#4A2C1E";
+export const MUTED = "#7A6E63";
+export const FAINT = "#A79C90";
+export const LINE = "#E6DED3";
+export const CREAM = "#F5F0E8";
+export const GREEN = "#2E7D4F";
+export const RED = "#B3261E";
+export const BAR = "#8A5A3C";
 
 const ASSET_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), "src", "assets");
-function readAsset(...parts) {
+export function readAsset(...parts) {
   try {
     return fs.readFileSync(path.join(ASSET_DIR, ...parts));
   } catch {
@@ -31,7 +31,7 @@ function readAsset(...parts) {
   }
 }
 
-function setupFonts(doc) {
+export function setupFonts(doc) {
   const F = { bold: "Helvetica-Bold", semi: "Helvetica-Bold", regular: "Helvetica" };
   for (const [key, file] of [["bold", "Poppins-Bold.ttf"], ["semi", "Poppins-SemiBold.ttf"], ["regular", "Poppins-Regular.ttf"]]) {
     const buf = readAsset("fonts", file);
@@ -47,7 +47,7 @@ function setupFonts(doc) {
 }
 
 // Text that fits `width` on one line, cut with "…" when too long.
-function fit(doc, text, width) {
+export function fit(doc, text, width) {
   let s = String(text ?? "");
   if (doc.widthOfString(s) <= width) return s;
   while (s.length > 1 && doc.widthOfString(`${s}…`) > width) s = s.slice(0, -1);

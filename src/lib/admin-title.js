@@ -52,6 +52,7 @@ const RULES = [
 
   ["/admin/analytics", "Store Analytics"],
   ["/admin/reports/sales", "Sales Report"],
+  ["/admin/reports/sales-tax", "Sales Tax Thresholds"],
   [`/admin/site-analytics(/${ID})?`, "Visitor Analytics"],
 
   ["/admin/discounts", "Coupons"],

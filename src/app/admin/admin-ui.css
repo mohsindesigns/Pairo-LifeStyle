@@ -562,3 +562,47 @@
   .admin-dashboard-container .sr-range .wp-seg { width: 100%; }
   .admin-dashboard-container .sr-range .wp-seg button { flex: 1 1 33%; border-bottom: 1px solid var(--wp-border); }
 }
+
+/* ---------- Analytics > Sales Tax Thresholds (.st-*) ---------- */
+.admin-dashboard-container .st-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.admin-dashboard-container .st-stats .wp-stat:nth-child(5n) { border-right: 0; }
+.admin-dashboard-container .st-c-over { color: #b32d2e !important; }
+.admin-dashboard-container .st-c-close { color: #9a6700 !important; }
+.admin-dashboard-container .st-c-registered { color: var(--wp-ok) !important; }
+.admin-dashboard-container .st-filter { margin: 0 0 12px; flex-wrap: wrap; }
+.admin-dashboard-container .st-table .wp-list-table { min-width: 900px; }
+.admin-dashboard-container .st-table td { vertical-align: top; }
+.admin-dashboard-container .st-progress-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.admin-dashboard-container .st-bar-over, .admin-dashboard-container .st-bar-soon { background: #d63638; }
+.admin-dashboard-container .st-bar-close { background: #dba617; }
+.admin-dashboard-container .st-bar-under { background: var(--wp-accent); }
+.admin-dashboard-container .st-bar-registered { background: var(--wp-ok); }
+.admin-dashboard-container .st-pill-over, .admin-dashboard-container .st-pill-soon { background: #facfd2; color: #8a2424; font-weight: 600; }
+.admin-dashboard-container .st-pill-close { background: #fcf0d4; color: #6b4b00; font-weight: 600; }
+.admin-dashboard-container .st-pill-under { background: #f0f0f1; color: #50575e; }
+.admin-dashboard-container .st-pill-registered { background: #d1e7d1; color: #1f4d10; }
+.admin-dashboard-container .st-pill-noTax { background: #f6f7f7; color: #8c8f94; }
+.admin-dashboard-container .st-msg { display: block; margin-top: 4px; max-width: 260px; white-space: normal; color: #50575e; }
+.admin-dashboard-container .st-table .wp-btn-sm { min-height: 26px; padding: 0 10px; font-size: 12px; }
+.admin-dashboard-container .st-edit-row > td { background: #f6f7f7; padding: 14px 16px !important; }
+.admin-dashboard-container .st-edit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.admin-dashboard-container .st-edit h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--wp-text); }
+.admin-dashboard-container .st-windows { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--wp-border-2); }
+.admin-dashboard-container .st-windows td { padding: 6px 8px; border-bottom: 1px solid var(--wp-border-2); font-size: 13px; white-space: nowrap; }
+.admin-dashboard-container .st-form { display: flex; flex-direction: column; gap: 8px; }
+.admin-dashboard-container .st-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--wp-text); }
+.admin-dashboard-container .st-form .st-check { flex-direction: row; align-items: center; gap: 8px; }
+.admin-dashboard-container .st-form .wp-input { width: 100%; max-width: 280px; }
+.admin-dashboard-container .st-form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.admin-dashboard-container .st-alert-select { width: 100px; }
+@media (max-width: 1100px) {
+  .admin-dashboard-container .st-edit { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 782px) {
+  .admin-dashboard-container .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-dashboard-container .st-stats .wp-stat:nth-child(5n) { border-right: 1px solid var(--wp-border-2); }
+  .admin-dashboard-container .st-stats .wp-stat:nth-child(2n) { border-right: 0; }
+  .admin-dashboard-container .st-stats .wp-stat:nth-child(-n + 4) { border-bottom: 1px solid var(--wp-border-2); }
+  .admin-dashboard-container .st-stats .wp-stat:nth-child(5) { grid-column: 1 / -1; }
+  .admin-dashboard-container .st-filter button { flex: 1 1 33%; border-bottom: 1px solid var(--wp-border); }
+}

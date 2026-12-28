@@ -534,6 +534,15 @@ export async function computeDashboard({ user, range, from, to, timeZone, now = 
   }
 
   if (access.sales) out.salesTarget = await salesTargetProgress(Number(cfg?.commerce?.salesTarget?.monthly) || 0, r, now);
+  // US sales tax thresholds (Analytics > Sales Tax Thresholds). Loaded lazily: salesTax-server imports this file.
+  if (access.sales) {
+    try {
+      const { nexusSummary } = await import("@/lib/salesTax-server");
+      out.salesTax = await nexusSummary(now);
+    } catch (error) {
+      console.error("[dashboard] sales tax thresholds failed:", error);
+    }
+  }
 
   return out;
 }

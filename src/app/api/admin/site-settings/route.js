@@ -8,8 +8,8 @@ import { can } from "@/lib/rbac";
 
 // Keys inside `commerce` that other settings pages own and save themselves, path by path: the abandoned-cart recovery
 // settings and the scheduler's last-run record (Recovery emails page), DHL Express and the blocked countries
-// (Settings > Shipping), and the monthly sales target (Analytics > Sales Report). This page only sends back its possibly stale copy of them, so they are never written from here.
-const COMMERCE_KEYS_SAVED_ELSEWHERE = new Set(['abandonedCart', 'dhl', 'blockedCountries', 'blockedCountriesMessage', 'salesTarget']);
+// (Settings > Shipping), the monthly sales target (Analytics > Sales Report) and the US sales tax thresholds (Analytics > Sales Tax Thresholds). This page only sends back its possibly stale copy of them, so they are never written from here.
+const COMMERCE_KEYS_SAVED_ELSEWHERE = new Set(['abandonedCart', 'dhl', 'blockedCountries', 'blockedCountriesMessage', 'salesTarget', 'salesTaxNexus']);
 
 // The encrypted DHL password never leaves the server (src/lib/dhl/client.js is its only reader).
 function forBrowser(config) {
