@@ -484,3 +484,17 @@
   .admin-dashboard-container .wp-ship-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .admin-dashboard-container .wp-ship-label { padding-top: 0; }
 }
+
+/* ---------- Abandoned carts: one card per cart on phones ---------- */
+.admin-dashboard-container .ac-mobile { display: none; }
+@media (max-width: 782px) {
+  .admin-dashboard-container .ac-toolbar > .wp-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .admin-dashboard-container .ac-toolbar > .wp-search { flex: 1 1 100%; }
+  .admin-dashboard-container .ac-mobile { display: block; margin-top: 6px; }
+  .admin-dashboard-container .ac-mobile-meta { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--wp-muted); font-size: 12px !important; overflow-wrap: anywhere; }
+  .admin-dashboard-container .ac-mobile-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; }
+  .admin-dashboard-container .ac-mobile-status > div { margin-top: 0 !important; }
+  .admin-dashboard-container .ac-mobile-status > .wp-btn { flex: 1 1 100%; justify-content: center; margin-top: 4px !important; }
+  .admin-dashboard-container .ac-mobile-stop { margin-top: 10px; padding: 10px; border: 1px solid #f0f0f1; border-radius: 3px; background: #fff; }
+  .admin-dashboard-container .ac-customer .wp-row-actions { margin-top: 8px; }
+}

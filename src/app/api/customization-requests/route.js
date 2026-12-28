@@ -5,6 +5,16 @@ import mongoose from "mongoose";
 import { sendCustomOrderConfirmation, sendAdminCustomOrderNotification } from "@/lib/email";
 import { NextResponse } from "next/server";
 
+// [field, label, required, max length]
+const ADDRESS_RULES = [
+  ["street", "Street address", true, 200],
+  ["city", "City", true, 80],
+  ["state", "State / Province", false, 80],
+  ["zip", "ZIP / Postal code", true, 20],
+  ["country", "Country", true, 60],
+];
+const stripTags = (s) => String(s).replace(/<\/?[^>]+(>|$)/g, "");
+
 export async function POST(req) {
   try {
     await dbConnect();
@@ -16,7 +26,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
     }
 
-    const { customer, product, customizations, additionalNotes } = body;
+    const { customer, product, customizations, additionalNotes, address } = body;
 
     // ── Validation ────────────────────────────────────────────────────
     if (!customer?.name || !customer?.email) {
@@ -24,6 +34,29 @@ export async function POST(req) {
         { error: "Name and email are required." },
         { status: 400 }
       );
+    }
+
+    // Shipping address and customization details are required (the form checks the same).
+    const addr = {};
+    for (const [key, label, required, max] of ADDRESS_RULES) {
+      const raw = address?.[key];
+      if (raw != null && typeof raw !== "string") {
+        return NextResponse.json({ error: `${label} is invalid.` }, { status: 400 });
+      }
+      const v = stripTags(raw || "").trim();
+      if (required && !v) return NextResponse.json({ error: `${label} is required.` }, { status: 400 });
+      if (v.length > max) return NextResponse.json({ error: `${label} is too long.` }, { status: 400 });
+      addr[key] = v;
+    }
+    if (addr.street.length < 5) {
+      return NextResponse.json({ error: "Please enter your full street address." }, { status: 400 });
+    }
+
+    if (typeof additionalNotes !== "string" || additionalNotes.trim().length < 10) {
+      return NextResponse.json({ error: "Please describe the customization you want." }, { status: 400 });
+    }
+    if (additionalNotes.length > 2000) {
+      return NextResponse.json({ error: "Customization details must be under 2000 characters." }, { status: 400 });
     }
 
     if (!product?.name) {
@@ -114,13 +147,14 @@ export async function POST(req) {
       },
       shippingAddress: {
         fullName: customer.name,
-        street:   "Custom Design Inquiry",
-        city:     "",
-        zip:      "",
-        country:  "",
+        street:   addr.street,
+        city:     addr.city,
+        state:    addr.state,
+        zip:      addr.zip,
+        country:  addr.country,
         phone:    customer.phone || "",
       },
-      customerNote: additionalNotes || "",
+      customerNote: additionalNotes.trim(),
       idempotencyKey,
     });
 
@@ -144,7 +178,7 @@ export async function POST(req) {
   } catch (err) {
     console.error("[CustomizationRequest POST] Unhandled error:", err);
     return NextResponse.json(
-      { error: err.message || "Internal server error." },
+      { error: "Something went wrong. Please try again." },
       { status: 500 }
     );
   }

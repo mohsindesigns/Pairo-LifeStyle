@@ -65,7 +65,7 @@ export async function POST(req, { params }) {
       },
       shippingAddress: {
         fullName: `${inquiry.firstName} ${inquiry.lastName}`.trim(),
-        street: "",
+        street: inquiry.address || "",
         city: inquiry.city || "",
         zip: "",
         country: inquiry.country || "",

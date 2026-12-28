@@ -11,7 +11,7 @@ const JACKET_TYPES = ["Biker Jacket", "Bomber Jacket", "Racer Jacket", "Aviator 
 const LEATHER_TYPES = ["Full-Grain Cowhide", "Top-Grain Lambskin", "Genuine Suede", "Shearling", "Nappa Leather", "Distressed Leather", "Vegan Leather", "Custom Specification"];
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "Custom (provide measurements)"];
 const BUDGET_RANGES = ["Under $300", "$300 – $500", "$500 – $800", "$800 – $1,200", "$1,200 – $2,000", "$2,000+", "Flexible"];
-const COUNTRIES = ["United States", "United Kingdom", "Canada", "Australia", "Germany", "France", "UAE", "Saudi Arabia", "Pakistan", "India", "Other"];
+const COUNTRIES = ["United States", "United Kingdom", "Canada", "Australia", "Germany", "France", "UAE", "Saudi Arabia", "Pakistan", "Other"];
 
 const InputField = ({ label, required, error, children }) => (
   <div className="space-y-1.5">
@@ -40,7 +40,7 @@ export default function CustomJacketForm({
 
   const initialForm = {
     firstName: "", lastName: "", email: "", phone: "",
-    country: "", city: "", jacketType: "", gender: "",
+    country: "", city: "", address: "", jacketType: "", gender: "",
     preferredLeather: "", preferredColor: "", size: "",
     additionalNotes: ""
   };
@@ -64,8 +64,15 @@ export default function CustomJacketForm({
     else if (!/^[\+\d\s\-\(\)]{7,20}$/.test(form.phone)) newErrors.phone = "Invalid phone number";
     if (!form.jacketType) newErrors.jacketType = "Please select a jacket type";
     if (!form.preferredLeather) newErrors.preferredLeather = "Please select a leather type";
-    if (form.additionalNotes && form.additionalNotes.length > 2000)
-      newErrors.additionalNotes = "Notes must be under 2000 characters";
+    if (!form.country) newErrors.country = "Please select your country";
+    if (!form.city.trim()) newErrors.city = "City is required";
+    if (!form.address.trim()) newErrors.address = "Address is required";
+    else if (form.address.trim().length < 5) newErrors.address = "Please enter your full address";
+    else if (form.address.length > 300) newErrors.address = "Address must be under 300 characters";
+    if (!form.additionalNotes.trim()) newErrors.additionalNotes = "Please describe the customization you want";
+    else if (form.additionalNotes.trim().length < 10) newErrors.additionalNotes = "Please add a little more detail about your customization";
+    else if (form.additionalNotes.length > 2000)
+      newErrors.additionalNotes = "Details must be under 2000 characters";
     return newErrors;
   };
 
@@ -230,15 +237,20 @@ export default function CustomJacketForm({
                   <InputField label="Phone Number" required error={errors.phone}>
                     <input type="tel" name="phone" value={form.phone} onChange={handleChange} placeholder="+1 (555) 000-0000" className={inputClass} />
                   </InputField>
-                  <InputField label="Country" error={errors.country}>
+                  <InputField label="Country" required error={errors.country}>
                     <ThemedSelect name="country" value={form.country} onChange={handleChange} className={selectClass}>
                       <option value="">Select country...</option>
                       {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                     </ThemedSelect>
                   </InputField>
-                  <InputField label="City" error={errors.city}>
+                  <InputField label="City" required error={errors.city}>
                     <input type="text" name="city" value={form.city} onChange={handleChange} placeholder="New York" className={inputClass} />
                   </InputField>
+                  <div className="sm:col-span-2">
+                    <InputField label="Address" required error={errors.address}>
+                      <input type="text" name="address" value={form.address} onChange={handleChange} maxLength={300} autoComplete="street-address" placeholder="Street address, apartment, state, postal code" className={inputClass} />
+                    </InputField>
+                  </div>
                 </div>
               </div>
 
@@ -356,9 +368,9 @@ export default function CustomJacketForm({
               <div>
                 <h3 className="font-heading text-lg font-black text-foreground mb-6 flex items-center gap-3">
                   <span className="w-7 h-7 rounded-full bg-primary text-white text-[12px] font-bold flex items-center justify-center">4</span>
-                  Additional Notes
+                  Customization Details
                 </h3>
-                <InputField label="Anything else we should know?" error={errors.additionalNotes}>
+                <InputField label="Describe the customization you want" required error={errors.additionalNotes}>
                   <textarea
                     name="additionalNotes"
                     value={form.additionalNotes}

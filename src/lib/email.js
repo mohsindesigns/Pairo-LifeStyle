@@ -789,9 +789,11 @@ export async function sendAdminCustomOrderNotification(order) {
         fieldRow('Customer', escapeHtml(order.shippingAddress?.fullName || 'N/A')) +
         fieldRow('Email', escapeHtml(order.customer?.email || 'N/A')) +
         fieldRow('Phone', escapeHtml(order.shippingAddress?.phone || 'N/A')) +
+        fieldRow('Address', escapeHtml([order.shippingAddress?.street, order.shippingAddress?.city, order.shippingAddress?.state, order.shippingAddress?.zip, order.shippingAddress?.country].filter(Boolean).join(', ') || 'N/A')) +
         fieldRow('Product', escapeHtml(item.name || 'N/A'))
       ))}
       ${emailPanel(fieldTable(rows), { title: 'Design Specifications' })}
+      ${order.customerNote ? emailPanel(`<p style="margin:0;font-size:13px;color:${BRAND.ink};line-height:1.7;white-space:pre-wrap;">${escapeHtml(order.customerNote)}</p>`, { title: 'Customization Details' }) : ''}
       ${buttonBlock(dashboardUrl, 'View Order & Specifications')}
     `,
   });
@@ -939,6 +941,7 @@ export async function sendCustomJacketAdminNotification(inquiry) {
     fieldRow('Name', `${escapeHtml(inquiry.firstName)} ${escapeHtml(inquiry.lastName)}`),
     fieldRow('Email', escapeHtml(inquiry.email)),
     inquiry.phone && fieldRow('Phone', escapeHtml(inquiry.phone)),
+    inquiry.address && fieldRow('Address', escapeHtml(inquiry.address)),
     inquiry.country && fieldRow('Location', `${inquiry.city ? escapeHtml(inquiry.city) + ', ' : ''}${escapeHtml(inquiry.country)}`),
   ].filter(Boolean).join('');
 
@@ -958,7 +961,7 @@ export async function sendCustomJacketAdminNotification(inquiry) {
     bodyHtml: `
       ${emailPanel(fieldTable(customerRows), { title: 'Customer' })}
       ${emailPanel(fieldTable(specRows), { title: 'Specifications' })}
-      ${inquiry.additionalNotes ? emailPanel(`<p style="margin:0;font-size:13px;color:${BRAND.ink};line-height:1.7;">${escapeHtml(inquiry.additionalNotes)}</p>`, { title: 'Additional Notes' }) : ''}
+      ${inquiry.additionalNotes ? emailPanel(`<p style="margin:0;font-size:13px;color:${BRAND.ink};line-height:1.7;">${escapeHtml(inquiry.additionalNotes)}</p>`, { title: 'Customization Details' }) : ''}
       ${inquiry.referenceImages?.length > 0 ? `<p style="margin:0 0 16px;font-size:13px;color:${BRAND.muted};"><strong>Reference Images:</strong> ${inquiry.referenceImages.length} uploaded</p>` : ''}
       ${buttonBlock(`${storeUrl}/admin/custom-jacket-inquiries`, 'View In Dashboard')}
     `,

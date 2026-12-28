@@ -199,6 +199,7 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
       <Postbox title="Contact" id="jacket-contact">
         <KV label="Email" value={<a href={`mailto:${inquiry.email}`} className="wp-link" style={{ wordBreak: "break-all" }}>{inquiry.email}</a>} />
         <KV label="Phone" value={inquiry.phone} />
+        <KV label="Address" value={inquiry.address} />
         <KV label="Location" value={[inquiry.city, inquiry.country].filter(Boolean).join(", ")} />
         <KV label="Submitted" value={formatDateTime(inquiry.createdAt)} />
       </Postbox>
@@ -214,7 +215,7 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
       </Postbox>
 
       {inquiry.additionalNotes && (
-        <Postbox title="Customer notes" id="jacket-notes">
+        <Postbox title="Customization details" id="jacket-notes">
           <div className="wp-note-body is-customer" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{inquiry.additionalNotes}</div>
         </Postbox>
       )}

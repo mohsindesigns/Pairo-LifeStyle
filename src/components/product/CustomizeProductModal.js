@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   X, Upload, ChevronDown, Palette, Layers, Settings,
   Feather, Image as ImageIcon, FileText, Check,
-  Loader2, User, Mail, Phone, AlertCircle, Scissors,
+  Loader2, User, Mail, Phone, AlertCircle, Scissors, MapPin,
 } from "lucide-react";
 
 import {
@@ -12,6 +12,16 @@ import {
   CHANGE_FUR_TYPES, CHANGE_FUR_COLORS, CHANGE_FUR_PLACEMENTS, CHANGE_FUR_DENSITIES,
   ARTWORK_SLOTS, ARTWORK_ACCEPTED_FORMATS as ACCEPTED_FORMATS,
 } from "@/lib/customizationOptions";
+
+/* ─── Shipping address fields (all but State are required; the API checks the same) ── */
+const ADDRESS_FIELDS = [
+  { key: "street",  label: "Street Address",    required: true,  wide: true, max: 200, autoComplete: "street-address" },
+  { key: "city",    label: "City",              required: true,  max: 80,  autoComplete: "address-level2" },
+  { key: "state",   label: "State / Province",  required: false, max: 80,  autoComplete: "address-level1" },
+  { key: "zip",     label: "ZIP / Postal Code", required: true,  max: 20,  autoComplete: "postal-code" },
+  { key: "country", label: "Country",           required: true,  max: 60,  autoComplete: "country-name" },
+];
+const EMPTY_ADDRESS = { street: "", city: "", state: "", zip: "", country: "" };
 
 /* ─── Shared input class ── */
 const inputCls = "w-full border border-black rounded-[var(--radius,0px)] px-3 py-2.5 text-[12px] font-medium text-black bg-white outline-none focus:ring-1 focus:ring-black transition-all placeholder-black/30";
@@ -189,6 +199,7 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
   const [submitError, setSubmitError] = useState(null);
 
   const [customer, setCustomer] = useState({ name: "", email: "", phone: "" });
+  const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [leatherColor, setLeatherColor] = useState("None");
   const [leatherColorNote, setLeatherColorNote] = useState("");
   const [leatherType, setLeatherType] = useState("None");
@@ -213,6 +224,7 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
     if (isOpen) {
       setStep("form"); setSubmitError(null); setErrors({});
       setCustomer({ name: "", email: "", phone: "" });
+      setAddress(EMPTY_ADDRESS);
       setLeatherColor("None"); setLeatherColorNote("");
       setLeatherType("None"); setLeatherTypeNote("");
       setInnerLining("None"); setInnerLiningNote("");
@@ -260,6 +272,19 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
       errs.phone = "Please enter a valid phone number (7-20 digits)";
     }
 
+    for (const f of ADDRESS_FIELDS) {
+      const v = (address[f.key] || "").trim();
+      if (f.required && !v) errs[f.key] = `${f.label} is required`;
+      else if (f.key === "street" && v && v.length < 5) errs.street = "Please enter your full street address";
+    }
+
+    const detailsClean = (additionalNotes || "").trim();
+    if (!detailsClean) {
+      errs.additionalNotes = "Please describe the customization you want";
+    } else if (detailsClean.length < 10) {
+      errs.additionalNotes = "Please add a little more detail about your customization";
+    }
+
     if (leatherColor === "Other" && (!leatherColorNote || !leatherColorNote.trim())) {
       errs.leatherColorNote = "Please specify custom leather color";
     }
@@ -292,6 +317,7 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
     try {
       const payload = {
         customer,
+        address,
         product: {
           id: product._id || product.id || null,
           name: product.name,
@@ -446,6 +472,37 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
                 </div>
               </div>
 
+              {/* ─ Shipping Address ─ */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-black mb-3 pb-2 border-b border-black flex items-center gap-1.5">
+                  <MapPin className="w-3 h-3" /> Shipping Address
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {ADDRESS_FIELDS.map((f) => (
+                    <div key={f.key} className={`space-y-1 ${f.wide ? "col-span-2" : "col-span-2 sm:col-span-1"}`}>
+                      <input
+                        type="text"
+                        name={f.key}
+                        autoComplete={f.autoComplete}
+                        maxLength={f.max}
+                        placeholder={`${f.label}${f.required ? " *" : ""}`}
+                        aria-label={f.label}
+                        value={address[f.key]}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/<\/?[^>]+(>|$)/g, "").slice(0, f.max);
+                          setAddress((p) => ({ ...p, [f.key]: val }));
+                          setErrors((prev) => ({ ...prev, [f.key]: "" }));
+                        }}
+                        className={`${inputCls} ${errors[f.key] ? "border-red-500" : ""}`}
+                      />
+                      {errors[f.key] && (
+                        <p className="text-[10px] text-red-500 font-semibold">{errors[f.key]}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* ─ Design Preferences ─ */}
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-black pb-2 border-b border-black">
                 Design Preferences
@@ -539,15 +596,19 @@ export default function CustomizeProductModal({ product, isOpen, onClose }) {
 
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-black mb-2">
-                  Special Instructions / Design Vision
+                  Customization Details <span className="text-red-500">*</span>
                 </p>
                 <textarea
                   rows={3}
+                  maxLength={2000}
                   value={additionalNotes}
-                  onChange={(e) => setAdditionalNotes(e.target.value)}
-                  placeholder="Describe your design vision in detail — stitching style, custom pockets, lining patterns, any special requests..."
-                  className={`${inputCls} resize-none`}
+                  onChange={(e) => { setAdditionalNotes(e.target.value); setErrors((prev) => ({ ...prev, additionalNotes: "" })); }}
+                  placeholder="Describe the customization you want in detail — stitching style, custom pockets, lining patterns, any special requests..."
+                  className={`${inputCls} resize-none ${errors.additionalNotes ? "border-red-500" : ""}`}
                 />
+                {errors.additionalNotes && (
+                  <p className="text-[10px] text-red-500 font-semibold mt-1">{errors.additionalNotes}</p>
+                )}
               </div>
             </div>
 

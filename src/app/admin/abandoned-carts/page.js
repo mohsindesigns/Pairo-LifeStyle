@@ -367,8 +367,8 @@ export default function AbandonedCartsPage() {
       <th scope="col">Customer</th>
       <th scope="col" className="wp-hide-sm">Location</th>
       <th scope="col" className="wp-hide-sm wp-num" style={{ textAlign: "right" }}>Cart</th>
-      <th scope="col">Status</th>
-      <th scope="col" style={{ minWidth: 170 }}>Stopped at</th>
+      <th scope="col" className="wp-hide-sm">Status</th>
+      <th scope="col" className="wp-hide-sm" style={{ minWidth: 170 }}>Stopped at</th>
       <th scope="col" className="wp-hide-sm" style={{ minWidth: 200 }}>Why not completed</th>
       <th scope="col" className="wp-hide-sm">Last activity</th>
     </tr>
@@ -424,7 +424,7 @@ export default function AbandonedCartsPage() {
           ))}
         </nav>
 
-        <div className="wp-toolbar">
+        <div className="wp-toolbar ac-toolbar">
           <label htmlFor="abandoned-carts-bulk" className="sr-only">Bulk actions</label>
           <ThemedSelect
             id="abandoned-carts-bulk"
@@ -510,8 +510,8 @@ export default function AbandonedCartsPage() {
                     <td><Skeleton height={16} width="60%" /><Skeleton height={12} width="45%" style={{ marginTop: 8 }} /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width={60} style={{ marginLeft: "auto" }} /></td>
-                    <td><Skeleton height={22} width={84} /></td>
-                    <td><Skeleton height={14} width="70%" /></td>
+                    <td className="wp-hide-sm"><Skeleton height={22} width={84} /></td>
+                    <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                     <td className="wp-hide-sm"><Skeleton height={14} width="70%" /></td>
                   </tr>
@@ -532,6 +532,27 @@ export default function AbandonedCartsPage() {
                   const count = (item.items || []).reduce((n, it) => n + (Number(it.quantity) || 1), 0);
                   const amount = formatMoney(item.cartTotal || item.cartSubtotal || 0);
                   const selected = selectedIds.includes(item._id);
+                  const location = [item.shippingAddress?.city, item.shippingAddress?.state, item.shippingAddress?.country].filter(Boolean).join(", ");
+                  const remindersSent = (item.reminders || []).filter((r) => r.status === "sent").length + (item.recoveryEmail?.sent ? 1 : 0) + (item.reminderEmail?.sent ? 1 : 0);
+                  // Shown in the Status column on wide screens and inside the customer card on phones.
+                  const statusBlock = (
+                    <>
+                      <span className={`wp-pill wp-pill-sm ${item.status === "recovered" ? "wp-st-delivered" : "wp-st-confirmed"}`}>
+                        {item.status === "recovered" ? "Completed" : "In Progress"}
+                      </span>
+                      {item.status === "recovered" && item.orderId?.orderNumber && (
+                        <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Order #{item.orderId.orderNumber}</div>
+                      )}
+                      {remindersSent > 0 && (
+                        <div className="wp-muted wp-small" style={{ marginTop: 4 }}>{remindersSent} reminder email{remindersSent === 1 ? "" : "s"} sent</div>
+                      )}
+                      {canSend && !isTrash && item.status === "active" && item.contact?.email && (
+                        <button type="button" className="wp-btn" style={{ marginTop: 6, whiteSpace: "nowrap" }} aria-label={`Send a reminder email to ${name}`} onClick={() => setRemindCart(item)}>
+                          <Send className="w-3 h-3" aria-hidden="true" /> Send reminder
+                        </button>
+                      )}
+                    </>
+                  );
                   return (
                     <Fragment key={item._id}>
                       <tr className={selected || isOpen ? "is-selected" : undefined}>
@@ -543,7 +564,7 @@ export default function AbandonedCartsPage() {
                             onChange={() => toggleSelect(item._id)}
                           />
                         </td>
-                        <td style={{ minWidth: 0, wordBreak: "break-word" }}>
+                        <td className="ac-customer" style={{ minWidth: 0, wordBreak: "break-word" }}>
                           <button
                             type="button"
                             className="wp-row-title"
@@ -554,7 +575,7 @@ export default function AbandonedCartsPage() {
                             {name}
                           </button>
                           {item.contact?.email && (
-                            <div className="wp-small" style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, wordBreak: "break-all" }}>
+                            <div className="wp-small" style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, overflowWrap: "anywhere" }}>
                               <Mail className="w-3 h-3 shrink-0" aria-hidden="true" />{item.contact.email}
                             </div>
                           )}
@@ -563,8 +584,25 @@ export default function AbandonedCartsPage() {
                               <Phone className="w-3 h-3 shrink-0" aria-hidden="true" />{item.contact.phone}
                             </div>
                           )}
-                          <div className="wp-mobile-meta">
-                            {count} item{count === 1 ? "" : "s"} · <span className="wp-strong">{amount}</span> · {fmtDateTime(item.updatedAt)}
+                          {/* Phones: the other columns are hidden, so the card carries status, step and the reminder button. */}
+                          <div className="ac-mobile">
+                            <div className="ac-mobile-meta">
+                              {count} item{count === 1 ? "" : "s"} · <span className="wp-strong">{amount}</span> · {fmtDateTime(item.updatedAt)}
+                            </div>
+                            {location && (
+                              <div className="ac-mobile-meta">
+                                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />{location}
+                              </div>
+                            )}
+                            <div className="ac-mobile-status">{statusBlock}</div>
+                            <div className="ac-mobile-stop">
+                              <StoppedAt item={item} />
+                              {item.lastError?.reason && (item.errorCount || (item.checkoutErrors || []).length) > 0 && (
+                                <div style={{ marginTop: 8 }}>
+                                  <WhyNotCompleted item={item} onDetails={() => setExpanded(item._id)} />
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <div className="wp-row-actions">
                             {isTrash ? (
@@ -584,7 +622,7 @@ export default function AbandonedCartsPage() {
                         <td className="wp-hide-sm wp-muted">
                           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                             <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            {[item.shippingAddress?.city, item.shippingAddress?.state, item.shippingAddress?.country].filter(Boolean).join(", ") || "—"}
+                            {location || "—"}
                           </div>
                           <div className="wp-small" style={{ marginTop: 2 }}>IP: {item.ipAddress || "—"}</div>
                           {placeOf(item.ipLocation) && <div className="wp-small" style={{ marginTop: 2 }}>Located: {placeOf(item.ipLocation)}</div>}
@@ -593,24 +631,8 @@ export default function AbandonedCartsPage() {
                           <div className="wp-strong">{amount}</div>
                           <div className="wp-muted wp-small">{count} item{count === 1 ? "" : "s"}</div>
                         </td>
-                        <td>
-                          <span className={`wp-pill wp-pill-sm ${item.status === "recovered" ? "wp-st-delivered" : "wp-st-confirmed"}`}>
-                            {item.status === "recovered" ? "Completed" : "In Progress"}
-                          </span>
-                          {item.status === "recovered" && item.orderId?.orderNumber && (
-                            <div className="wp-muted wp-small" style={{ marginTop: 4 }}>Order #{item.orderId.orderNumber}</div>
-                          )}
-                          {(() => {
-                            const n = (item.reminders || []).filter((r) => r.status === "sent").length + (item.recoveryEmail?.sent ? 1 : 0) + (item.reminderEmail?.sent ? 1 : 0);
-                            return n > 0 ? <div className="wp-muted wp-small" style={{ marginTop: 4 }}>{n} reminder email{n === 1 ? "" : "s"} sent</div> : null;
-                          })()}
-                          {canSend && !isTrash && item.status === "active" && item.contact?.email && (
-                            <button type="button" className="wp-btn" style={{ marginTop: 6, whiteSpace: "nowrap" }} aria-label={`Send a reminder email to ${name}`} onClick={() => setRemindCart(item)}>
-                              <Send className="w-3 h-3" aria-hidden="true" /> Send reminder
-                            </button>
-                          )}
-                        </td>
-                        <td>
+                        <td className="wp-hide-sm">{statusBlock}</td>
+                        <td className="wp-hide-sm">
                           <StoppedAt item={item} />
                         </td>
                         <td className="wp-hide-sm">

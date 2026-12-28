@@ -6,6 +6,7 @@ import { Check, ArrowRight, Printer, PhoneCall, HelpCircle, Loader2, Calendar, M
 import { useCart } from "@/context/CartContext";
 import { IDEMPOTENCY_STORAGE_KEY } from "@/lib/checkoutStorage";
 import { trackPurchase } from "@/lib/analytics";
+import CustomsFeeNotice from "@/components/checkout/CustomsFeeNotice";
 
 const POLL_INTERVAL_MS = 1500;
 const POLL_MAX_ATTEMPTS = 20;
@@ -414,6 +415,8 @@ export default function SuccessPage() {
                   )}
                 </div>
               </div>
+
+              <CustomsFeeNotice />
             </div>
 
             {/* Shipping & Payment Details */}

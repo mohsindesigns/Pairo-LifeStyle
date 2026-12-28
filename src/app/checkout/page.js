@@ -22,6 +22,7 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
+import CustomsFeeNotice from "@/components/checkout/CustomsFeeNotice";
 
 const STRIPE_APPEARANCE = {
   theme: "flat",
@@ -1571,6 +1572,8 @@ export default function CheckoutPage() {
         <span className="text-sm font-bold uppercase tracking-wider text-black">Total</span>
         <span className="text-2xl font-black text-black font-mono">${money(cartTotal)}</span>
       </div>
+
+      <CustomsFeeNotice />
     </div>
     </>
   );
@@ -2119,6 +2122,7 @@ export default function CheckoutPage() {
             {/* 4. Payment Method */}
             <section className="space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-black">Payment</h2>
+              <CustomsFeeNotice />
               {isRestricted ? (
                 <div className="border border-red-200 bg-red-50 rounded-[4px] p-4">
                   <p className="text-[13px] font-bold text-red-800">Checkout Unavailable</p>

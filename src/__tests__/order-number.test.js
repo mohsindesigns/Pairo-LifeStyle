@@ -74,7 +74,13 @@ describe("order numbers", () => {
     const res = await POST(new Request("http://localhost/api/customization-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customer: { name: "Test Person", email: "order-number-test@example.invalid" }, product: { name: "Custom Jacket", price: 500 }, customizations: {} }),
+      body: JSON.stringify({
+        customer: { name: "Test Person", email: "order-number-test@example.invalid" },
+        address: { street: "12 Test Street", city: "Austin", state: "TX", zip: "73301", country: "United States" },
+        product: { name: "Custom Jacket", price: 500 },
+        customizations: {},
+        additionalNotes: "Brown leather with a fur collar, please.",
+      }),
     }));
     expect(res.status).toBe(201);
     const body = await res.json();

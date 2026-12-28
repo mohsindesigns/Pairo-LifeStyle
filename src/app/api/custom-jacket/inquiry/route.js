@@ -35,7 +35,7 @@ export async function POST(req) {
     const body = sanitizeObject(rawBody);
 
     const {
-      firstName, lastName, email, phone, country, city,
+      firstName, lastName, email, phone, country, city, address,
       jacketType, gender, preferredLeather, preferredColor, size,
       budget, deadline, referenceImages, additionalNotes
     } = body;
@@ -49,6 +49,14 @@ export async function POST(req) {
     if (!phone?.trim()) return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
     if (!jacketType?.trim()) return NextResponse.json({ error: "Jacket type is required" }, { status: 400 });
     if (!preferredLeather?.trim()) return NextResponse.json({ error: "Preferred leather is required" }, { status: 400 });
+    if (typeof country !== "string" || !country.trim()) return NextResponse.json({ error: "Country is required" }, { status: 400 });
+    if (typeof city !== "string" || !city.trim()) return NextResponse.json({ error: "City is required" }, { status: 400 });
+    if (typeof address !== "string" || address.trim().length < 5) return NextResponse.json({ error: "Please enter your full address" }, { status: 400 });
+    if (address.length > 300) return NextResponse.json({ error: "Address must be under 300 characters" }, { status: 400 });
+    if (typeof additionalNotes !== "string" || additionalNotes.trim().length < 10) {
+      return NextResponse.json({ error: "Please describe the customization you want" }, { status: 400 });
+    }
+    if (additionalNotes.length > 2000) return NextResponse.json({ error: "Customization details must be under 2000 characters" }, { status: 400 });
 
     await dbConnect();
 
@@ -59,8 +67,9 @@ export async function POST(req) {
       lastName: lastName.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
-      country: country?.trim() || "",
-      city: city?.trim() || "",
+      country: country.trim(),
+      city: city.trim(),
+      address: address.trim(),
       jacketType: jacketType.trim(),
       gender: gender || "",
       preferredLeather: preferredLeather.trim(),
@@ -69,7 +78,7 @@ export async function POST(req) {
       budget: budget || "",
       deadline: deadline?.trim() || "",
       referenceImages: Array.isArray(referenceImages) ? referenceImages : [],
-      additionalNotes: additionalNotes?.trim() || "",
+      additionalNotes: additionalNotes.trim(),
       ipAddress: ip,
       userAgent
     });

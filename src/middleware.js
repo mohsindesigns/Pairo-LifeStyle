@@ -1,10 +1,22 @@
 import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
+import { isBlockedVisitorCountry, blockedVisitorResponse } from "@/lib/geoBlock";
 
 // The jwt callback ends expired staff sessions, but middleware reads the raw cookie, so check here too.
 const staffSessionExpired = (token) => Boolean(token?.staffExpiresAt && Date.now() > token.staffExpiresAt);
 
+// Only these paths need the session checks below; every other request just gets the country check.
+const needsAuthChecks = (path) =>
+    path === "/admin" || path.startsWith("/admin/") || path === "/admin-login" ||
+    path.startsWith("/api/admin/") || path.startsWith("/uploads/");
+
 export async function middleware(req) {
+    // Visitors from blocked countries (Cloudflare tells us the country) cannot open the site at all.
+    const country = req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country");
+    if (isBlockedVisitorCountry(country)) return blockedVisitorResponse();
+
+    if (!needsAuthChecks(req.nextUrl.pathname)) return NextResponse.next();
+
     // 1. Try default getToken (infers from req.url / NEXTAUTH_URL)
     let token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
     
@@ -151,11 +163,6 @@ export async function middleware(req) {
 }
 
 export const config = {
-  matcher: [
-    "/admin",
-    "/admin/:path*",
-    "/admin-login",
-    "/api/admin/:path*",
-    "/uploads/:path*"
-  ],
+  // Every request (for the country block), except Next's own build files and image optimizer.
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
