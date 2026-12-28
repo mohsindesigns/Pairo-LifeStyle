@@ -70,6 +70,7 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
   const [unit, setUnit] = useState("inches");
   const [measurements, setMeasurements] = useState({});
   const [notes, setNotes] = useState("");
+  const [notesError, setNotesError] = useState("");
   const [later, setLater] = useState(false);
   const [errors, setErrors] = useState({});
   const [activeTooltip, setActiveTooltip] = useState(null);
@@ -136,9 +137,20 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
   const handleAdd = () => {
     const found = validateMeasurements(measurements, unit, later);
     setErrors(found);
+    // Fitting notes are required, also when the measurements come later.
+    const notesMissing = notes.trim().length < 3;
+    setNotesError(notesMissing ? "Please tell us your fitting requirements" : "");
     const first = ALL_FIELDS.find((f) => found[f.key]);
     if (first) {
       window.requestAnimationFrame(() => focusField(first.key));
+      return;
+    }
+    if (notesMissing) {
+      window.requestAnimationFrame(() => {
+        const el = document.getElementById("m2m-notes");
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        el?.focus({ preventScroll: true });
+      });
       return;
     }
 
@@ -247,6 +259,11 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
   );
 
   const hasErrors = Object.keys(errors).length > 0;
+  const errorMessage = hasErrors
+    ? "Please fix the highlighted measurements, or tick \"I will send my measurements later\"."
+    : notesError
+      ? "Please fill in Fitting Notes / Special Requests."
+      : "";
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-5">
@@ -343,16 +360,24 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
           {/* Notes */}
           <div>
             <label htmlFor="m2m-notes" className="block text-[10px] font-bold uppercase tracking-[0.2em] text-black mb-2 pb-2 border-b border-black">
-              Fitting Notes / Special Requests
+              Fitting Notes / Special Requests<span aria-hidden="true" className="text-red-600"> *</span>
             </label>
             <textarea
               id="m2m-notes"
               rows={3}
+              maxLength={1000}
+              required
+              aria-required="true"
+              aria-invalid={notesError ? "true" : undefined}
+              aria-describedby={notesError ? "m2m-notes-error" : undefined}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Posture details, shoulder pads, custom fit preferences..."
-              className="w-full border border-black rounded-[var(--radius,0px)] px-3 py-2.5 text-base sm:text-[13px] font-medium text-black bg-white outline-none focus:ring-1 focus:ring-black transition-all placeholder-black/30 resize-none"
+              onChange={(e) => { setNotes(e.target.value); if (notesError) setNotesError(""); }}
+              placeholder="How you like it to fit (slim, regular, relaxed), posture details, shoulder pads, anything else..."
+              className={`w-full border rounded-[var(--radius,0px)] px-3 py-2.5 text-base sm:text-[13px] font-medium text-black bg-white outline-none focus:ring-1 transition-all placeholder-black/30 resize-none ${notesError ? "border-red-600 focus:ring-red-600" : "border-black focus:ring-black"}`}
             />
+            {notesError && (
+              <p id="m2m-notes-error" className="mt-1 text-[11px] font-semibold text-red-600">{notesError}</p>
+            )}
           </div>
         </div>
 
@@ -371,9 +396,9 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
             <span className="text-[15px] font-bold">${total.toFixed(2)}</span>
           </div>
 
-          {hasErrors && (
+          {errorMessage && (
             <p role="alert" className="mb-2 text-[12px] font-medium text-red-600">
-              Please fix the highlighted measurements, or tick &quot;I will send my measurements later&quot;.
+              {errorMessage}
             </p>
           )}
 
