@@ -6,6 +6,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { sanitizeObject, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { scheduleCapture } from "@/lib/marketing/capture-hook";
+import { resolveIpLocation } from "@/lib/geoIp";
 
 export async function POST(req) {
   try {
@@ -61,6 +62,13 @@ export async function POST(req) {
     await dbConnect();
 
     const userAgent = req.headers.get("user-agent") || "";
+    // Where the shopper is (city, state, country, ISP, map pin), shown to staff on the inquiry.
+    let ipLocation = null;
+    try {
+      ipLocation = await resolveIpLocation(ip);
+    } catch (e) {
+      console.error("[CustomJacketInquiry] IP location lookup failed:", e.message);
+    }
 
     const inquiry = await CustomJacketInquiry.create({
       firstName: firstName.trim(),
@@ -80,6 +88,7 @@ export async function POST(req) {
       referenceImages: Array.isArray(referenceImages) ? referenceImages : [],
       additionalNotes: additionalNotes.trim(),
       ipAddress: ip,
+      ...(ipLocation ? { ipLocation } : {}),
       userAgent
     });
 

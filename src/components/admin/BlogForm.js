@@ -15,6 +15,7 @@ import { toast } from "react-hot-toast";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import DatePicker from "@/components/ui/DatePicker";
 import { openPreview } from "@/components/ui/preview-panel";
+import { SITE_HOST } from "@/lib/siteUrl";
 
 export default function BlogForm({ blogId }) {
    const router = useRouter();
@@ -338,7 +339,7 @@ export default function BlogForm({ blogId }) {
                   />
                   <div className="wp-small flex flex-wrap items-center gap-1.5 min-w-0" style={{ marginTop: 8, color: "#3c434a", wordBreak: "break-all" }}>
                      <span className="wp-strong">Permalink:</span>
-                     <span className="wp-muted">pairo.store/blog/</span>
+                     <span className="wp-muted">{SITE_HOST}/blog/</span>
                      {editSlug ? (
                         <>
                            <label htmlFor="blog-slug-input" className="sr-only">Permalink slug</label>

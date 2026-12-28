@@ -62,6 +62,8 @@ export async function POST(req, { params }) {
       customer: {
         email: inquiry.email,
         isGuest: true,
+        ...(inquiry.ipAddress ? { ipAddress: inquiry.ipAddress } : {}),
+        ...(inquiry.ipLocation ? { ipLocation: inquiry.ipLocation } : {}),
       },
       shippingAddress: {
         fullName: `${inquiry.firstName} ${inquiry.lastName}`.trim(),

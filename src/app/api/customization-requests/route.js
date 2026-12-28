@@ -4,6 +4,9 @@ import { getNextOrderNumber } from "@/lib/orderNumber";
 import mongoose from "mongoose";
 import { sendCustomOrderConfirmation, sendAdminCustomOrderNotification } from "@/lib/email";
 import { NextResponse } from "next/server";
+import Product from "@/models/Product";
+import { resolveIpLocation } from "@/lib/geoIp";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 // [field, label, required, max length]
 const ADDRESS_RULES = [
@@ -17,6 +20,12 @@ const stripTags = (s) => String(s).replace(/<\/?[^>]+(>|$)/g, "");
 
 export async function POST(req) {
   try {
+    // Public form: 5 requests a minute per IP.
+    const rateCheck = await checkRateLimit(req, { limit: 5, window: 60, keyPrefix: "CUSTOMIZATION_REQUEST" });
+    if (!rateCheck.success) {
+      return NextResponse.json({ error: `Too many requests. Please wait ${rateCheck.resetIn} seconds and try again.` }, { status: 429 });
+    }
+
     await dbConnect();
 
     let body;
@@ -84,6 +93,21 @@ export async function POST(req) {
     if (product.id && mongoose.Types.ObjectId.isValid(product.id)) {
       productId = new mongoose.Types.ObjectId(product.id);
     }
+    // Name, SKU and price come from the product itself when we can find it (the browser's copy is only a fallback).
+    const productDoc = productId
+      ? await Product.findById(productId).select("name sku slug price images image").lean()
+      : null;
+    const itemName = productDoc?.name || String(product.name).slice(0, 200);
+    const itemPrice = Number(productDoc?.price ?? product.price) || 0;
+
+    // Where the shopper is: their IP and its location (city, state, country, ISP, map pin), like a checkout order.
+    const ipAddress = getClientIp(req);
+    let ipLocation = null;
+    try {
+      ipLocation = await resolveIpLocation(ipAddress);
+    } catch (e) {
+      console.error("[CustomizationRequest] IP location lookup failed:", e.message);
+    }
 
     // ── Build customization sub-document ─────────────────────────────
     const customizationData = {
@@ -121,20 +145,21 @@ export async function POST(req) {
       items: [
         {
           ...(productId ? { productId } : {}),
-          name:            product.name,
-          slug:            product.slug || "",
-          image:           product.image || product.images?.[0] || "",
-          priceAtPurchase: Number(product.price) || 0,
+          name:            itemName,
+          sku:             productDoc?.sku || "",
+          slug:            productDoc?.slug || product.slug || "",
+          image:           productDoc?.images?.[0] || productDoc?.image || product.image || product.images?.[0] || "",
+          priceAtPurchase: itemPrice,
           quantity:        1,
           customization:   customizationData,
         },
       ],
       financials: {
-        subtotal:     Number(product.price) || 0,
+        subtotal:     itemPrice,
         shippingCost: 0,
         tax:          0,
         discountTotal: 0,
-        total:        Number(product.price) || 0,
+        total:        itemPrice,
         currency:     "USD",
       },
       payment: {
@@ -144,6 +169,8 @@ export async function POST(req) {
       customer: {
         email:   customer.email,
         isGuest: true,
+        ipAddress,
+        ...(ipLocation ? { ipLocation } : {}),
       },
       shippingAddress: {
         fullName: customer.name,

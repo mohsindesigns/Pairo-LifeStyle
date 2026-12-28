@@ -9,6 +9,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import MediaPicker from "./MediaPicker";
+import { SITE_URL, SITE_HOST } from "@/lib/siteUrl";
 
 export default function SEOConfigPanel({
   seo = {},
@@ -81,7 +82,7 @@ export default function SEOConfigPanel({
   const handleAutoGenerate = () => {
     const cleanDesc = stripHtml(parentDescription).substring(0, 155);
     const resolvedSlug = parentSlug ? parentSlug.toLowerCase() : "";
-    const siteUrl = "https://pairo.store";
+    const siteUrl = SITE_URL;
     
     let pathPrefix = "/";
     if (parentType === "product") pathPrefix = "/shop/";
@@ -338,8 +339,8 @@ export default function SEOConfigPanel({
                     <div style={{ maxWidth: activePreviewTab === "google-mobile" ? 380 : 600, wordBreak: "break-word" }}>
                       <div style={{ color: "#006621", fontSize: 14, lineHeight: "20px" }}>
                         {activePreviewTab === "google-mobile"
-                          ? <>pairo.store › {parentSlug || "slug"}</>
-                          : <>https://pairo.store › {parentSlug || "slug"}</>}
+                          ? <>{SITE_HOST} › {parentSlug || "slug"}</>
+                          : <>{SITE_URL} › {parentSlug || "slug"}</>}
                       </div>
                       <div style={{ color: "#1a0dab", fontSize: 18, lineHeight: "24px", margin: "2px 0 3px" }}>
                         {displayTitle}
@@ -503,7 +504,7 @@ export default function SEOConfigPanel({
                         <img src={displayOgImage} alt="OG Card" className="w-full h-full object-cover" />
                       </div>
                       <div style={{ padding: "10px 12px", borderTop: "1px solid #dcdcde", background: "#f2f3f5" }}>
-                        <div style={{ color: "#606770", fontSize: 12, textTransform: "uppercase" }}>pairo.store</div>
+                        <div style={{ color: "#606770", fontSize: 12, textTransform: "uppercase" }}>{SITE_HOST}</div>
                         <div className="truncate" style={{ fontWeight: 600, fontSize: 16, color: "#1d2129", marginTop: 2 }}>{displayOgTitle}</div>
                         <div className="line-clamp-2" style={{ color: "#606770", fontSize: 14, marginTop: 2 }}>{displayOgDesc}</div>
                       </div>
@@ -520,7 +521,7 @@ export default function SEOConfigPanel({
                         <img src={displayTwImage} alt="Twitter Card" className="w-full h-full object-cover" />
                       </div>
                       <div style={{ padding: "10px 12px", borderTop: "1px solid #dcdcde" }}>
-                        <div style={{ color: "#536471", fontSize: 13 }}>pairo.store</div>
+                        <div style={{ color: "#536471", fontSize: 13 }}>{SITE_HOST}</div>
                         <div className="truncate" style={{ fontSize: 15, color: "#0f1419", marginTop: 2 }}>{displayTwTitle}</div>
                         <div className="line-clamp-2" style={{ color: "#536471", fontSize: 14, marginTop: 2 }}>{displayTwDesc}</div>
                       </div>

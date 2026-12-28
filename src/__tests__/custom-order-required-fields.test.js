@@ -11,11 +11,15 @@ vi.mock("@/lib/email", () => ({
   sendCustomJacketAdminNotification: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/marketing/capture-hook", () => ({ scheduleCapture: vi.fn() }));
+vi.mock("@/lib/geoIp", () => ({
+  resolveIpLocation: vi.fn(async (ip) => ({ city: "Austin", state: "Texas", county: "Travis County", country: "United States", countryCode: "US", postal: "73301", lat: 30.27, lon: -97.74, mapsUrl: "https://www.google.com/maps?q=30.27,-97.74", isp: "Test ISP", timezone: "America/Chicago", ip })),
+}));
 
 import dbConnect from "@/lib/db";
 import mongoose from "mongoose";
 import Order from "@/models/Order";
 import CustomJacketInquiry from "@/models/CustomJacketInquiry";
+import Product from "@/models/Product";
 import { POST as customizationPOST } from "@/app/api/customization-requests/route";
 import { POST as jacketPOST } from "@/app/api/custom-jacket/inquiry/route";
 import { isBlockedVisitorCountry, blockedVisitorResponse } from "@/lib/geoBlock";
@@ -48,8 +52,13 @@ const jacket = (over = {}) => ({
   ...over,
 });
 
-beforeAll(async () => { await dbConnect(); });
+const PRODUCT_ID = new mongoose.Types.ObjectId();
+beforeAll(async () => {
+  await dbConnect();
+  await Product.collection.insertOne({ _id: PRODUCT_ID, name: "Test Custom Coat", slug: `test-custom-coat-${PRODUCT_ID}`, sku: "PLS-TEST-01", price: 199, images: ["/x.jpg"], status: "published" });
+});
 afterAll(async () => {
+  await Product.collection.deleteOne({ _id: PRODUCT_ID });
   await Order.deleteMany({ "customer.email": EMAIL });
   await CustomJacketInquiry.deleteMany({ email: EMAIL });
   await mongoose.disconnect();
@@ -90,6 +99,17 @@ describe("Customize Product inquiry needs an address and customization details",
     expect(order.shippingAddress).toMatchObject({ street: "12 Test Street", city: "Austin", zip: "73301", country: "United States" });
     expect(order.customerNote).toBe("Black leather, silver zips and a removable hood.");
   });
+
+  it("saves the product's SKU, name and price from the product, and the shopper's IP and its location", async () => {
+    const res = await post(customizationPOST, "/api/customization-requests", customization({ product: { id: String(PRODUCT_ID), name: "Typed name", price: 1 } }));
+    expect(res.status).toBe(201);
+    const { orderNumber } = await res.json();
+    const order = await Order.findOne({ orderNumber }).lean();
+    expect(order.items[0]).toMatchObject({ sku: "PLS-TEST-01", name: "Test Custom Coat", priceAtPurchase: 199 });
+    expect(order.financials.total).toBe(199);
+    expect(order.customer.ipAddress).toMatch(/^198\.51\.100\./);
+    expect(order.customer.ipLocation).toMatchObject({ city: "Austin", state: "Texas", country: "United States", isp: "Test ISP", timezone: "America/Chicago" });
+  });
 });
 
 describe("Custom Jacket inquiry needs an address and customization details", () => {
@@ -116,6 +136,7 @@ describe("Custom Jacket inquiry needs an address and customization details", () 
     const { id } = await res.json();
     const saved = await CustomJacketInquiry.findById(id).lean();
     expect(saved.address).toBe("12 Test Street, TX 73301");
+    expect(saved.ipLocation).toMatchObject({ city: "Austin", state: "Texas", country: "United States", lat: 30.27 });
   });
 });
 

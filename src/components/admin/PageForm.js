@@ -69,6 +69,7 @@ import { planTemplateChange } from "./builder/templateChange";
 import * as LucideIcons from "lucide-react";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { PreviewLink } from "@/components/ui/preview-panel";
+import { SITE_HOST } from "@/lib/siteUrl";
 
 const QuillEditor = dynamic(() => import("@/components/admin/QuillEditor"), { ssr: false });
 
@@ -724,7 +725,7 @@ export default function PageForm({ pageId }) {
                   />
                   <div className="wp-small flex flex-wrap items-center gap-1.5 break-words" style={{ marginTop: 8, color: "#3c434a" }}>
                      <span className="wp-strong">Permalink:</span>
-                     <span className="wp-muted break-all">pairo.store/</span>
+                     <span className="wp-muted break-all">{SITE_HOST}/</span>
                      {page.isSystem ? (
                         <>
                            <span className="wp-strong break-all">{page.slug}</span>

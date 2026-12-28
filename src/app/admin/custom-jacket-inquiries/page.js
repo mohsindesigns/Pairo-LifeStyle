@@ -13,6 +13,7 @@ import {
 } from "../contact/_shared/inbox-ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { PreviewLink } from "@/components/ui/preview-panel";
+import OffsiteLink from "@/components/ui/OffsiteLink";
 
 const API = "/api/admin/custom-jacket-inquiries";
 
@@ -202,6 +203,31 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
         <KV label="Address" value={inquiry.address} />
         <KV label="Location" value={[inquiry.city, inquiry.country].filter(Boolean).join(", ")} />
         <KV label="Submitted" value={formatDateTime(inquiry.createdAt)} />
+      </Postbox>
+
+      <Postbox title="IP & location" id="jacket-ip">
+        <KV label="IP" value={inquiry.ipAddress ? <span className="font-mono" style={{ wordBreak: "break-all" }}>{inquiry.ipAddress}</span> : null} />
+        {inquiry.ipLocation ? (
+          <>
+            <KV label="City" value={inquiry.ipLocation.city} />
+            <KV label="State" value={inquiry.ipLocation.state} />
+            <KV label="County" value={inquiry.ipLocation.county} />
+            <KV label="Country" value={[inquiry.ipLocation.country, inquiry.ipLocation.countryCode && `(${inquiry.ipLocation.countryCode})`].filter(Boolean).join(" ")} />
+            <KV label="Postal / Zip" value={inquiry.ipLocation.postal} />
+            <KV label="Timezone" value={inquiry.ipLocation.timezone} />
+            <KV label="ISP" value={inquiry.ipLocation.isp} />
+            {inquiry.ipLocation.lat != null && inquiry.ipLocation.lon != null && (
+              <p style={{ margin: "10px 0 0" }}>
+                {/* Google Maps refuses to be framed, so it opens in its own tab. */}
+                <OffsiteLink href={inquiry.ipLocation.mapsUrl || `https://www.google.com/maps?q=${inquiry.ipLocation.lat},${inquiry.ipLocation.lon}`} className="wp-link">
+                  Pinpoint map ({Number(inquiry.ipLocation.lat).toFixed(4)}, {Number(inquiry.ipLocation.lon).toFixed(4)})
+                </OffsiteLink>
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="wp-desc">{inquiry.ipAddress ? "Location not available for this inquiry." : "No IP address captured."}</p>
+        )}
       </Postbox>
 
       <Postbox title="Jacket" id="jacket-specs">

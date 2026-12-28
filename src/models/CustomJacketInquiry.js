@@ -44,6 +44,10 @@ const CustomJacketInquirySchema = new mongoose.Schema({
 
   // Tracking
   ipAddress: { type: String },
+  ipLocation: {
+    city: String, state: String, county: String, country: String, countryCode: String, postal: String,
+    lat: Number, lon: Number, mapsUrl: String, isp: String, timezone: String, isLocal: Boolean,
+  },
   userAgent: { type: String },
 
   // Soft delete
