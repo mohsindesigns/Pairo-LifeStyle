@@ -72,7 +72,17 @@ const OrderSchema = new mongoose.Schema({
       surcharge: { type: Number, default: 25 },
       unit: { type: String, enum: ['inches', 'cm'], default: 'inches' },
       measurements: { type: mongoose.Schema.Types.Mixed }, // all 12 fields
-      notes: { type: String }
+      notes: { type: String },
+      measurementsLater: { type: Boolean },
+      // Optional artwork / logos, same spots as Customize Product (only our own /uploads files; see cleanMadeToMeasure)
+      artwork: {
+        leftChest: { url: String, name: String },
+        rightChest: { url: String, name: String },
+        leftArm: { url: String, name: String },
+        rightArm: { url: String, name: String },
+        back: { url: String, name: String },
+        other: { url: String, name: String },
+      }
     },
     // Customize Product bespoke request data
     customization: {

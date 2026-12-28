@@ -58,10 +58,25 @@ function ArtworkTile({ label, art }) {
   );
 }
 
+/** The six artwork spots as picture tiles ("None" for empty ones), or one "None" line when `compactWhenEmpty` and nothing was uploaded. */
+function ArtworkGroup({ artwork, compactWhenEmpty = false }) {
+  const uploaded = ARTWORK_SLOTS.filter((s) => artwork?.[s.key]?.url).length;
+  if (!uploaded && compactWhenEmpty) {
+    return <SpecGroup title="Artwork / logos" rows={[["Uploaded", <None key="none" />]]} />;
+  }
+  return (
+    <div className="wp-spec-group">
+      <div className="wp-spec-title">Artwork / logos <span className="wp-spec-count">{uploaded} of {ARTWORK_SLOTS.length} uploaded</span></div>
+      <div className="wp-art-grid">
+        {ARTWORK_SLOTS.map((slot) => <ArtworkTile key={slot.key} label={slot.label} art={artwork?.[slot.key]} />)}
+      </div>
+    </div>
+  );
+}
+
 export function CustomizationSpecs({ customization: c, details }) {
   const fur = c.fur || {};
   const furChosen = chosen(fur.type);
-  const uploaded = ARTWORK_SLOTS.filter((s) => c.artwork?.[s.key]?.url).length;
   return (
     <div className="wp-spec">
       <div className="wp-spec-head">
@@ -88,12 +103,7 @@ export function CustomizationSpecs({ customization: c, details }) {
           ]}
         />
       </div>
-      <div className="wp-spec-group">
-        <div className="wp-spec-title">Artwork / logos <span className="wp-spec-count">{uploaded} of {ARTWORK_SLOTS.length} uploaded</span></div>
-        <div className="wp-art-grid">
-          {ARTWORK_SLOTS.map((slot) => <ArtworkTile key={slot.key} label={slot.label} art={c.artwork?.[slot.key]} />)}
-        </div>
-      </div>
+      <ArtworkGroup artwork={c.artwork} />
       {details !== undefined && (
         <div className="wp-spec-group">
           <div className="wp-spec-title">Customization details</div>
@@ -125,6 +135,7 @@ export function MadeToMeasureSpecs({ madeToMeasure: m2m }) {
         <SpecGroup title="Measurements" rows={rows.slice(0, half)} />
         <SpecGroup title={"\u00a0"} rows={rows.slice(half)} />
       </div>
+      <ArtworkGroup artwork={m2m.artwork} compactWhenEmpty />
       <div className="wp-spec-group">
         <div className="wp-spec-title">Fitting notes</div>
         <div className="wp-spec-notes">{notes || <None />}</div>

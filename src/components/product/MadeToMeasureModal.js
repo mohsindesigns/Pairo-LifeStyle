@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { X, Info, Ruler } from "lucide-react";
 
 import { MADE_TO_MEASURE_SURCHARGE, resolveVariantForItem } from "@/lib/productPricing";
+import { ARTWORK_SLOTS } from "@/lib/customizationOptions";
+import ArtworkSlot from "@/components/product/ArtworkSlot";
 
 // `min` / `max` are in inches; centimetres are derived. Weight is the exception: pounds (inches mode) or kilograms (cm mode).
 const UPPER_BODY_FIELDS = [
@@ -71,6 +73,7 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
   const [measurements, setMeasurements] = useState({});
   const [notes, setNotes] = useState("");
   const [notesError, setNotesError] = useState("");
+  const [artwork, setArtwork] = useState({});
   const [later, setLater] = useState(false);
   const [errors, setErrors] = useState({});
   const [activeTooltip, setActiveTooltip] = useState(null);
@@ -177,6 +180,9 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
         measurements: cleaned,
         notes: finalNotes,
         ...(later ? { measurementsLater: true } : {}),
+        ...(Object.values(artwork).some((a) => a?.url)
+          ? { artwork: Object.fromEntries(ARTWORK_SLOTS.map((s) => [s.key, artwork[s.key]?.url ? artwork[s.key] : null])) }
+          : {}),
       },
     });
     setTimeout(() => {
@@ -356,6 +362,24 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
           {renderGroup("Upper Body", UPPER_BODY_FIELDS)}
           {renderGroup("Lower Body & Length", LOWER_BODY_FIELDS)}
           {renderGroup("Physical Profile", PHYSICAL_PROFILE_FIELDS)}
+
+          {/* Artwork / logos (optional) */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-black mb-1 pb-2 border-b border-black">
+              Artwork / Logos <span className="font-semibold text-black/50 normal-case tracking-normal">(optional)</span>
+            </p>
+            <p className="text-[11px] text-black/60 mb-2">PNG, JPG, SVG, PDF, AI, EPS - max 10 MB per file</p>
+            <div className="space-y-2">
+              {ARTWORK_SLOTS.map((slot) => (
+                <ArtworkSlot
+                  key={slot.key}
+                  slot={slot}
+                  artwork={artwork[slot.key]}
+                  onChange={(v) => setArtwork((prev) => ({ ...prev, [slot.key]: v }))}
+                />
+              ))}
+            </div>
+          </div>
 
           {/* Notes */}
           <div>

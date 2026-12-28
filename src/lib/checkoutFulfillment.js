@@ -10,7 +10,7 @@ import { isRestrictedCountry } from "@/lib/restrictedCountries";
 import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import pairoEvents from "@/lib/events";
 import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError } from "@/lib/checkoutPricing";
-import { resolveAuthoritativePrice } from "@/lib/productPricing";
+import { resolveAuthoritativePrice, MADE_TO_MEASURE_SURCHARGE } from "@/lib/productPricing";
 import { validateCorporateGiftingSelections } from "@/lib/corporateGiftingValidation";
 import { CommissionEngine } from "@/lib/affiliate/CommissionEngine";
 import { sendPinterestPurchaseEvent } from "@/lib/pinterestCapi";
@@ -19,6 +19,7 @@ import {
   resolveGuestCheckoutCustomerAction,
 } from "@/lib/guestCheckoutAccount";
 import { resolveIpLocation } from "@/lib/geoIp";
+import { cleanMadeToMeasure } from "@/lib/madeToMeasureFields";
 import { scheduleCapture } from "@/lib/marketing/capture-hook";
 
 // Order numbering lives in its own module so lightweight routes can use it without loading checkout; re-exported
@@ -151,7 +152,7 @@ export async function createOrderFromCheckoutPayload(payload, {
           priceAtPurchase: resolveAuthoritativePrice(product, item),
           quantity: item.quantity,
           ...(variantTitle ? { selectedVariant: { title: variantTitle, options: selectedOptions } } : {}),
-          ...(item.madeToMeasure?.enabled ? { madeToMeasure: item.madeToMeasure } : {}),
+          ...(item.madeToMeasure?.enabled ? { madeToMeasure: cleanMadeToMeasure(item.madeToMeasure, MADE_TO_MEASURE_SURCHARGE) } : {}),
           ...(item.customization?.enabled ? { customization: item.customization } : {}),
           ...(corporateGiftingData ? { corporateGifting: corporateGiftingData } : {})
         });

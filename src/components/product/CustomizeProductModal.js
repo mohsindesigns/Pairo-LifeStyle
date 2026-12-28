@@ -7,6 +7,7 @@ import {
   Loader2, User, Mail, Phone, AlertCircle, Scissors, MapPin,
 } from "lucide-react";
 
+import ArtworkSlot from "@/components/product/ArtworkSlot";
 import {
   CHANGE_LEATHER_COLORS, CHANGE_LEATHER_TYPES, CHANGE_INNER_LININGS, CHANGE_HARDWARE_COLORS,
   CHANGE_FUR_TYPES, CHANGE_FUR_COLORS, CHANGE_FUR_PLACEMENTS, CHANGE_FUR_DENSITIES,
@@ -90,97 +91,6 @@ function Section({ icon: Icon, title, children, defaultOpen = false }) {
       {open && (
         <div className="px-4 pb-4 pt-3.5 space-y-3.5 border-t border-black bg-white">
           {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ─── Artwork Upload ── */
-function ArtworkSlot({ slot, artwork, onChange }) {
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState(null);
-  const inputRef = useRef(null);
-
-  const handleFile = async (file) => {
-    if (!file) return;
-    setUploadError(null);
-    setUploading(true);
-
-    const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
-    const allowed = ACCEPTED_FORMATS.split(",");
-    if (!allowed.includes(ext)) {
-      setUploadError("Invalid file format. Allowed: PNG, JPG, JPEG, SVG, PDF, AI, EPS, WEBP");
-      setUploading(false);
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError("File size exceeds the 5MB limit.");
-      setUploading(false);
-      return;
-    }
-
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/uploads/artwork", { method: "POST", body: fd });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        onChange({ url: data.url, name: file.name });
-      } else {
-        setUploadError(data.error || "Upload failed. Please try again.");
-      }
-    } catch {
-      setUploadError("Network error. Please check your connection.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-3 p-3 border border-black rounded-[var(--radius,0px)] bg-white">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-black w-24 shrink-0">{slot.label}</p>
-        <div className="flex-1 flex items-center gap-2 min-w-0">
-          {artwork?.url ? (
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <div className="w-8 h-8 rounded-[var(--radius,0px)] border border-black overflow-hidden shrink-0">
-                {artwork.url.match(/\.(png|jpg|jpeg|svg|webp)$/i) ? (
-                  <img src={artwork.url} alt={artwork.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full bg-black/5 flex items-center justify-center">
-                    <FileText className="w-3.5 h-3.5 text-black" />
-                  </div>
-                )}
-              </div>
-              <span className="text-[10px] text-black font-bold truncate flex-1">{artwork.name}</span>
-              <button
-                type="button"
-                onClick={() => { onChange(null); setUploadError(null); }}
-                className="text-black hover:text-red-600 transition-colors shrink-0"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={uploading}
-              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-black border border-dashed border-black/40 hover:border-black px-3 py-1.5 rounded-[var(--radius,0px)] transition-all bg-white disabled:opacity-50"
-            >
-              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
-              {uploading ? "Uploading..." : "Upload File"}
-            </button>
-          )}
-          <input ref={inputRef} type="file" accept={ACCEPTED_FORMATS} className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
-        </div>
-      </div>
-      {uploadError && (
-        <div className="flex items-center gap-1.5 text-[10px] text-red-600 font-bold">
-          <AlertCircle className="w-3 h-3 shrink-0" />
-          {uploadError}
         </div>
       )}
     </div>
