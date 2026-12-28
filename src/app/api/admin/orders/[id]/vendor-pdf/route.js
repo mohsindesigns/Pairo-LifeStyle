@@ -10,6 +10,10 @@ import { resolveProductSizeChart } from "@/lib/orderSizeCharts";
 import { SIZES_CM, SIZES_IN } from "@/lib/sizeChartDefaults";
 import { orderLookupQuery } from "@/lib/orderLookup";
 import { buildVendorPdf, fetchImageBuffer } from "@/lib/vendorPdf";
+import { ARTWORK_SLOTS } from "@/lib/customizationOptions";
+
+// Uploaded artwork that can be drawn as a picture (PDF/AI/EPS files are listed by name instead).
+const PICTURE_FILE = /\.(png|jpe?g|webp|gif|avif|svg)(\?|#|$)/i;
 
 export const runtime = "nodejs";
 
@@ -83,15 +87,21 @@ export async function GET(req, { params }) {
       items.map(async (item) => {
         const product = item.productId ? productById.get(String(item.productId)) : null;
         const selections = item.corporateGifting?.enabled ? item.corporateGifting.selections || [] : [];
-        const [imageBuf, artworkBufs] = await Promise.all([
+        // Customize Product / Made to Measure artwork: the uploaded spots, pictures fetched (other files listed by name).
+        const designSource = item.customization?.enabled ? item.customization.artwork : item.madeToMeasure?.enabled ? item.madeToMeasure.artwork : null;
+        const designSlots = ARTWORK_SLOTS.filter((s) => designSource?.[s.key]?.url).map((s) => ({ label: s.label, ...designSource[s.key] }));
+        const [imageBuf, artworkBufs, designBufs] = await Promise.all([
           fetchImageBuffer(item.image || product?.images?.[0] || product?.image),
           Promise.all(selections.map((sel) => fetchImageBuffer(sel.artwork?.url))),
+          Promise.all(designSlots.map((s) => (PICTURE_FILE.test(s.name || s.url) ? fetchImageBuffer(s.url) : null))),
         ]);
+        const designArtwork = designSlots.map((s, i) => ({ label: s.label, name: s.name || "", note: s.note || "", buf: designBufs[i] }));
         const sized = !item.madeToMeasure?.enabled && !item.corporateGifting?.enabled;
         return {
           item,
           imageBuf,
           artworkBufs,
+          designArtwork,
           chart: sized && product ? buildChartForProduct(product) : null,
           specs: product?.specifications || [],
           // Shown in place of the (empty) specification list; falls back to the long description.

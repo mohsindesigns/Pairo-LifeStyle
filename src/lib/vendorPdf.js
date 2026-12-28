@@ -463,6 +463,96 @@ function drawGiftSelections(doc, F, SZ, item, artworkBufs, headingBaselinePx) {
   });
 }
 
+/**
+ * Second page for a line with a custom design (Customize Product) or uploaded artwork (either kind): the design
+ * choices on the left ("None" for the unchosen ones) and each uploaded artwork as a large picture on the right.
+ * `designArtwork` is `[{ label, name, note, buf }]` for the uploaded spots only (buf null when it is not a picture).
+ */
+function drawDesignPage(doc, F, SZ, order, item, designArtwork) {
+  doc.addPage({ size: [PAGE_W, PAGE_H], margin: 0 });
+  doc.rect(0, 0, PAGE_W, PAGE_H).fill(BG);
+  drawWordmark(doc);
+  const orderNo = String(order.orderNumber || "");
+  drawText(doc, F.bold, shrinkToFit(doc, F.bold, SZ.title, orderNo, 1100), orderNo, MOCK_W / 2, 84, INK, "center");
+  const sub = `${String(item.name || "Item")} - Custom design & artwork`;
+  drawText(doc, F.regular, shrinkToFit(doc, F.regular, SZ.subtitle, sub, 1000), sub, MOCK_W / 2, 141, INK, "center");
+
+  const LEFT_X = 90, LEFT_R = 610;
+  const rowSize = SZ.bullet * 0.82;
+  const c = item.customization?.enabled ? item.customization : null;
+  let y = 214;
+  if (c) {
+    drawText(doc, F.bold, SZ.spec * 0.8, "Custom Design:", LEFT_X, y, INK);
+    const none = "None";
+    const chosen = (v) => v && v !== "None";
+    const val = (v, note) => (chosen(v) ? `${v}${note ? ` (${note})` : ""}` : none);
+    const fur = c.fur || {};
+    const furOn = chosen(fur.type);
+    const rows = [
+      ["Leather Color", val(c.leatherColor, c.leatherColorNote)],
+      ["Leather Type", val(c.leatherType, c.leatherTypeNote)],
+      ["Inner Lining", val(c.innerLining, c.innerLiningNote)],
+      ["Hardware", val(c.hardwareColor, c.hardwareColorNote)],
+      ["Fur Type", val(fur.type, fur.typeNote)],
+      ["Fur Color", furOn && fur.color ? fur.color : none],
+      ["Fur Placement", furOn && fur.placement?.length ? fur.placement.join(", ") : none],
+      ["Fur Density", furOn && fur.density ? fur.density : none],
+      ["Removable Fur", furOn && fur.removable === true ? "Yes" : furOn && fur.removable === false ? "No" : none],
+    ];
+    y += 44;
+    for (const [label, value] of rows) {
+      drawText(doc, F.semi, rowSize, label, LEFT_X, y, "#6F655B");
+      const v = stripHtml(value);
+      drawText(doc, value === none ? F.regular : F.semi, shrinkToFit(doc, F.semi, rowSize, v, LEFT_R - 300), v, 300, y, value === none ? "#9C9388" : INK);
+      doc.lineWidth(p(1)).strokeColor("#E3DACB").moveTo(p(LEFT_X), p(y + 12)).lineTo(p(LEFT_R), p(y + 12)).stroke();
+      y += 38;
+    }
+    const details = order.payment?.method === "Custom Inquiry" ? stripHtml(order.customerNote || "") : "";
+    if (details) {
+      drawText(doc, F.bold, SZ.spec * 0.6, "Customization Details:", LEFT_X, y + 24, INK);
+      drawParagraph(doc, F.regular, rowSize, details, LEFT_X, LEFT_R, y + 60, COL_BOTTOM);
+    }
+  } else if (item.madeToMeasure?.enabled) {
+    drawText(doc, F.bold, SZ.spec * 0.8, "Made to Measure:", LEFT_X, y, INK);
+    drawText(doc, F.regular, rowSize, "Measurements are on the previous page.", LEFT_X, y + 44, "#6F655B");
+    const notes = stripHtml(item.madeToMeasure.notes || "");
+    if (notes) {
+      drawText(doc, F.bold, SZ.spec * 0.6, "Fitting Notes:", LEFT_X, y + 100, INK);
+      drawParagraph(doc, F.regular, rowSize, notes, LEFT_X, LEFT_R, y + 136, COL_BOTTOM);
+    }
+  }
+
+  // Artwork grid: 3 across, 2 rows (six spots at most).
+  drawText(doc, F.bold, SZ.spec * 0.8, "Artwork / Logos:", COL_X, 214, INK);
+  if (!designArtwork.length) {
+    drawText(doc, F.regular, rowSize, "No artwork uploaded.", COL_X, 258, "#6F655B");
+    return;
+  }
+  const GRID_W = 1255 - COL_X, GAP = 18, TILE = (GRID_W - GAP * 2) / 3, ROW_H = TILE + 62;
+  designArtwork.slice(0, 6).forEach((art, i) => {
+    const x = COL_X + (i % 3) * (TILE + GAP);
+    const top = 240 + Math.floor(i / 3) * ROW_H;
+    doc.lineWidth(p(1)).rect(p(x), p(top), p(TILE), p(TILE)).fillAndStroke("#FFFFFF", "#D8CFC2");
+    let drawn = false;
+    if (art.buf) {
+      try {
+        doc.image(art.buf, p(x + 6), p(top + 6), { fit: [p(TILE - 12), p(TILE - 12)], align: "center", valign: "center" });
+        drawn = true;
+      } catch {
+        /* fall through to the file label */
+      }
+    }
+    if (!drawn) {
+      const ext = (String(art.name || "").split(".").pop() || "file").toUpperCase();
+      drawText(doc, F.bold, rowSize, `${ext} FILE`, x + TILE / 2, top + TILE / 2 - 4, "#6F655B", "center");
+      drawText(doc, F.regular, rowSize * 0.7, "See the order", x + TILE / 2, top + TILE / 2 + 22, "#9C9388", "center");
+    }
+    drawText(doc, F.semi, shrinkToFit(doc, F.semi, rowSize, art.label, TILE), art.label, x, top + TILE + 26, INK);
+    const meta = [art.name, art.note].filter(Boolean).join(" - ");
+    if (meta) drawText(doc, F.regular, shrinkToFit(doc, F.regular, rowSize * 0.72, meta, TILE), meta, x, top + TILE + 50, "#6F655B");
+  });
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────────────────────
 /**
  * Renders the vendor production sheet: one landscape page per line item, laid out like the
@@ -584,6 +674,10 @@ export function buildVendorPdf({ order, lines }) {
     }
 
     drawSpecification(doc, F, SZ, bullets, bottom + 52, descText);
+
+    // Custom design / artwork page after the item's own page.
+    const designArtwork = line.designArtwork || [];
+    if (item.customization?.enabled || designArtwork.length) drawDesignPage(doc, F, SZ, order, item, designArtwork);
   });
 
   return new Promise((resolve, reject) => {

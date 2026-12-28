@@ -9,6 +9,7 @@ import { resolveEmailText } from './emailText';
 import { orderTrackingPath } from './orderAccess';
 import SiteConfig from '@/models/SiteConfig';
 import { ARTWORK_SLOTS } from './customizationOptions';
+import { M2M_FIELD_LABELS, M2M_LATER_NOTE } from './madeToMeasureFields';
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -484,6 +485,7 @@ export async function sendOrderConfirmation(order) {
       <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};">
         <strong style="color:${BRAND.ink};">${escapeHtml(item.name || '')}</strong><br/>
         <span style="color:${BRAND.muted};font-size:12px;">${escapeHtml(item.selectedVariant?.title || '')}</span>
+        ${item.madeToMeasure?.enabled ? `<br/><span style="color:${BRAND.ink};font-size:12px;font-weight:700;">Made to Measure</span>${customizationArtworkHtml({ artwork: item.madeToMeasure.artwork }, emailStoreUrl(), { showNone: false })}` : ''}
       </td>
       <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};text-align:center;color:${BRAND.ink};">${item.quantity}</td>
       <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};text-align:right;color:${BRAND.ink};font-weight:700;">$${((item.priceAtPurchase || 0) * (item.quantity || 1)).toLocaleString()}</td>
@@ -566,6 +568,7 @@ export async function sendAdminOrderNotification(order) {
         fieldRow('Items', String((order.items || []).length)) +
         fieldRow('Total', `<span style="font-size:16px;font-weight:800;">$${(order.financials?.total || 0).toLocaleString()}</span>`)
       ))}
+      ${(order.items || []).filter((it) => it.madeToMeasure?.enabled).map((it) => madeToMeasureEmailPanel(it, emailStoreUrl())).join('')}
       ${buttonBlock(dashboardUrl, 'View Order In Dashboard')}
     `,
   });
@@ -704,6 +707,28 @@ export async function sendAffiliatePayoutUpdate(toEmail, affiliateName, amount, 
  */
 const emailStoreUrl = () => (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
 const EMAIL_IMAGE_FILE = /\.(png|jpe?g|webp|gif)(\?|#|$)/i;
+
+/** Staff email panel for a Made to Measure line: every measurement ("None" when empty), fitting notes and artwork pictures. */
+export function madeToMeasureEmailPanel(item, storeUrl) {
+  const m = item.madeToMeasure || {};
+  const unit = m.unit === 'cm' ? 'cm' : 'in';
+  const none = `<span style="color:${BRAND.faint};font-weight:400;">None</span>`;
+  const later = m.measurementsLater || String(m.notes || '').startsWith(M2M_LATER_NOTE);
+  const notes = String(m.notes || '').replace(M2M_LATER_NOTE, '').trim();
+  const rows = fieldRow('Unit', m.unit === 'cm' ? 'Centimetres' : 'Inches')
+    + (later ? fieldRow('Measurements', 'Customer will send them later') : '')
+    + M2M_FIELD_LABELS.map((f) => {
+      const v = String(m.measurements?.[f.key] ?? '').trim();
+      const u = f.weight ? (unit === 'cm' ? 'kg' : 'lb') : unit;
+      return fieldRow(f.label, v ? `${escapeHtml(v)} ${u}` : none);
+    }).join('')
+    + fieldRow('Fitting Notes', notes ? `<span style="white-space:pre-wrap;">${escapeHtml(notes)}</span>` : none);
+  const art = customizationArtworkHtml({ artwork: m.artwork }, storeUrl, { showNone: true });
+  return emailPanel(
+    fieldTable(rows) + `<div style="margin-top:14px;padding-top:14px;border-top:1px dashed ${BRAND.border};"><p style="margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Artwork / Logos</p>${art}</div>`,
+    { title: `Made to Measure - ${item.name || 'Item'}` }
+  );
+}
 
 /** Customize Product options as field rows. `showNone` lists every option ("None" when not chosen, for staff). */
 export function customizationSpecRows(c = {}, { showNone }) {
