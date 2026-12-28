@@ -14,6 +14,9 @@ import AffiliateApplication from "@/models/AffiliateApplication";
 import CartReminderSettings from "@/models/CartReminderSettings";
 import SiteConfig from "@/models/SiteConfig";
 import { can } from "@/lib/rbac";
+import { DEFAULT_TIME_ZONE, cleanTimeZone, dayKey, dayStart, addDays } from "@/lib/adminDashboard-dates";
+
+export { DEFAULT_TIME_ZONE, cleanTimeZone, dayKey, dayStart, addDays };
 
 /*
  * Everything the admin Dashboard home shows (src/app/admin/page.js), for one date range and the
@@ -42,66 +45,12 @@ import { can } from "@/lib/rbac";
  *    dashboard counts only purchases, by the time of the purchase.)
  */
 
-export const DEFAULT_TIME_ZONE = "America/New_York";
 export const RANGE_KEYS = ["today", "7d", "30d", "month", "custom"];
 const MAX_CUSTOM_DAYS = 366;
 const DAY_MS = 86_400_000;
 
 // ---------------------------------------------------------------------------------------------
 // Calendar days in the store's time zone.
-
-const formatters = new Map();
-function formatter(tz) {
-  if (!formatters.has(tz)) {
-    formatters.set(tz, new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hourCycle: "h23",
-      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }));
-  }
-  return formatters.get(tz);
-}
-
-/** A valid IANA time zone, else the default. */
-export function cleanTimeZone(tz) {
-  if (typeof tz !== "string" || !tz || tz.length > 64) return DEFAULT_TIME_ZONE;
-  try {
-    formatter(tz);
-    return tz;
-  } catch {
-    return DEFAULT_TIME_ZONE;
-  }
-}
-
-function zoneParts(date, tz = DEFAULT_TIME_ZONE) {
-  const p = Object.fromEntries(formatter(tz).formatToParts(date).map((x) => [x.type, x.value]));
-  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute, s: +p.second };
-}
-
-// Offset of the zone from UTC at `date`, in ms (negative in the US).
-function zoneOffset(date, tz) {
-  const p = zoneParts(date, tz);
-  return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - Math.floor(date.getTime() / 1000) * 1000;
-}
-
-/** "YYYY-MM-DD" of `date` in the zone. */
-export function dayKey(date, tz = DEFAULT_TIME_ZONE) {
-  const p = zoneParts(date, tz);
-  return `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
-}
-
-/** Midnight (in the zone) starting day "YYYY-MM-DD", as a Date. */
-export function dayStart(key, tz = DEFAULT_TIME_ZONE) {
-  const [y, m, d] = key.split("-").map(Number);
-  let t = Date.UTC(y, m - 1, d);
-  for (let i = 0; i < 2; i++) t = Date.UTC(y, m - 1, d) - zoneOffset(new Date(t), tz);
-  return new Date(t);
-}
-
-/** The day `n` days after "YYYY-MM-DD" (n may be negative). */
-export function addDays(key, n) {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
 
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 const isDayKey = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
@@ -157,8 +106,8 @@ function bucketKeys(r) {
 // ---------------------------------------------------------------------------------------------
 // Aggregation pieces.
 
-const NOT_TRASHED = { isDeleted: { $ne: true } };
-const IS_SALE = {
+export const NOT_TRASHED = { isDeleted: { $ne: true } };
+export const IS_SALE = {
   $and: [
     { $not: [{ $in: ["$status", ["Cancelled", "Refunded"]] }] },
     { $not: [{ $in: [{ $ifNull: ["$payment.status", "Pending"] }, ["Refunded", "Failed"]] }] },
@@ -272,7 +221,7 @@ export async function computeDashboard({ user, range, from, to, timeZone, now = 
   }
 
   const [cfg, orderAgg, refundAgg, visitAgg, statusAgg, recent, cartAgg, cart7, attention, stock, customerCounts] = await Promise.all([
-    SiteConfig.findOne({ key: "main" }).select("commerce.storeCurrency").lean(),
+    SiteConfig.findOne({ key: "main" }).select("commerce.storeCurrency commerce.salesTarget.monthly").lean(),
 
     Object.keys(orderFacets).length
       ? Order.aggregate([
@@ -584,5 +533,29 @@ export async function computeDashboard({ user, range, from, to, timeZone, now = 
     };
   }
 
+  if (access.sales) out.salesTarget = await salesTargetProgress(Number(cfg?.commerce?.salesTarget?.monthly) || 0, r, now);
+
   return out;
+}
+
+/**
+ * The monthly sales target (Analytics > Sales Report) against this calendar month's net sales so far, in the
+ * viewer's time zone, whatever range the dashboard shows. { monthly: 0 } when no target is set.
+ */
+async function salesTargetProgress(monthly, r, now) {
+  if (!(monthly > 0)) return { monthly: 0 };
+  const month = r.today.slice(0, 7);
+  const [row] = await Order.aggregate([
+    { $match: { ...NOT_TRASHED, createdAt: { $gte: dayStart(`${month}-01`, r.tz), $lte: now } } },
+    { $match: { $expr: IS_SALE } },
+    { $group: { _id: null, net: { $sum: NET } } },
+  ]);
+  const net = round2(row?.net);
+  const daysInMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+  const daysLeft = daysInMonth - Number(r.today.slice(8)) + 1;
+  const remaining = round2(Math.max(0, monthly - net));
+  return {
+    monthly: round2(monthly), month, net, achieved: net / monthly, remaining, daysLeft,
+    perDayNeeded: remaining > 0 ? round2(remaining / daysLeft) : 0,
+  };
 }

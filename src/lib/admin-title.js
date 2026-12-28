@@ -51,6 +51,7 @@ const RULES = [
   ["/admin/contact", "Contact Forms"],
 
   ["/admin/analytics", "Store Analytics"],
+  ["/admin/reports/sales", "Sales Report"],
   [`/admin/site-analytics(/${ID})?`, "Visitor Analytics"],
 
   ["/admin/discounts", "Coupons"],

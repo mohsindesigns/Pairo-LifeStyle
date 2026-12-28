@@ -47,6 +47,7 @@ const PAY_SHORT = { "Cash on Delivery": "Cash on delivery", "Manual/Gift": "Manu
 
 const BOXES = [
   { key: "kpis", label: "Key figures" },
+  { key: "target", label: "Sales target" },
   { key: "chart", label: "Net sales" },
   { key: "attention", label: "Needs your attention" },
   { key: "products", label: "Top products" },
@@ -405,6 +406,42 @@ export default function AdminDashboard() {
     </Link>
   );
 
+  // Monthly sales target (set in Analytics > Sales Report): this calendar month, whatever range is picked.
+  const st = d?.salesTarget;
+  const targetBox = (phone) => {
+    if (!show("target") || !st) return null;
+    if (!st.monthly) {
+      return (
+        <Link href="/admin/reports/sales" className={`${BOX} flex items-center gap-2 px-3 py-[9px] text-[#50575e]! hover:bg-[#f6f7f7]`}>
+          <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0 bg-[#c3c4c7]" />
+          <span className="flex-1">No monthly sales target set.</span>
+          <span className="text-[#2271b1]! font-semibold">Set a target</span>
+        </Link>
+      );
+    }
+    const pct = Math.max(0, Math.min(1, st.achieved || 0));
+    const done = st.achieved >= 1;
+    const monthName = new Date(`${st.month}-15T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+    return (
+      <Link href="/admin/reports/sales" className={`${BOX} flex ${phone ? "flex-col gap-[6px]" : "items-center gap-4"} px-3 py-[10px] text-[#3c434a]! hover:bg-[#f6f7f7]`}>
+        <span className={`flex flex-col ${phone ? "" : "w-[260px] shrink-0"}`}>
+          <span className="text-[12px]! text-[#646970]!">Sales target · {monthName}</span>
+          <span className="text-[18px]! text-[#1d2327]! [font-variant-numeric:tabular-nums]">{money(st.net)} <span className="text-[13px]! text-[#646970]!">of {money(st.monthly)}</span></span>
+        </span>
+        <span className="flex-1 flex flex-col gap-[5px] min-w-0">
+          <span aria-hidden="true" className="block h-2 rounded bg-[#f0f0f1] overflow-hidden">
+            <span className="block h-2 rounded" style={{ width: `${pct * 100}%`, background: done ? G : "#2271b1" }} />
+          </span>
+          <span className="text-[12px]! text-[#50575e]!">
+            <strong style={{ color: done ? G : "#1d2327" }}>{Math.round((st.achieved || 0) * 100)}% reached</strong>
+            {st.remaining > 0 ? ` · ${money(st.remaining)} to go · ${money(st.perDayNeeded)} a day for ${st.daysLeft} day${st.daysLeft === 1 ? "" : "s"}` : " · target reached"}
+          </span>
+        </span>
+        {!phone && <span className="text-[#2271b1]! font-semibold whitespace-nowrap">Sales report</span>}
+      </Link>
+    );
+  };
+
   const dot = (a) => <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ background: a.count ? a.color || "#dba617" : "#00a32a" }} />;
   const countStyle = (a) => ({ color: a.count ? "#2271b1" : "#8c8f94" });
 
@@ -472,6 +509,7 @@ export default function AdminDashboard() {
                 {kpis.map((k, i) => kpiTile(k, i, false))}
               </div>
             )}
+            {targetBox(false)}
 
             {(showChart || showAttn) && (
               <div className={`grid gap-4 items-start ${showChart && showAttn ? "min-[1100px]:grid-cols-[minmax(0,1fr)_352px]" : ""}`}>
@@ -715,6 +753,7 @@ export default function AdminDashboard() {
         {d && (
           <div className={`flex flex-col gap-[10px] ${dim}`}>
             {show("kpis") && kpis.length > 0 && <div className="grid grid-cols-2 gap-2">{kpis.map((k, i) => kpiTile(k, i, true))}</div>}
+            {targetBox(true)}
 
             {showChart && (
               <section className={BOX}>

@@ -232,6 +232,11 @@ const SiteConfigSchema = new mongoose.Schema({
         stampUrl: { type: String },
       },
     },
+    // Monthly sales target (Analytics > Sales Report), saved by /api/admin/reports/sales-target only. 0 = none set.
+    salesTarget: {
+      monthly:   { type: Number, default: 0 },
+      updatedAt: { type: Date },
+    },
     // Abandoned-cart recovery emails (Admin > Orders > Abandoned Carts > Recovery emails)
     abandonedCart: {
       enabled:      { type: Boolean },                           // default on
