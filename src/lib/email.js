@@ -8,6 +8,7 @@ import { formatTrackingNumber } from './orderTracking';
 import { resolveEmailText } from './emailText';
 import { orderTrackingPath } from './orderAccess';
 import SiteConfig from '@/models/SiteConfig';
+import { ARTWORK_SLOTS } from './customizationOptions';
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -701,6 +702,61 @@ export async function sendAffiliatePayoutUpdate(toEmail, affiliateName, amount, 
 /**
  * Send Custom Order / Bespoke Design Request Confirmation Email to Customer
  */
+const emailStoreUrl = () => (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
+const EMAIL_IMAGE_FILE = /\.(png|jpe?g|webp|gif)(\?|#|$)/i;
+
+/** Customize Product options as field rows. `showNone` lists every option ("None" when not chosen, for staff). */
+export function customizationSpecRows(c = {}, { showNone }) {
+  const none = `<span style="color:${BRAND.faint};font-weight:400;">None</span>`;
+  const chosen = (v) => v && v !== 'None';
+  const val = (v, note) => (chosen(v) ? escapeHtml(v) + (note ? ` <span style="color:${BRAND.muted};font-weight:400;">(${escapeHtml(note)})</span>` : '') : none);
+  const fur = c.fur || {};
+  const furChosen = chosen(fur.type);
+  const rows = [
+    ['Leather Color', c.leatherColor, val(c.leatherColor, c.leatherColorNote)],
+    ['Leather Type', c.leatherType, val(c.leatherType, c.leatherTypeNote)],
+    ['Inner Lining', c.innerLining, val(c.innerLining, c.innerLiningNote)],
+    ['Hardware', c.hardwareColor, val(c.hardwareColor, c.hardwareColorNote)],
+    ['Fur Type', fur.type, val(fur.type, fur.typeNote)],
+    ['Fur Color', furChosen && fur.color, furChosen && fur.color ? escapeHtml(fur.color) : none],
+    ['Fur Placement', furChosen && fur.placement?.length, furChosen && fur.placement?.length ? escapeHtml(fur.placement.join(', ')) : none],
+    ['Fur Density', furChosen && fur.density, furChosen && fur.density ? escapeHtml(fur.density) : none],
+    ['Removable Fur', furChosen && (fur.removable === true || fur.removable === false), furChosen && fur.removable === true ? 'Yes' : furChosen && fur.removable === false ? 'No' : none],
+  ];
+  return rows
+    .filter(([, raw]) => showNone || (raw && raw !== 'None'))
+    .map(([label, , html]) => fieldRow(label, html))
+    .join('');
+}
+
+/** Uploaded artwork as small pictures (other files as a labelled link). `showNone` also lists the empty spots. */
+export function customizationArtworkHtml(c = {}, storeUrl, { showNone }) {
+  const slots = ARTWORK_SLOTS.map((s) => ({ ...s, art: c.artwork?.[s.key] }));
+  const uploaded = slots.filter((s) => s.art?.url);
+  const empty = slots.filter((s) => !s.art?.url);
+  if (!uploaded.length && !showNone) return '';
+  const cells = uploaded.map(({ label, art }) => {
+    const url = emailImageUrl(art.url, storeUrl);
+    const name = escapeHtml(art.name || 'File');
+    const isImg = EMAIL_IMAGE_FILE.test(art.name || '') || EMAIL_IMAGE_FILE.test(art.url || '');
+    const thumb = isImg && url
+      ? `<a href="${url}" style="text-decoration:none;"><img src="${url}" width="96" height="96" alt="${escapeHtml(label)} artwork" style="display:block;width:96px;height:96px;object-fit:contain;background:#ffffff;border:1px solid ${BRAND.border};border-radius:6px;" /></a>`
+      : `<a href="${url}" style="display:block;width:96px;height:96px;line-height:96px;text-align:center;background:#ffffff;border:1px solid ${BRAND.border};border-radius:6px;color:${BRAND.ink};font-size:12px;font-weight:700;text-decoration:none;">${escapeHtml((String(art.name || '').split('.').pop() || 'FILE').toUpperCase())}</a>`;
+    return `<td valign="top" style="padding:0 12px 12px 0;width:96px;">${thumb}<p style="margin:6px 0 0;font-size:12px;font-weight:700;color:${BRAND.ink};">${escapeHtml(label)}</p><p style="margin:2px 0 0;font-size:11px;color:${BRAND.muted};word-break:break-all;">${name}</p>${art.note ? `<p style="margin:2px 0 0;font-size:11px;color:${BRAND.muted};">${escapeHtml(art.note)}</p>` : ''}</td>`;
+  });
+  // Three pictures per row keeps it readable on phones.
+  const rowsHtml = [];
+  for (let i = 0; i < cells.length; i += 3) rowsHtml.push(`<tr>${cells.slice(i, i + 3).join('')}</tr>`);
+  const grid = cells.length ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rowsHtml.join('')}</table>` : '';
+  const emptyLine = showNone
+    ? `<p style="margin:${cells.length ? '4px' : '0'} 0 0;font-size:13px;color:${BRAND.muted};">${uploaded.length ? 'Not uploaded' : 'No artwork uploaded'}${empty.length && uploaded.length ? `: ${empty.map((s) => escapeHtml(s.label)).join(', ')}` : ''}</p>`
+    : '';
+  if (!showNone) {
+    return `<div style="margin-top:12px;padding-top:12px;border-top:1px dashed ${BRAND.border};"><p style="margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Uploaded Artwork</p>${grid}</div>`;
+  }
+  return grid + (empty.length ? emptyLine : '');
+}
+
 export async function sendCustomOrderConfirmation(order) {
   const item = order.items?.[0] || {};
   const w = await wording('customOrderConfirmation', {
@@ -711,27 +767,9 @@ export async function sendCustomOrderConfirmation(order) {
   });
   const c = item.customization || {};
 
-  const rows = [];
-  if (c.leatherColor && c.leatherColor !== 'None') rows.push(fieldRow('Leather Color', escapeHtml(c.leatherColor) + (c.leatherColorNote ? ` (${escapeHtml(c.leatherColorNote)})` : '')));
-  if (c.leatherType && c.leatherType !== 'None') rows.push(fieldRow('Leather Type', escapeHtml(c.leatherType) + (c.leatherTypeNote ? ` (${escapeHtml(c.leatherTypeNote)})` : '')));
-  if (c.innerLining && c.innerLining !== 'None') rows.push(fieldRow('Inner Lining', escapeHtml(c.innerLining) + (c.innerLiningNote ? ` (${escapeHtml(c.innerLiningNote)})` : '')));
-  if (c.hardwareColor && c.hardwareColor !== 'None') rows.push(fieldRow('Hardware Color', escapeHtml(c.hardwareColor) + (c.hardwareColorNote ? ` (${escapeHtml(c.hardwareColorNote)})` : '')));
-  if (c.fur?.type && c.fur.type !== 'None') {
-    rows.push(fieldRow('Fur Type', escapeHtml(c.fur.type) + (c.fur.typeNote ? ` (${escapeHtml(c.fur.typeNote)})` : '')));
-    if (c.fur.color) rows.push(fieldRow('Fur Color', escapeHtml(c.fur.color)));
-    if (c.fur.placement?.length) rows.push(fieldRow('Fur Placement', escapeHtml(c.fur.placement.join(', '))));
-    if (c.fur.density) rows.push(fieldRow('Fur Density', escapeHtml(c.fur.density)));
-    if (c.fur.removable !== null && c.fur.removable !== undefined) rows.push(fieldRow('Removable Fur', c.fur.removable ? 'Yes' : 'No'));
-  }
-
-  let artworkHtml = '';
-  if (c.artwork && Object.values(c.artwork).some(Boolean)) {
-    const links = Object.entries(c.artwork)
-      .filter(([, art]) => art?.url)
-      .map(([key, art]) => `<p style="margin:4px 0;font-size:13px;color:${BRAND.ink};"><strong>${escapeHtml(key.replace(/([A-Z])/g, ' $1'))}:</strong> <a href="${art.url}" style="color:${BRAND.ink};text-decoration:underline;">${escapeHtml(art.name || 'View File')}</a></p>`)
-      .join('');
-    artworkHtml = `<div style="margin-top:12px;padding-top:12px;border-top:1px dashed ${BRAND.border};"><p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${BRAND.muted};">Uploaded Artwork</p>${links}</div>`;
-  }
+  const storeUrl = emailStoreUrl();
+  const rows = [customizationSpecRows(c, { showNone: false })];
+  const artworkHtml = customizationArtworkHtml(c, storeUrl, { showNone: false });
 
   const notesHtml = order.customerNote
     ? `<p style="margin:12px 0 0;padding-top:12px;border-top:1px dashed ${BRAND.border};font-size:13px;color:${BRAND.ink};"><strong>Additional Notes:</strong> <em>${escapeHtml(order.customerNote)}</em></p>`
@@ -772,12 +810,9 @@ export async function sendAdminCustomOrderNotification(order) {
 
   const item = order.items?.[0] || {};
   const c = item.customization || {};
-  const rows = [
-    c.leatherColor && c.leatherColor !== 'None' && fieldRow('Leather Color', escapeHtml(c.leatherColor) + (c.leatherColorNote ? ` (${escapeHtml(c.leatherColorNote)})` : '')),
-    c.leatherType && c.leatherType !== 'None' && fieldRow('Leather Type', escapeHtml(c.leatherType) + (c.leatherTypeNote ? ` (${escapeHtml(c.leatherTypeNote)})` : '')),
-    c.innerLining && c.innerLining !== 'None' && fieldRow('Inner Lining', escapeHtml(c.innerLining) + (c.innerLiningNote ? ` (${escapeHtml(c.innerLiningNote)})` : '')),
-    c.hardwareColor && c.hardwareColor !== 'None' && fieldRow('Hardware Color', escapeHtml(c.hardwareColor) + (c.hardwareColorNote ? ` (${escapeHtml(c.hardwareColorNote)})` : '')),
-  ].filter(Boolean).join('');
+  const storeUrl = emailStoreUrl();
+  const rows = customizationSpecRows(c, { showNone: true });
+  const artworkHtml = customizationArtworkHtml(c, storeUrl, { showNone: true });
 
   const dashboardUrl = `${process.env.NEXTAUTH_URL || 'https://pairolifestyle.com'}/admin/orders/${order._id}`;
   const html = emailShell({
@@ -793,6 +828,7 @@ export async function sendAdminCustomOrderNotification(order) {
         fieldRow('Product', escapeHtml(item.name || 'N/A'))
       ))}
       ${emailPanel(fieldTable(rows), { title: 'Design Specifications' })}
+      ${emailPanel(artworkHtml, { title: 'Artwork / Logos' })}
       ${order.customerNote ? emailPanel(`<p style="margin:0;font-size:13px;color:${BRAND.ink};line-height:1.7;white-space:pre-wrap;">${escapeHtml(order.customerNote)}</p>`, { title: 'Customization Details' }) : ''}
       ${buttonBlock(dashboardUrl, 'View Order & Specifications')}
     `,

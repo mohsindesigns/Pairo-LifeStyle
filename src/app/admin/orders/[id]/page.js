@@ -21,8 +21,7 @@ import DhlShipmentBox from "@/components/admin/orders/DhlShipmentBox";
 import DhlUndertakingBox from "@/components/admin/orders/DhlUndertakingBox";
 import { PreviewLink } from "@/components/ui/preview-panel";
 import OffsiteLink from "@/components/ui/OffsiteLink";
-import { ARTWORK_SLOTS } from "@/lib/customizationOptions";
-import { M2M_FIELD_LABELS, M2M_LATER_NOTE } from "@/lib/madeToMeasureFields";
+import { CustomizationSpecs, MadeToMeasureSpecs } from "@/components/admin/orders/ItemSpecs";
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -749,84 +748,14 @@ export default function OrderDetailPage() {
                             {formatMoney(item.priceAtPurchase, currencyCode)} × {item.quantity || 1}
                           </div>
 
-                          {/* Made to Measure: every measurement, "None" for the ones left empty */}
-                          {item.madeToMeasure?.enabled && (() => {
-                            const m2m = item.madeToMeasure;
-                            const unit = m2m.unit === "cm" ? "cm" : "in";
-                            const later = m2m.measurementsLater || String(m2m.notes || "").startsWith(M2M_LATER_NOTE);
-                            const notes = String(m2m.notes || "").replace(M2M_LATER_NOTE, "").trim();
-                            return (
-                              <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #f0f0f1" }}>
-                                <span className="wp-pill wp-pill-sm wp-st-confirmed">Made to measure</span>
-                                {later && <div className="wp-small wp-strong" style={{ marginTop: 6, color: "#996800" }}>Customer will send measurements later</div>}
-                                <div className="wp-small" style={{ marginTop: 6, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "2px 16px" }}>
-                                  <div><span className="wp-muted">Unit:</span> {m2m.unit === "cm" ? "Centimetres" : "Inches"}</div>
-                                  {M2M_FIELD_LABELS.map((f) => {
-                                    const v = String(m2m.measurements?.[f.key] ?? "").trim();
-                                    const u = f.weight ? (unit === "cm" ? "kg" : "lb") : unit;
-                                    return (
-                                      <div key={f.key}>
-                                        <span className="wp-muted">{f.label}:</span> {v ? `${v} ${u}` : <span className="wp-muted">None</span>}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                                <div className="wp-small" style={{ marginTop: 6, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
-                                  <span className="wp-muted">Fitting notes:</span> {notes || <span className="wp-muted">None</span>}
-                                </div>
-                              </div>
-                            );
-                          })()}
-
-                          {/* Customize Product options: every option, "None" for the ones not chosen */}
-                          {item.customization?.enabled && (() => {
-                            const c = item.customization;
-                            const none = <span className="wp-muted">None</span>;
-                            const pick = (v, note) => (v && v !== "None" ? <>{v}{note ? ` (${note})` : ""}</> : none);
-                            const furChosen = c.fur?.type && c.fur.type !== "None";
-                            return (
-                              <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #f0f0f1" }}>
-                                <span className="wp-pill wp-pill-sm wp-st-packed">Custom design selections</span>
-                                <div style={{ marginTop: 6 }} className="wp-small">
-                                  <div><span className="wp-muted">Leather Color:</span> {pick(c.leatherColor, c.leatherColorNote)}</div>
-                                  <div><span className="wp-muted">Leather Type:</span> {pick(c.leatherType, c.leatherTypeNote)}</div>
-                                  <div><span className="wp-muted">Inner Lining:</span> {pick(c.innerLining, c.innerLiningNote)}</div>
-                                  <div><span className="wp-muted">Hardware:</span> {pick(c.hardwareColor, c.hardwareColorNote)}</div>
-                                  <div><span className="wp-muted">Fur Type:</span> {pick(c.fur?.type, c.fur?.typeNote)}</div>
-                                  {furChosen && (
-                                    <>
-                                      <div><span className="wp-muted">Fur Color:</span> {pick(c.fur?.color)}</div>
-                                      <div><span className="wp-muted">Fur Placement:</span> {c.fur?.placement?.length ? c.fur.placement.join(", ") : none}</div>
-                                      <div><span className="wp-muted">Fur Density:</span> {pick(c.fur?.density)}</div>
-                                      <div><span className="wp-muted">Removable Fur:</span> {c.fur?.removable === true ? "Yes" : c.fur?.removable === false ? "No" : none}</div>
-                                    </>
-                                  )}
-                                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid #f0f0f1" }}>
-                                    <div className="wp-strong">Artwork / logos</div>
-                                    {ARTWORK_SLOTS.map((slot) => {
-                                      const art = c.artwork?.[slot.key];
-                                      return (
-                                        <div key={slot.key} style={{ display: "flex", flexWrap: "wrap", gap: "0 6px" }}>
-                                          <span className="wp-muted">{slot.label}:</span>
-                                          {art?.url ? (
-                                            <PreviewLink href={art.url} title={art.name || "Uploaded artwork"} filename={art.name || undefined} className="wp-link" style={{ wordBreak: "break-all" }}>
-                                              {art.name || "Download File"}
-                                            </PreviewLink>
-                                          ) : none}
-                                          {slot.key === "other" && art?.note && <span className="wp-muted">({art.note})</span>}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                  {order.payment?.method === "Custom Inquiry" && (
-                                    <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid #f0f0f1", wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
-                                      <span className="wp-muted">Customization details:</span> {order.customerNote || none}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })()}
+                          {/* Made to Measure / Customize Product: every option, "None" for empty ones, artwork as pictures */}
+                          {item.madeToMeasure?.enabled && <MadeToMeasureSpecs madeToMeasure={item.madeToMeasure} />}
+                          {item.customization?.enabled && (
+                            <CustomizationSpecs
+                              customization={item.customization}
+                              details={order.payment?.method === "Custom Inquiry" ? (order.customerNote || "") : undefined}
+                            />
+                          )}
 
                           {/* Corporate Gifting selections */}
                           {item.corporateGifting?.enabled && (

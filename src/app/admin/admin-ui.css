@@ -498,3 +498,32 @@
   .admin-dashboard-container .ac-mobile-stop { margin-top: 10px; padding: 10px; border: 1px solid #f0f0f1; border-radius: 3px; background: #fff; }
   .admin-dashboard-container .ac-customer .wp-row-actions { margin-top: 8px; }
 }
+
+/* ---------- Edit order: Customize Product / Made to Measure details (src/components/admin/orders/ItemSpecs.js) ---------- */
+.admin-dashboard-container .wp-spec { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--wp-border-2); border-radius: 4px; background: #fff; }
+.admin-dashboard-container .wp-spec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.admin-dashboard-container .wp-spec-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.admin-dashboard-container .wp-spec-group { margin-top: 10px; min-width: 0; }
+.admin-dashboard-container .wp-spec-title { font-size: 11px !important; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--wp-muted); padding-bottom: 6px; border-bottom: 1px solid var(--wp-border-2); }
+.admin-dashboard-container .wp-spec-count { font-size: 12px !important; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--wp-muted); margin-left: 6px; }
+.admin-dashboard-container .wp-spec-grid { margin: 0; }
+.admin-dashboard-container .wp-spec-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0f0f1; font-size: 13px !important; line-height: 1.4; }
+.admin-dashboard-container .wp-spec-row:last-child { border-bottom: 0; }
+.admin-dashboard-container .wp-spec-row dt { color: var(--wp-muted); margin: 0; }
+.admin-dashboard-container .wp-spec-row dd { color: var(--wp-text); font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.admin-dashboard-container .wp-spec-none { color: #a7aaad; font-weight: 400; }
+.admin-dashboard-container .wp-spec-note { color: var(--wp-muted); font-weight: 400; }
+.admin-dashboard-container .wp-spec-notes { margin-top: 8px; padding: 10px 12px; background: var(--wp-alt); border-left: 3px solid var(--wp-border); border-radius: 2px; font-size: 13px !important; color: var(--wp-text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.admin-dashboard-container .wp-art-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.admin-dashboard-container .wp-art-tile { min-width: 0; text-align: center; }
+.admin-dashboard-container .wp-art-thumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; width: 100%; border: 1px solid var(--wp-border-2); border-radius: 4px; background: #f6f7f7; overflow: hidden; text-decoration: none; }
+.admin-dashboard-container a.wp-art-thumb:hover { border-color: var(--wp-accent); }
+.admin-dashboard-container .wp-art-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; }
+.admin-dashboard-container .wp-art-thumb.is-empty { border-style: dashed; background: #fff; color: #a7aaad; font-size: 12px !important; }
+.admin-dashboard-container .wp-art-file { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--wp-muted); font-size: 11px !important; font-weight: 600; }
+.admin-dashboard-container .wp-art-label { margin-top: 6px; font-size: 12px !important; font-weight: 600; color: var(--wp-text); }
+.admin-dashboard-container .wp-art-name { font-size: 11px !important; color: var(--wp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 782px) {
+  .admin-dashboard-container .wp-spec-cols { grid-template-columns: minmax(0, 1fr); }
+  .admin-dashboard-container .wp-art-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}
