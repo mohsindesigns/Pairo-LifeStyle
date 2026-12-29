@@ -2,53 +2,23 @@ import dbConnect from "@/lib/db";
 import Product from "@/models/Product";
 import Category from "@/models/Category";
 import { checkRateLimit } from "@/lib/rateLimit";
+import {
+  MAX_QUERY_LENGTH,
+  tokenize,
+  tokenRegex,
+  productTokenClause,
+  scoreProduct,
+  VISIBLE_PRODUCT,
+} from "./searchQuery";
 
 // Lightweight storefront search. Public, rate limited, card fields only.
 // Deliberately separate from /api/products (which returns the full catalog).
+// Every word must match somewhere: name, SKU, descriptions, tags, category, colour/material options.
 
-const MAX_QUERY_LENGTH = 60;
-const MAX_TOKENS = 6;
-const MAX_TOKEN_LENGTH = 30;
 const MAX_PRODUCTS = 12;
 const MAX_CATEGORIES = 4;
 const CANDIDATE_LIMIT = 60;
-
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// lowercase, punctuation/hyphens -> spaces, collapsed
-const normalize = (s) =>
-  String(s || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9À-￿]+/g, " ")
-    .trim();
-
-// "jackets" -> "jacket", "boxes" -> "box", but leave "glass"/"bus"-like words (ss) alone.
-function stem(token) {
-  if (token.length > 4 && /(ses|xes|zes|ches|shes)$/.test(token)) return token.slice(0, -2);
-  if (token.length > 3 && token.endsWith("s") && !token.endsWith("ss")) return token.slice(0, -1);
-  return token;
-}
-
-function tokenize(raw) {
-  const q = String(raw || "").slice(0, MAX_QUERY_LENGTH);
-  const seen = new Set();
-  const tokens = [];
-  for (const t of normalize(q).split(" ")) {
-    if (t.length < 2) continue;
-    const s = stem(t.slice(0, MAX_TOKEN_LENGTH));
-    if (seen.has(s)) continue;
-    seen.add(s);
-    tokens.push(s);
-    if (tokens.length >= MAX_TOKENS) break;
-  }
-  return tokens;
-}
-
-// Escaped regex source for a token that tolerates separators between characters,
-// so "tshirt" matches "t-shirt" and "bomberjacket" matches "bomber jacket".
-function tokenPattern(token) {
-  return Array.from(token).map(escapeRegex).join("[\\s\\-_]*");
-}
+const CARD_FIELDS = "name slug price compareAtPrice image images category categories primaryCategory isFeatured";
 
 function topCategories(categories) {
   return [...categories]
@@ -87,47 +57,46 @@ export async function GET(req) {
       return Response.json({ products: [], categories: [], topCategories: topCategories(allCategories) }, { headers });
     }
 
-    const regexes = tokens.map((t) => new RegExp(tokenPattern(t), "i"));
+    const regexes = tokens.map(tokenRegex);
     const catById = new Map(allCategories.map((c) => [String(c._id), c]));
 
-    // Categories whose name matches every token
+    // Categories whose name matches every word
     const matchedCategories = allCategories
       .filter((c) => regexes.every((re) => re.test(c.name || "")))
       .sort((a, b) => (b.productCount || 0) - (a.productCount || 0))
       .slice(0, MAX_CATEGORIES);
 
-    // Each token must match name OR category name OR sku OR tags (legacy category string too).
-    const perToken = regexes.map((re) => {
-      const catIds = allCategories.filter((c) => re.test(c.name || "")).map((c) => c._id);
-      const or = [{ name: re }, { category: re }, { sku: re }, { tags: re }];
-      if (catIds.length) {
-        or.push({ categories: { $in: catIds } }, { primaryCategory: { $in: catIds } });
-      }
-      return { $or: or };
-    });
-
-    const candidates = await Product.find({
-      status: "Published",
-      isDeleted: { $ne: true },
-      $and: perToken,
-    })
-      .select("name slug price compareAtPrice image images category categories primaryCategory isFeatured")
+    // Products whose name holds every word come first, so description-only matches can't crowd them out.
+    const byName = await Product.find({ ...VISIBLE_PRODUCT, $and: regexes.map((re) => ({ name: re })) })
+      .select(CARD_FIELDS)
       .sort({ isFeatured: -1, createdAt: -1 })
       .limit(CANDIDATE_LIMIT)
       .lean();
 
-    const nq = normalize(rawQ);
-    const nqJoined = nq.replace(/ /g, "");
-    const scored = candidates.map((p) => {
-      const nn = normalize(p.name);
-      const nnJoined = nn.replace(/ /g, "");
-      let score = 40; // matched via category / sku / tags
-      if (nn === nq || nnJoined === nqJoined) score = 100;
-      else if (nn.startsWith(nq) || nnJoined.startsWith(nqJoined)) score = 80;
-      else if (tokens.every((t) => nn.includes(t) || nnJoined.includes(t))) score = 60;
-      if (p.isFeatured) score += 1;
-      return { p, score };
-    });
+    let candidates = byName;
+    if (byName.length < CANDIDATE_LIMIT) {
+      const perToken = regexes.map((re) =>
+        productTokenClause(
+          re,
+          allCategories.filter((c) => re.test(c.name || "")).map((c) => c._id)
+        )
+      );
+      const rest = await Product.find({
+        ...VISIBLE_PRODUCT,
+        _id: { $nin: byName.map((p) => p._id) },
+        $and: perToken,
+      })
+        .select(CARD_FIELDS)
+        .sort({ isFeatured: -1, createdAt: -1 })
+        .limit(CANDIDATE_LIMIT - byName.length)
+        .lean();
+      candidates = byName.concat(rest);
+    }
+
+    const categoryNamesOf = (p) =>
+      [p.primaryCategory, ...(p.categories || [])].map((id) => catById.get(String(id || ""))?.name).filter(Boolean);
+
+    const scored = candidates.map((p) => ({ p, score: scoreProduct(p, regexes, rawQ, categoryNamesOf(p)) }));
     scored.sort((a, b) => b.score - a.score);
 
     const products = scored.slice(0, MAX_PRODUCTS).map(({ p }) => {

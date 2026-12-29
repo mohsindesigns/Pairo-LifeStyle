@@ -6,6 +6,7 @@ import Review from "@/models/Review";
 import Product from "@/models/Product";
 import { can } from "@/lib/rbac";
 import { logAction } from "@/lib/audit";
+import { resolveReviewSearchFilter } from "@/lib/reviewSearch";
 import mongoose from "mongoose";
 
 export async function GET(req) {
@@ -53,15 +54,11 @@ export async function GET(req) {
     if (productId && mongoose.isValidObjectId(productId)) {
       query.productId = new mongoose.Types.ObjectId(productId);
     }
-    if (search && search.trim()) {
-      // Escape the text so characters like "(" or "*" are searched literally
-      const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      query.$or = [
-        { customerName: rx },
-        { customerEmail: rx },
-        { title: rx },
-        { comment: rx }
-      ];
+    // Every typed word must match the review text, reviewer, status, rating,
+    // product (name / slug / SKU) or order number. See src/lib/reviewSearch.js.
+    const searchFilter = await resolveReviewSearchFilter(search);
+    if (searchFilter) {
+      query.$and = searchFilter.$and;
     }
     if (dateFrom || dateTo) {
       query.createdAt = {};
@@ -127,7 +124,8 @@ export async function GET(req) {
       stats
     });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[admin/reviews GET]", error);
+    return NextResponse.json({ error: "Could not load reviews" }, { status: 500 });
   }
 }
 
