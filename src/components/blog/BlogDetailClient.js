@@ -585,7 +585,7 @@ export default function BlogDetailClient({ post, posts, featuredProduct, postDat
 
                         {post.showSidebarIndex !== false && (
                            <div className="hidden lg:block space-y-3 pt-6 border-t border-black/5">
-                              <h2 className="text-xs font-bold uppercase tracking-wider text-black block mb-2">Table of Contents</h2>
+                              <p className="text-xs font-bold uppercase tracking-wider text-black block mb-2">Table of Contents</p>
                               <div className="flex flex-col gap-2">
                                  {tocSections.length > 0 ? (
                                     tocSections.map((section) => (
