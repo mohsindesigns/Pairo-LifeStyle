@@ -1,3 +1,4 @@
+import { blocksAffiliateDiscount } from "@/lib/referrals/text";
 import Order from "@/models/Order";
 import Discount from "@/models/Discount";
 import Promotion from "@/models/Promotion";
@@ -307,7 +308,11 @@ export async function computeAuthoritativeCheckout({
   let affiliateDiscountValue = 0;
   let affiliateDiscountAmount = 0;
 
-  if (activeAffiliate && affiliateId) {
+  // One discount per order: a refer-a-friend code is not combined with an affiliate's customer discount
+  // (the affiliate still gets the attribution).
+  const referralCouponUsed = discounts.coupon?.applied && blocksAffiliateDiscount(discounts.coupon.discount);
+
+  if (activeAffiliate && affiliateId && !referralCouponUsed) {
     affiliateDiscountType = activeAffiliate.customerDiscountType || 'None';
     affiliateDiscountValue = activeAffiliate.customerDiscountValue || 0;
 

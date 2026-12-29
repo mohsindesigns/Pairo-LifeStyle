@@ -59,6 +59,7 @@ const RULES = [
   ["/admin/promotions/new", "Add New Promotion"],
   [`/admin/promotions/${ID}`, "Edit Promotion"],
   ["/admin/promotions", "Promotions"],
+  ["/admin/marketing/referrals", "Refer a Friend"],
   ["/admin/marketing/campaigns/new", "New Campaign"],
   [`/admin/marketing/campaigns/${ID}/edit`, "Edit Campaign"],
   [`/admin/marketing/campaigns/${ID}`, "Campaign"],

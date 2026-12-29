@@ -21,6 +21,7 @@ import {
 import { resolveIpLocation } from "@/lib/geoIp";
 import { cleanMadeToMeasure } from "@/lib/madeToMeasureFields";
 import { scheduleCapture } from "@/lib/marketing/capture-hook";
+import { recordReferralOrder } from "@/lib/referrals/service";
 
 // Order numbering lives in its own module so lightweight routes can use it without loading checkout; re-exported
 // here because the admin order routes import it from this file.
@@ -360,6 +361,9 @@ export async function createOrderFromCheckoutPayload(payload, {
   }
 
   if (checkoutResult) {
+    // Placed with a "Refer a friend" code: record it so the referrer is rewarded once this order is delivered. Never
+    // throws; the scheduler's scan records any order missed here.
+    await recordReferralOrder(checkoutResult);
     pairoEvents.dispatch('ORDER_CREATED', { order: checkoutResult, origin: 'website' });
     // Server-side Pinterest purchase conversion (Conversions API). Fire-and-forget — never
     // awaited so it can't slow or break checkout; no-ops unless PINTEREST_* env vars are set.

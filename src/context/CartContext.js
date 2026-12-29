@@ -430,6 +430,7 @@ export function CartProvider({ children }) {
   // Affiliate customer discount (independent from promo codes)
   const affiliateDiscountAmount = (() => {
     if (!affiliateDiscount || affiliateDiscount.type === 'None' || !affiliateDiscount.value) return 0;
+    if (appliedPromo?.noAffiliateDiscount) return 0; // refer-a-friend code: one discount per order
     if (affiliateDiscount.type === 'Percentage') {
       return Math.round((cartSubtotal * affiliateDiscount.value / 100) * 100) / 100;
     } else if (affiliateDiscount.type === 'Fixed') {

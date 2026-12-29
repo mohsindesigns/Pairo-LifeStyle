@@ -1,3 +1,4 @@
+import { blocksAffiliateDiscount } from "@/lib/referrals/text";
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Order from "@/models/Order";
@@ -102,6 +103,8 @@ export async function POST(req) {
       discountAmount: result.discountTotal,
       freeShipping: result.freeShipping,
       ...(coupon?.applied ? { isLegacy: true } : {}),
+      // A refer-a-friend code is the order's only discount: the cart drops any affiliate discount (checkoutPricing does too).
+      ...(coupon?.applied && blocksAffiliateDiscount(coupon.discount) ? { noAffiliateDiscount: true } : {}),
       ...(result.appliedPromotions.some((p) => !p.isLegacy) ? { isEnterprise: true } : {}),
       // Each cart line's share of the discount (aligned with `items`), for the "With ...: $x" note under a line.
       lineBreakdown: result.lineBreakdown,

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Order from "@/models/Order";
 import Subscriber from "@/models/Subscriber";
 import Customer from "@/models/Customer";
+import ReferralSettings from "@/models/ReferralSettings";
 import Product from "@/models/Product";
 import { resolveAuthoritativePrice, resolveAuthoritativeCompareAtPrice } from "@/lib/productPricing";
 
@@ -90,7 +91,7 @@ export async function buildStackingLines(items = []) {
  *   order whose card was already charged with this coupon (see checkoutPricing's honourDiscounts).
  * @returns {Promise<{ valid: boolean, error?: string, reason?: string }>} Validation result. `reason` names the failed
  *   check: not_started | expired | limit_reached | min_purchase | min_quantity | registration | customers | device_used |
- *   first_order | newsletter | already_used | products | categories.
+ *   first_order | newsletter | already_used | products | categories | own_referral | inactive.
  */
 export async function validateLegacyDiscount(discount, { cartSubtotal, items = [], userId = null, email = null, ip = null, ignoreUsageLimits = false }) {
   // 1. Start Date Check
@@ -150,6 +151,22 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
 
     if (!matched) {
       return { valid: false, reason: "customers", error: "This coupon is not valid for your account." };
+    }
+  }
+
+  // 7b. "Refer a friend" code (src/lib/referrals/service.js): never for the customer who shares it, and only while the
+  // program is switched on (a card already charged with it is honoured as paid).
+  if (discount.source === "referral") {
+    const referrer = String(discount.referrerEmail || "").toLowerCase().trim();
+    const buyer = email ? String(email).toLowerCase().trim() : "";
+    const ownByEmail = referrer && buyer && referrer === buyer;
+    const ownByAccount = userId && discount.referrerCustomerId && String(userId) === String(discount.referrerCustomerId);
+    if (ownByEmail || ownByAccount) {
+      return { valid: false, reason: "own_referral", error: "You can't use your own referral code." };
+    }
+    if (!ignoreUsageLimits) {
+      const program = await ReferralSettings.findOne({ key: "main" }).select("enabled").lean();
+      if (!program?.enabled) return { valid: false, reason: "inactive", error: "This referral code is no longer active." };
     }
   }
 

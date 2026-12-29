@@ -10,6 +10,7 @@ import { orderTrackingPath } from './orderAccess';
 import SiteConfig from '@/models/SiteConfig';
 import { ARTWORK_SLOTS } from './customizationOptions';
 import { M2M_FIELD_LABELS, M2M_LATER_NOTE } from './madeToMeasureFields';
+import { fillPlaceholders, fillSubject, plainTextToParagraphs } from './referrals/text';
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -1764,6 +1765,92 @@ export async function sendReviewRewardEmail(email, firstName, code, percent = 10
     label: `Video review thank-you (${email})`,
     critical: true,
   });
+}
+
+// ─── REFER A FRIEND (src/lib/referrals/service.js) ─────────────────────────────
+// Both emails are built from the owner's plain-text settings (subject / heading / body with {placeholders}); every
+// value is HTML-escaped. Both THROW when SMTP is missing or the send fails, so the caller never marks them sent.
+
+function referralCodeBox(code) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;"><tr><td style="background:${BRAND.paper};border:2px dashed ${BRAND.ink};border-radius:8px;padding:12px 24px;">
+      <span style="font-family:monospace;font-size:20px;font-weight:800;letter-spacing:2px;color:${BRAND.ink};">${escapeHtml(String(code || ''))}</span>
+    </td></tr></table>`;
+}
+
+function referralParagraphs(text, vars) {
+  return plainTextToParagraphs(fillPlaceholders(text, vars), escapeHtml)
+    .map((p) => `<p style="margin:0 0 16px;color:${BRAND.muted};font-size:14px;line-height:1.7;">${p}</p>`)
+    .join('');
+}
+
+const formatEmailDate = (d) => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+/** Pure: the "Refer a friend" invite. */
+export function buildReferralInviteEmail({ firstName, code, friendPercent, rewardPercent, minPurchase = 0, subject, heading, body }) {
+  const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
+  const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
+  const vars = { firstName: String(firstName || '').trim() || 'there', code, percent: friendPercent, rewardPercent, store: storeName };
+  const minText = Number(minPurchase) > 0 ? ` on orders of $${Number(minPurchase).toFixed(2)} or more` : '';
+
+  const codeHtml = emailPanel(`
+    <p style="margin:0 0 14px;color:${BRAND.ink};font-size:15px;line-height:1.6;">Your friend gets <strong>${escapeHtml(String(friendPercent))}% off</strong> their first order with this code:</p>
+    ${referralCodeBox(code)}
+    ${emailButton(`${storeUrl}/shop`, 'Visit the shop', { align: 'left' })}
+  `, { title: 'Your Referral Code', accentColor: BRAND.ink });
+
+  const html = emailShell({
+    eyebrow: 'Refer a Friend',
+    heading: escapeHtml(fillSubject(heading, vars)),
+    bodyHtml: `${referralParagraphs(body, vars)}${codeHtml}
+      <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:20px;">
+        Each friend can use your code once, on their first order${escapeHtml(minText)}. You can't use your own code. One coupon code can be used per order.
+      </p>`,
+    preheader: `Give a friend ${friendPercent}% off and get ${rewardPercent}% off yourself.`,
+  });
+  return { subject: fillSubject(subject, vars), html };
+}
+
+/** Pure: "your friend ordered, here is your reward". */
+export function buildReferralRewardEmail({ firstName, code, percent, expiresAt = null, subject, body }) {
+  const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
+  const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
+  const vars = { firstName: String(firstName || '').trim() || 'there', code, percent, store: storeName };
+
+  const codeHtml = emailPanel(`
+    <p style="margin:0 0 14px;color:${BRAND.ink};font-size:15px;line-height:1.6;">Your <strong>${escapeHtml(String(percent))}% off</strong> code for your next order:</p>
+    ${referralCodeBox(code)}
+    ${emailButton(`${storeUrl}/shop`, 'Shop Now', { align: 'left' })}
+  `, { title: 'Your Thank-You Code', accentColor: BRAND.ink });
+
+  const html = emailShell({
+    eyebrow: 'Thank You',
+    heading: 'Your friend ordered',
+    bodyHtml: `${referralParagraphs(body, vars)}${codeHtml}
+      <p style="margin:0;color:${BRAND.faint};font-size:12px;line-height:1.6;border-top:1px solid ${BRAND.border};padding-top:20px;">
+        This code was created just for you. It can be used once, only with the email address this message was sent to${expiresAt ? `, until ${escapeHtml(formatEmailDate(expiresAt))}` : ''}. One coupon code can be used per order.
+      </p>`,
+    preheader: `Thank you! Here is ${percent}% off your next order.`,
+  });
+  return { subject: fillSubject(subject, vars), html };
+}
+
+// Sent directly (not through dispatchEmail) so neither the address nor the code ever reaches the server logs.
+async function sendReferralMail(to, subject, html) {
+  if (!to) throw new Error('No recipient address');
+  const info = await transporter.sendMail({ from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'), to, subject, html });
+  return { messageId: info?.messageId || '', subject };
+}
+
+export async function sendReferralInviteEmail(to, options) {
+  if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  const { subject, html } = buildReferralInviteEmail(options);
+  return sendReferralMail(to, subject, html);
+}
+
+export async function sendReferralRewardEmail(to, options) {
+  if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  const { subject, html } = buildReferralRewardEmail(options);
+  return sendReferralMail(to, subject, html);
 }
 
 // ─── POST-DELIVERY FEEDBACK REQUEST ─────────────────────────────────────────────

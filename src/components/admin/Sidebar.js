@@ -81,6 +81,7 @@ export const MENUS = [
   { id: "marketing", title: "Marketing", icon: Megaphone, perm: "promotions.view", items: [
     { href: "/admin/discounts", label: "Coupons" },
     { href: "/admin/promotions", label: "Promotions & BOGO" },
+    { href: "/admin/marketing/referrals", label: "Refer a Friend" },
   ] },
   { id: "email-marketing", title: "Email Marketing", icon: Mail, perm: "marketing.view", items: [
     { href: "/admin/marketing", label: "Overview", exact: true },

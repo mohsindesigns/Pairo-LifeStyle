@@ -17,4 +17,7 @@ export async function register() {
 
   const { startSizeConfirmationScheduler } = await import('./lib/sizeConfirmationScheduler');
   startSizeConfirmationScheduler();
+
+  const { startReferralScheduler } = await import('./lib/referralScheduler');
+  startReferralScheduler();
 }

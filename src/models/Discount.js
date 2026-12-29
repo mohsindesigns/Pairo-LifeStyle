@@ -15,6 +15,12 @@ const DiscountSchema = new mongoose.Schema({
   deletedAt: { type: Date, default: null },
   // Set when the system (not an admin) created the code, e.g. 'abandoned-cart'.
   source: { type: String, default: null, index: true },
+  // "Refer a friend" (src/lib/referrals/service.js). A referral code (source 'referral') belongs to the customer who
+  // shares it: they can't use it themselves (src/lib/couponValidator.js). A reward code (source 'referral-reward')
+  // records the friend order it thanks for; the unique index below makes sure one friend order earns one reward.
+  referrerEmail: { type: String, default: undefined, lowercase: true, trim: true, index: true, sparse: true },
+  referrerCustomerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', default: undefined },
+  referralFriendOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', default: undefined },
 
   // Site-wide automatic discount: applied to every cart with no code typed (see src/lib/autoDiscount.js), announced on
   // the cart, cart drawer and checkout, and shown by the homepage "New Year sale" section. All the coupon's own
@@ -85,5 +91,15 @@ const DiscountSchema = new mongoose.Schema({
   stripeSyncError: { type: String, default: null },
   stripeSyncKey: { type: String, default: null }
 }, { timestamps: true });
+
+DiscountSchema.index(
+  { referralFriendOrderId: 1 },
+  { unique: true, partialFilterExpression: { referralFriendOrderId: { $type: 'objectId' } } }
+);
+
+// Dev hot reload keeps the previously compiled model; drop it when it predates the referral fields.
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Discount && !mongoose.models.Discount.schema.path('referrerEmail')) {
+  mongoose.deleteModel('Discount');
+}
 
 export default mongoose.models.Discount || mongoose.model('Discount', DiscountSchema);
