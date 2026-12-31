@@ -194,6 +194,13 @@ export default function AdminProducts() {
               res = await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
            } else if (bulkAction === "Duplicate") {
               res = await duplicateProduct(id);
+           } else if (bulkAction === "Set to Draft" || bulkAction === "Publish") {
+              // Same status update the row's Published/Draft toggle uses.
+              res = await fetch("/api/admin/products", {
+                 method: "PUT",
+                 headers: { "Content-Type": "application/json" },
+                 body: JSON.stringify({ id, status: bulkAction === "Publish" ? "Published" : "Draft" })
+              });
            } else if (bulkAction === "Restore") {
               res = await fetch("/api/admin/products", {
                  method: "PUT",
@@ -498,6 +505,8 @@ export default function AdminProducts() {
             </>
           ) : (
             <>
+              <option>Set to Draft</option>
+              <option>Publish</option>
               <option>Move to Trash</option>
               <option>Duplicate</option>
             </>
