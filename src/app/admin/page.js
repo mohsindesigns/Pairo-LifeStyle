@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { formatCurrency } from "@/lib/currency";
+import { currencySymbol } from "@/lib/money";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { menuPerms } from "@/components/admin/Sidebar";
 import { WP } from "@/components/admin/wp";
 import { Notice } from "@/components/admin/wp-list";
 import Select from "@/components/ui/Select";
-import { StatusPill } from "@/components/admin/ui";
+import { StatusPill, formatMoney } from "@/components/admin/ui";
 import SalesChart from "@/components/admin/dashboard/SalesChart";
 import DatePicker from "@/components/ui/DatePicker";
 
@@ -221,8 +222,11 @@ export default function AdminDashboard() {
   }, [customOpen]);
 
   const d = state.data;
-  const money = useMemo(() => (v) => formatCurrency(Number(v) || 0, d?.currency || "USD"), [d?.currency]);
-  const symbol = useMemo(() => money(0).replace(/[\d.,\s]/g, "") || "$", [money]);
+  // Money in the store currency ("$1,234.50" / "Rs 39,200").
+  const storeCurrency = useStoreCurrency();
+  const currency = d?.currency || storeCurrency;
+  const money = useMemo(() => (v) => formatMoney(Number(v) || 0, currency), [currency]);
+  const symbol = currencySymbol(currency);
 
   const pickRange = (key) => {
     if (key === "custom") {

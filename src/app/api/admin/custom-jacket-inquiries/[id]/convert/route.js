@@ -7,6 +7,8 @@ import Order from "@/models/Order";
 import { getNextOrderNumber } from "@/lib/orderNumber";
 import { can } from "@/lib/rbac";
 import crypto from "crypto";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 export async function POST(req, { params }) {
   const session = await getServerSession(authOptions);
@@ -22,7 +24,8 @@ export async function POST(req, { params }) {
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "A valid quote amount is required" }, { status: 400 });
     }
-    const currency = (body.currency || "USD").toUpperCase();
+    // The quote's currency: the one sent, else the store currency (Settings > Site).
+    const currency = body.currency ? normalizeCurrency(body.currency) : await getStoreCurrency();
 
     const inquiry = await CustomJacketInquiry.findById(id);
     if (!inquiry) return NextResponse.json({ error: "Inquiry not found" }, { status: 404 });
@@ -90,7 +93,7 @@ export async function POST(req, { params }) {
       timeline: [
         {
           status: "Pending",
-          message: `Order created from Custom Jacket Inquiry with a quoted price of ${currency} ${amount.toLocaleString()}.`,
+          message: `Order created from Custom Jacket Inquiry with a quoted price of ${currency === "USD" ? `${currency} ${amount.toLocaleString()}` : formatPrice(amount, currency)}.`,
           source: "Admin",
         },
       ],

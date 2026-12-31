@@ -14,9 +14,11 @@ import { cache } from "react";
 import dbConnect from "@/lib/db";
 import Promotion from "@/models/Promotion";
 import { getActiveAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
-import { offText } from "@/lib/displayPricing";
+import { offText, typedAmount } from "@/lib/displayPricing";
 import { bogoBadge, normalizeBogoConfig } from "@/lib/bogo";
 import { loadBogoNames } from "@/lib/bogoOffers";
+import { normalizeCurrency, DEFAULT_CURRENCY } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 const PRICE_ACTIONS = ["percentage_discount", "fixed_discount", "fixed_product_price"];
 
@@ -33,13 +35,16 @@ export function isUnconditional(conditions) {
 
 const strIds = (list) => (Array.isArray(list) ? list.map((x) => String(x)).filter(Boolean) : []);
 
-function tierBadge(tiers = []) {
+// An amount in a badge: USD keeps the value as typed ("$25", "$24.5"); whole-number currencies read "Rs 7,000".
+const badgeAmount = typedAmount;
+
+function tierBadge(tiers = [], currency = DEFAULT_CURRENCY) {
   const t = [...tiers].filter((x) => x?.quantity > 0).sort((a, b) => a.quantity - b.quantity)[0];
   if (!t) return "Buy more, save more";
   if (t.priceType === "percentage") return `Buy ${t.quantity}+, save ${t.value}%`;
-  if (t.priceType === "fixed_discount") return `Buy ${t.quantity}+, save $${t.value}`;
-  if (t.priceType === "per_unit") return `Buy ${t.quantity}+ for $${t.value} each`;
-  if (t.priceType === "total") return `${t.quantity} for $${t.value}`;
+  if (t.priceType === "fixed_discount") return `Buy ${t.quantity}+, save ${badgeAmount(t.value, currency)}`;
+  if (t.priceType === "per_unit") return `Buy ${t.quantity}+ for ${badgeAmount(t.value, currency)} each`;
+  if (t.priceType === "total") return `${t.quantity} for ${badgeAmount(t.value, currency)}`;
   return "Buy more, save more";
 }
 
@@ -50,7 +55,7 @@ function tierBadge(tiers = []) {
  *   "badge"  BOGO / quantity tier / bundle: a badge on the products it concerns, never a changed price;
  *   "note"   an order-level fixed amount or free shipping: a note, never a changed price.
  */
-export function publicPromotion(p, names = null) {
+export function publicPromotion(p, names = null, currency = DEFAULT_CURRENCY) {
   const actions = Array.isArray(p.actions) ? p.actions : [];
   const a = actions[0] || {};
   const unconditional = isUnconditional(p.conditions);
@@ -76,11 +81,11 @@ export function publicPromotion(p, names = null) {
     const targeted = ["product", "category", "collection"].includes(target);
     // A cart-wide fixed amount is order-level: a note, never spread over products.
     if (a.type === "fixed_discount" && !targeted) {
-      return { ...base, kind: "note", badge: `${base.title}: ${offText("fixed", a.value)} your order${unconditional ? "" : " on qualifying orders"}`, targets: [{ type: "all" }] };
+      return { ...base, kind: "note", badge: `${base.title}: ${offText("fixed", a.value, currency)} your order${unconditional ? "" : " on qualifying orders"}`, targets: [{ type: "all" }] };
     }
     if (a.type === "fixed_product_price" && target !== "product") return null; // the engine ignores it
     if (targeted && targetIds.length === 0) return null; // the engine discounts nothing
-    const badge = a.type === "percentage_discount" ? `${Number(a.value)}% off` : a.type === "fixed_discount" ? `$${Number(a.value)} off` : `now $${Number(a.value)}`;
+    const badge = a.type === "percentage_discount" ? `${Number(a.value)}% off` : a.type === "fixed_discount" ? `${badgeAmount(Number(a.value), currency)} off` : `now ${badgeAmount(Number(a.value), currency)}`;
     return {
       ...base,
       kind: "price",
@@ -98,7 +103,7 @@ export function publicPromotion(p, names = null) {
     return { ...base, kind: "badge", badge: bogoBadge(c, names), targets: [pool(c.buyType, c.buyIds), pool(c.getType, c.getIds)] };
   }
   if (actions.length === 1 && a.type === "quantity_tier") {
-    return { ...base, kind: "badge", badge: tierBadge(a.quantityTiers), targets: [target === "cart" ? { type: "all" } : { type: target, ids: targetIds }] };
+    return { ...base, kind: "badge", badge: tierBadge(a.quantityTiers, currency), targets: [target === "cart" ? { type: "all" } : { type: target, ids: targetIds }] };
   }
   if (actions.length === 1 && a.type === "bundle") {
     const ids = strIds((a.bundleConfig?.products || []).map((x) => x.productId));
@@ -124,18 +129,19 @@ export function markGuaranteed(promos) {
 }
 
 /** Builds the snapshot from already-loaded documents (pure; used by getStorefrontPricing and the tests). */
-export function buildStorefrontPricing({ autoDiscount = null, promotions = [], now = new Date(), names = null } = {}) {
+export function buildStorefrontPricing({ autoDiscount = null, promotions = [], now = new Date(), names = null, currency = DEFAULT_CURRENCY } = {}) {
+  const cur = normalizeCurrency(currency);
   const live = (promotions || []).filter((p) => {
     const max = p.usageLimits?.maxTotalUses;
     // At its total limit: checkout refuses it ("no longer available"), so the storefront doesn't advertise it.
     return !(max !== null && max !== undefined && (p.usageLimits?.currentTotalUses || 0) >= max);
   });
-  const promos = markGuaranteed(live.map((p) => publicPromotion(p, names)).filter(Boolean));
+  const promos = markGuaranteed(live.map((p) => publicPromotion(p, names, cur)).filter(Boolean));
 
   // How the coupon combines with each promotion is decided per product by the display (getDisplayPricing).
   const ad = publicAutoDiscount(autoDiscount);
 
-  return JSON.parse(JSON.stringify({ generatedAt: new Date(now).toISOString(), autoDiscount: ad, promotions: promos }));
+  return JSON.parse(JSON.stringify({ generatedAt: new Date(now).toISOString(), currency: cur, autoDiscount: ad, promotions: promos }));
 }
 
 /** The live snapshot, once per request (React cache). Never throws: no pricing extras is a safe fallback. */
@@ -143,7 +149,7 @@ export const getStorefrontPricing = cache(async () => {
   try {
     await dbConnect();
     const now = new Date();
-    const [autoDiscount, promotions] = await Promise.all([
+    const [autoDiscount, promotions, currency] = await Promise.all([
       getActiveAutoDiscount(),
       Promotion.find({
         isAutomatic: true,
@@ -156,11 +162,12 @@ export const getStorefrontPricing = cache(async () => {
         .select("title priority stackable exclusive combineWithCoupons startDate endDate conditions actions usageLimits")
         .maxTimeMS(4000)
         .lean(),
+      getStoreCurrency(),
     ]);
     // Names for the BOGO badges ("Buy 2 jackets, get a free Cap"); without them the badge just says "items".
     const bogoConfigs = promotions.flatMap((p) => (p.actions || []).filter((a) => a.type === "bxgy").map((a) => normalizeBogoConfig(a.bxgyConfig || {})));
     const names = bogoConfigs.length ? await loadBogoNames(bogoConfigs).catch(() => null) : null;
-    return buildStorefrontPricing({ autoDiscount, promotions, now, names });
+    return buildStorefrontPricing({ autoDiscount, promotions, now, names, currency });
   } catch (err) {
     console.error("[storefrontPricing] lookup failed:", err.message);
     return null;

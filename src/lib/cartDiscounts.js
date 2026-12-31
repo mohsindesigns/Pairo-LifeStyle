@@ -15,7 +15,8 @@ import Discount from "@/models/Discount";
 import Engine from "@/lib/promotionEngine/Engine";
 import { validateLegacyDiscount, buildStackingLines } from "@/lib/couponValidator";
 import { getActiveAutoDiscount, publicAutoDiscount } from "@/lib/autoDiscount";
-import { stackDiscounts, toCouponRules, skippedOfferMessage, codeUnavailableMessage, couponReasonMessage, round2 } from "@/lib/discountStacking";
+import { stackDiscounts, toCouponRules, skippedOfferMessage, codeUnavailableMessage, couponReasonMessage, minPurchaseText, round2 } from "@/lib/discountStacking";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 const withSession = (query, session) => (session ? query.session(session) : query);
 const USAGE_REASONS = { limit_reached: "limit_reached", already_used: "already_used", device_used: "device_used" };
@@ -192,12 +193,13 @@ export async function resolveCartDiscounts({
       state.amount = stack.coupon.amount;
     } else {
       state.reason = stack.coupon?.reason || "zero";
-      state.message = couponReasonMessage(state.reason, state.rules);
+      const currency = await getStoreCurrency();
+      state.message = couponReasonMessage(state.reason, state.rules, currency);
       if (!isAuto) {
         const msg = state.reason === "not_combinable"
           ? "This code can’t be combined with the promotions already applied to the items in your cart."
           : state.reason === "min_purchase"
-            ? `Minimum purchase of $${Number(state.rules.minPurchase || 0).toFixed(2)} (after other discounts) is required for this promo code.`
+            ? `Minimum purchase of ${minPurchaseText(state.rules.minPurchase, currency)} (after other discounts) is required for this promo code.`
             : "No items in your cart qualify for this code.";
         if (strictCode && !codeError) codeError = { status: 400, error: msg };
         else if (!strictCode) addNotice(`coupon:${doc._id}`, `The code ${doc.code} isn’t applied to this order: ${msg}`);

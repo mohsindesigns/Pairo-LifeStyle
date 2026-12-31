@@ -21,6 +21,8 @@
 //      (subtotal minus promotion discounts, before the coupon, shipping and the affiliate discount).
 //      Minimum quantity counts every unit in the cart.
 
+import { formatPriceFixed, normalizeCurrency } from "./money.js";
+
 /** Cents rounding, the same as the server's Math.round(x * 100) / 100. */
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -206,10 +208,15 @@ export function codeUnavailableMessage(code) {
   return `The code ${String(code || "").trim()} is no longer available, so it isn\u2019t applied to this order.`;
 }
 
-/** Why the coupon doesn't apply to this cart (the cart-content reasons above). */
-export function couponReasonMessage(reason, rules) {
+/** A minimum spend in a shopper message: "$50.00" (USD, as before) or "Rs 14,000". `currency` = the store currency. */
+export function minPurchaseText(amount, currency = "USD") {
+  return normalizeCurrency(currency) === "USD" ? `$${Number(amount || 0).toFixed(2)}` : formatPriceFixed(Number(amount || 0), currency);
+}
+
+/** Why the coupon doesn't apply to this cart (the cart-content reasons above). `currency`: the store currency. */
+export function couponReasonMessage(reason, rules, currency = "USD") {
   if (reason === "not_combinable") return "It can’t be combined with the promotions already applied to the items in your cart.";
-  if (reason === "min_purchase") return `Minimum purchase of $${Number(rules?.minPurchase || 0).toFixed(2)} (after other discounts) is required.`;
+  if (reason === "min_purchase") return `Minimum purchase of ${minPurchaseText(rules?.minPurchase, currency)} (after other discounts) is required.`;
   if (reason === "min_quantity") return `A minimum of ${rules?.minQuantity} item(s) is required.`;
   return "No items in your cart qualify for it.";
 }

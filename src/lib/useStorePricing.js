@@ -6,6 +6,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useOptionalSiteData } from "@/context/SiteContext";
 import { getDisplayPricing, saleTone, DEFAULT_SALE_COLOR } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const TICK_MS = 30 * 1000;
 const listeners = new Set();
@@ -52,5 +53,6 @@ export function useSaleTone() {
 /** getDisplayPricing for one product / variant with the live snapshot. */
 export function useDisplayPricing(item) {
   const { pricing, now } = useStorePricing();
-  return useMemo(() => getDisplayPricing(item, pricing, { now }), [item, pricing, now]);
+  const currency = useStoreCurrency();
+  return useMemo(() => getDisplayPricing(item, pricing, { now, currency }), [item, pricing, now, currency]);
 }

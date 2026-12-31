@@ -9,7 +9,8 @@
 //     (src/lib/displayPricing.js) on a sample product, so it shows exactly what cards and the product page will.
 import ColorPicker from "@/components/ui/ColorPicker";
 import { DEFAULT_SALE_COLOR, getDisplayPricing, saleTone, contrastRatio, offText } from "@/lib/displayPricing";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, currencySymbol } from "@/lib/money";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const PRESETS = [
   { hex: DEFAULT_SALE_COLOR, name: "Sale red (default)" },
@@ -26,7 +27,8 @@ const SAMPLE_PROMO = {
   combineWithCoupons: true, action: { type: "percentage_discount", target: "cart", value: 20 }, targets: [{ type: "all" }],
 };
 const SAMPLE_PROMO_ITEM = { _id: "sample-promo-item", price: 250, compareAtPrice: null, categories: [] };
-const money = (n) => `$${formatMoney(n)}`;
+// "$250" / "Rs 70,000": the samples and results in the store currency.
+const money = (n, currency = "USD") => `${currencySymbol(currency)}${formatMoney(n, currency)}`;
 
 /** The coupon form's values as the public coupon shape the storefront gets (src/lib/autoDiscount.js publicAutoDiscount). */
 export function couponFormToPublic(formData) {
@@ -98,18 +100,19 @@ export function SaleColorField({ value, onChange }) {
 }
 
 export function ExcludeSaleItemsField({ formData, onChange }) {
+  const currency = useStoreCurrency();
   const pub = couponFormToPublic(formData);
-  const off = pub.value > 0 ? offText(pub.type, pub.value) : (pub.type === "fixed" ? "$X off" : "X% off");
+  const off = pub.value > 0 ? offText(pub.type, pub.value, currency) : (pub.type === "fixed" ? `${currencySymbol(currency)}X off` : "X% off");
   // What the sample sale item costs with the coupon taking part (its per-item math only, conditions aside).
   const fullPrice = pub.type === "percentage" && pub.value > 0
-    ? getDisplayPricing(SAMPLE, { autoDiscount: { ...pub, excludeSaleItems: false, minPurchase: 0, minQuantity: 0, firstOrderOnly: false, userRegistrationRequired: false, newsletterSubscribedOnly: false, customersOnly: false, maxDiscountAmount: null }, promotions: [] }).final
+    ? getDisplayPricing(SAMPLE, { autoDiscount: { ...pub, excludeSaleItems: false, minPurchase: 0, minQuantity: 0, firstOrderOnly: false, userRegistrationRequired: false, newsletterSubscribedOnly: false, customersOnly: false, maxDiscountAmount: null }, promotions: [] }, { currency }).final
     : null;
 
   let example;
   if (pub.type === "percentage") {
     example = formData.excludeSaleItems
-      ? `Regular $300, sale $250 → stays $250; only full-price items get ${off}.`
-      : `Regular $300, sale $250 → shoppers pay ${fullPrice !== null ? money(fullPrice) : "less"} with ${off}.`;
+      ? `Regular ${money(300, currency)}, sale ${money(250, currency)} → stays ${money(250, currency)}; only full-price items get ${off}.`
+      : `Regular ${money(300, currency)}, sale ${money(250, currency)} → shoppers pay ${fullPrice !== null ? money(fullPrice, currency) : "less"} with ${off}.`;
   } else {
     example = formData.excludeSaleItems
       ? `Items already on sale don't count toward the ${off}; only full-price items in the cart do.`
@@ -135,17 +138,18 @@ function unconditional(pub) {
 }
 
 export function CombineWithPromotionsField({ formData, onChange }) {
+  const currency = useStoreCurrency();
   const pub = couponFormToPublic(formData);
-  const off = pub.value > 0 ? offText(pub.type, pub.value) : (pub.type === "fixed" ? "$X off" : "X% off");
+  const off = pub.value > 0 ? offText(pub.type, pub.value, currency) : (pub.type === "fixed" ? `${currencySymbol(currency)}X off` : "X% off");
   const on = !!formData.combineWithPromotions;
   let example;
   if (pub.type === "percentage" && pub.value > 0) {
     // Worked out with the storefront's own price helper, i.e. checkout's stacking rules.
-    const stacked = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: true }, promotions: [SAMPLE_PROMO] }).final;
-    const alone = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: false }, promotions: [SAMPLE_PROMO] }).final;
+    const stacked = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: true }, promotions: [SAMPLE_PROMO] }, { currency }).final;
+    const alone = getDisplayPricing(SAMPLE_PROMO_ITEM, { autoDiscount: { ...unconditional(pub), excludeSaleItems: false, combineWithPromotions: false }, promotions: [SAMPLE_PROMO] }, { currency }).final;
     example = on
-      ? `a $250 item in a 20%-off promotion is $200 after the promotion, then ${off} of that: shoppers pay ${money(stacked)}. With “Buy 2, get 1 free”, the ${off} comes off what those items cost after the free one.`
-      : `a $250 item in a 20%-off promotion stays ${money(alone)} (the promotion only); items without a promotion still get ${off}. Items in a “Buy 2, get 1 free” offer don’t get the coupon.`;
+      ? `a ${money(250, currency)} item in a 20%-off promotion is ${money(200, currency)} after the promotion, then ${off} of that: shoppers pay ${money(stacked, currency)}. With “Buy 2, get 1 free”, the ${off} comes off what those items cost after the free one.`
+      : `a ${money(250, currency)} item in a 20%-off promotion stays ${money(alone, currency)} (the promotion only); items without a promotion still get ${off}. Items in a “Buy 2, get 1 free” offer don’t get the coupon.`;
   } else {
     example = on
       ? `the ${off} comes off what the cart costs after promotions, items with a promotion included.`
@@ -170,21 +174,22 @@ export function CombineWithPromotionsField({ formData, onChange }) {
 
 /** Read-only preview of the sample product card / product page price with the form's current settings. */
 export function SalePreview({ formData }) {
+  const currency = useStoreCurrency();
   const pub = couponFormToPublic(formData);
   const tone = saleTone(pub.saleColor);
-  const p = getDisplayPricing(SAMPLE, { autoDiscount: pub, promotions: [] });
+  const p = getDisplayPricing(SAMPLE, { autoDiscount: pub, promotions: [] }, { currency });
   const struck = [...(p.regular !== null ? [p.regular] : []), ...(p.promoApplied ? [p.sale] : [])];
-  const fullPriceItem = getDisplayPricing({ ...SAMPLE, compareAtPrice: null, price: 300 }, { autoDiscount: pub, promotions: [] });
-  const promoItem = getDisplayPricing({ ...SAMPLE_PROMO_ITEM, price: 300 }, { autoDiscount: pub, promotions: [SAMPLE_PROMO] });
+  const fullPriceItem = getDisplayPricing({ ...SAMPLE, compareAtPrice: null, price: 300 }, { autoDiscount: pub, promotions: [] }, { currency });
+  const promoItem = getDisplayPricing({ ...SAMPLE_PROMO_ITEM, price: 300 }, { autoDiscount: pub, promotions: [SAMPLE_PROMO] }, { currency });
 
   return (
     <div className="wp-frow">
       <span className="wp-flabel">How shoppers will see it</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <PreviewCard tone={tone} title="Item on sale: regular $300, sale $250" data={p} struckList={struck} />
-          <PreviewCard tone={tone} title="Full-price item: $300" data={fullPriceItem} struckList={fullPriceItem.promoApplied ? [fullPriceItem.sale] : []} />
-          <PreviewCard tone={tone} title="$300 item in a 20%-off promotion that allows coupons" data={promoItem} struckList={promoItem.promoApplied ? [promoItem.sale] : []} />
+          <PreviewCard tone={tone} currency={currency} title={`Item on sale: regular ${money(300, currency)}, sale ${money(250, currency)}`} data={p} struckList={struck} />
+          <PreviewCard tone={tone} currency={currency} title={`Full-price item: ${money(300, currency)}`} data={fullPriceItem} struckList={fullPriceItem.promoApplied ? [fullPriceItem.sale] : []} />
+          <PreviewCard tone={tone} currency={currency} title={`${money(300, currency)} item in a 20%-off promotion that allows coupons`} data={promoItem} struckList={promoItem.promoApplied ? [promoItem.sale] : []} />
         </div>
         <span className="wp-hint" style={{ display: "block", marginTop: 6 }}>
           Product cards and the product page show this. A reduced price is shown only when checkout is sure to apply it;
@@ -199,14 +204,14 @@ export function SalePreview({ formData }) {
   );
 }
 
-function PreviewCard({ tone, title, data, struckList }) {
+function PreviewCard({ tone, currency, title, data, struckList }) {
   return (
     <div style={{ border: "1px solid var(--wp-border, #dcdcde)", borderRadius: 4, padding: "10px 12px", background: "#fff", minWidth: 220, flex: "1 1 220px" }}>
       <div style={{ fontSize: 11, color: "#646970", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 6 }}>{title}</div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <strong style={{ fontSize: 20, color: data.promoApplied ? tone.text : "#1d2327" }}>{money(data.final)}</strong>
+        <strong style={{ fontSize: 20, color: data.promoApplied ? tone.text : "#1d2327" }}>{money(data.final, currency)}</strong>
         {struckList.map((v, i) => (
-          <span key={i} style={{ textDecoration: "line-through", color: "#8c8f94", fontSize: 13 }}>{money(v)}</span>
+          <span key={i} style={{ textDecoration: "line-through", color: "#8c8f94", fontSize: 13 }}>{money(v, currency)}</span>
         ))}
       </div>
       {data.promoApplied && data.discountLabel && (

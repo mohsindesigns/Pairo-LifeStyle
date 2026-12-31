@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
-import { formatMoney } from "@/lib/money";
+import { useMoney } from "@/lib/useStoreCurrency";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 
 const METHOD_KEY = "pairo-shipping-method";
@@ -131,6 +131,7 @@ export function useBagShippingRates({ enabled, subtotal, items, setSelectedShipp
 
 /** "Ship to" and the methods for that country, under the Shipping line of the order summary. */
 export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeByPromo }) {
+  const { price } = useMoney();
   return (
     <div className="space-y-2.5">
       <label className="flex items-center justify-between gap-3 text-[11px] font-bold text-black/60 uppercase tracking-wider">
@@ -172,7 +173,7 @@ export function BagShipping({ bag, selectedShipping, setSelectedShipping, freeBy
                   {rate.methodName}
                   {rate.description ? <small className="block text-[11px] font-normal text-black/50">{rate.description}</small> : null}
                 </span>
-                <span className="text-[12px] font-bold text-black font-mono">{free ? "Free" : `$${formatMoney(rate.cost)}`}</span>
+                <span className="text-[12px] font-bold text-black font-mono">{free ? "Free" : price(rate.cost)}</span>
               </label>
             );
           })}

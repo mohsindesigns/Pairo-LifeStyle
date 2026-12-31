@@ -17,8 +17,10 @@ import RequirePermission from "@/components/admin/RequirePermission";
 import { toLocalDateInput, fromLocalDateInput, parsePriority } from "@/components/admin/promotions/promotionEditorUtils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import DatePicker from "@/components/ui/DatePicker";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 export default function PromotionEditor({ isNew = false } = {}) {
+  const { price } = useMoney();
   const params = useParams();
   const id = isNew ? "new" : (params?.id || "new");
   const router = useRouter();
@@ -258,7 +260,7 @@ export default function PromotionEditor({ isNew = false } = {}) {
                 </label>
                 <p className="wp-desc" style={{ marginTop: 0 }}>
                   Lets a coupon (a code the shopper types, or the site-wide automatic coupon) also apply to the items this
-                  promotion discounts, on what is left after it, e.g. $250 &rarr; $200 with 20% off &rarr; $140 with a 30% coupon.
+                  promotion discounts, on what is left after it, e.g. {price(250)} &rarr; {price(200)} with 20% off &rarr; {price(140)} with a 30% coupon.
                   Only when the coupon allows it too (its &ldquo;Combine with Promotions &amp; BOGO&rdquo; setting). When off, the
                   coupon skips these items (a whole &ldquo;Buy 2, get 1 free&rdquo; line counts) and still applies to the rest of the cart.
                 </p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatMoney } from "@/lib/money";
+import { formatPrice, DEFAULT_CURRENCY } from "@/lib/money";
 
 // One shared in-flight/resolved request per page load so cart drawer, cart page, product page and badges
 // do not each hit the endpoint.
@@ -43,22 +43,22 @@ export function useShippingEstimate() {
 }
 
 /** Short value for a "Shipping" row. */
-export function shippingRowText(summary, subtotal = 0) {
+export function shippingRowText(summary, subtotal = 0, currency = DEFAULT_CURRENCY) {
   if (!summary) return "Calculated at checkout";
   if (summary.allFree) return "Free";
   // The cart already reaches the free-shipping threshold, so say Free instead of repeating the threshold.
   if (summary.freeShippingOver > 0 && Number(subtotal) >= summary.freeShippingOver) return "Free";
-  if (summary.freeShippingOver > 0) return `Free over $${formatMoney(summary.freeShippingOver)}`;
-  if (summary.cheapestRate > 0) return `From $${formatMoney(summary.cheapestRate)}`;
+  if (summary.freeShippingOver > 0) return `Free over ${formatPrice(summary.freeShippingOver, currency)}`;
+  if (summary.cheapestRate > 0) return `From ${formatPrice(summary.cheapestRate, currency)}`;
   return "Calculated at checkout";
 }
 
 /** Sentence for the product page note. */
-export function shippingNoteText(summary) {
+export function shippingNoteText(summary, currency = DEFAULT_CURRENCY) {
   if (!summary) return null;
   if (summary.allFree) return "Free shipping";
-  if (summary.freeShippingOver > 0) return `Free shipping over $${formatMoney(summary.freeShippingOver)}`;
-  if (summary.cheapestRate > 0) return `Shipping from $${formatMoney(summary.cheapestRate)}, calculated at checkout`;
+  if (summary.freeShippingOver > 0) return `Free shipping over ${formatPrice(summary.freeShippingOver, currency)}`;
+  if (summary.cheapestRate > 0) return `Shipping from ${formatPrice(summary.cheapestRate, currency)}, calculated at checkout`;
   return null;
 }
 

@@ -9,6 +9,8 @@ import Discount from "@/models/Discount";
 import { validateLegacyDiscount, buildStackingLines } from "@/lib/couponValidator";
 import { stackDiscounts, toCouponRules, couponReasonMessage } from "@/lib/discountStacking";
 import { SALE_COLOR_RE, DEFAULT_SALE_COLOR } from "@/lib/displayPricing";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 const DEFAULT_LABEL = "Site-wide sale";
 
@@ -75,10 +77,11 @@ export function publicAutoDiscount(d) {
   };
 }
 
-/** Text for the discount itself: "30% off" or "$20 off". */
-export function autoDiscountHeadline(d) {
+/** Text for the discount itself: "30% off" or "$20 off" ("Rs 5,600 off" in a PKR store). */
+export function autoDiscountHeadline(d, currency = "USD") {
   if (!d) return "";
-  return d.type === "percentage" ? `${d.value}% off` : `$${Number(d.value).toFixed(0)} off`;
+  if (d.type === "percentage") return `${d.value}% off`;
+  return normalizeCurrency(currency) === "USD" ? `$${Number(d.value).toFixed(0)} off` : `${formatPrice(Math.round(Number(d.value) || 0), currency)} off`;
 }
 
 /**
@@ -96,6 +99,6 @@ export async function evaluateAutoDiscount({ cartSubtotal, items = [], userId = 
 
   const rules = toCouponRules(discount);
   const stack = stackDiscounts({ lines: await buildStackingLines(items), promotions: [], coupon: rules });
-  if (!stack.coupon?.applied) return { discount, info, applied: false, reason: couponReasonMessage(stack.coupon?.reason, rules) };
+  if (!stack.coupon?.applied) return { discount, info, applied: false, reason: couponReasonMessage(stack.coupon?.reason, rules, await getStoreCurrency()) };
   return { discount, info, applied: true, amount: stack.coupon.amount };
 }

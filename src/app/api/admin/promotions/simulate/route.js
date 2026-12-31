@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { can } from '@/lib/rbac';
 import Engine from '@/lib/promotionEngine/Engine';
+import { getStoreCurrency } from '@/lib/storeCurrency-server';
 
 export async function POST(req) {
     const session = await getServerSession(authOptions);
@@ -49,7 +50,7 @@ export async function POST(req) {
         // We need to get the detailed metadata from the ConditionEvaluator directly
         // because the Engine usually abstracts it away for the final checkout result.
         const { default: ConditionEvaluator } = await import('@/lib/promotionEngine/ConditionEvaluator');
-        const evaluation = ConditionEvaluator.evaluate(promotion, cart, context);
+        const evaluation = ConditionEvaluator.evaluate(promotion, cart, { ...context, currency: await getStoreCurrency() });
 
         return NextResponse.json({
             isEligible,

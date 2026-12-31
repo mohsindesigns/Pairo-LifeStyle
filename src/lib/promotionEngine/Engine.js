@@ -5,6 +5,7 @@ import ConflictResolver from './ConflictResolver.js';
 import dbConnect from '../db.js';
 import Product from '../../models/Product.js';
 import { resolveAuthoritativePrice } from '../productPricing.js';
+import { getStoreCurrency } from '../storeCurrency-server.js';
 
 /**
  * The main entry point for the Promotion Engine.
@@ -63,9 +64,10 @@ export default class Engine {
       }
     }
 
+    const currency = await getStoreCurrency();
     const enrichedItems = cart.items?.map(item => {
       const dbProduct = productsMap.get(item.productId?.toString() || item.id?.toString() || item._id?.toString());
-      const basePrice = dbProduct ? resolveAuthoritativePrice(dbProduct, item) : item.price;
+      const basePrice = dbProduct ? resolveAuthoritativePrice(dbProduct, item, currency) : item.price;
       return {
         ...item,
         price: basePrice,
@@ -117,7 +119,7 @@ export default class Engine {
         console.log(`[Engine:Main] Memoization HIT for: ${promo.title}`);
         evaluation = evaluationCache.get(promoKey);
       } else {
-        evaluation = ConditionEvaluator.evaluate(promo, enrichedCart, context);
+        evaluation = ConditionEvaluator.evaluate(promo, enrichedCart, { ...context, currency });
         evaluationCache.set(promoKey, evaluation);
       }
 

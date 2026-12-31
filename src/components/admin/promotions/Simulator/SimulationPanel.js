@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Play, CheckCircle2, XCircle, AlertTriangle, Trash2 } from 'lucide-react';
 import { formatMoney } from '@/components/admin/ui';
+import { useMoney } from "@/lib/useStoreCurrency";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 
 export default function SimulationPanel({ promotionData }) {
+  const { currency: storeCurrency, symbol } = useMoney();
   const [cart, setCart] = useState({
     subtotal: 0,
     items: [],
@@ -171,7 +173,7 @@ export default function SimulationPanel({ promotionData }) {
                 />
               </label>
               <label className="block min-w-0 col-span-3 sm:col-span-1 lg:col-span-3 xl:col-span-1">
-                <span className="wp-label">Price ($)</span>
+                <span className="wp-label">Price ({symbol.trim()})</span>
                 <input
                   type="number"
                   value={newItem.price}
@@ -190,14 +192,14 @@ export default function SimulationPanel({ promotionData }) {
           <div className="min-w-0" style={{ borderTop: '1px solid var(--wp-border-2)', paddingTop: 12 }}>
             <div className="wp-kv" style={{ paddingTop: 0 }}>
               <span className="wp-kv-k wp-strong">Test cart</span>
-              <span>Subtotal: <span className="wp-kv-v">{formatMoney(cart.subtotal)}</span></span>
+              <span>Subtotal: <span className="wp-kv-v">{formatMoney(cart.subtotal, storeCurrency)}</span></span>
             </div>
             <div className="flex flex-col gap-1.5">
               {cart.items.map((item, idx) => (
                 <div key={idx} className="min-w-0" style={{ border: '1px solid var(--wp-border-2)', background: 'var(--wp-alt)', padding: '6px 8px' }}>
                   <div className="flex items-center gap-2">
                     <span className="wp-strong flex-1 min-w-0" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', wordBreak: 'break-all' }}>{item.id} (x{item.quantity})</span>
-                    <span>{formatMoney(item.price * item.quantity)}</span>
+                    <span>{formatMoney(item.price * item.quantity, storeCurrency)}</span>
                     <button
                       type="button"
                       onClick={() => removeItem(idx)}
@@ -238,11 +240,11 @@ export default function SimulationPanel({ promotionData }) {
                 </div>
                 <div className="min-w-0" style={{ padding: '10px 12px', borderRight: '1px solid var(--wp-border-2)' }}>
                   <div className="wp-muted wp-small">Discount</div>
-                  <div className="wp-strong">{formatMoney(results.discountTotal || 0)}</div>
+                  <div className="wp-strong">{formatMoney(results.discountTotal || 0, storeCurrency)}</div>
                 </div>
                 <div className="min-w-0" style={{ padding: '10px 12px' }}>
                   <div className="wp-muted wp-small">Final total</div>
-                  <div className="wp-strong">{formatMoney(cart.subtotal - (results.discountTotal || 0))}</div>
+                  <div className="wp-strong">{formatMoney(cart.subtotal - (results.discountTotal || 0), storeCurrency)}</div>
                 </div>
               </div>
 

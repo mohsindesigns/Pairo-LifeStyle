@@ -1,3 +1,5 @@
+import { formatPrice, normalizeCurrency } from '../money.js';
+
 /**
  * Evaluates whether a promotion is applicable to a specific cart and user context.
  * Supports recursive rule groups (AND/OR/NOT) and detailed eligibility explanations.
@@ -8,7 +10,7 @@ export default class ConditionEvaluator {
   /**
    * @param {Object} promotion - The promotion model instance
    * @param {Object} cart - The cart object (subtotal, items, etc.)
-   * @param {Object} context - Additional context (user, IP, date, etc.)
+   * @param {Object} context - Additional context (user, IP, date, etc.; currency = the store currency, USD if absent)
    */
   static evaluate(promotion, cart, context) {
     console.log(`[Engine:Evaluator] Evaluating: "${promotion.title}"`);
@@ -25,7 +27,7 @@ export default class ConditionEvaluator {
         isEligible,
         explanation: isEligible 
           ? "Eligible for application" 
-          : `Minimum subtotal of $${promotion.conditions.minCartValue} required.`
+          : `Minimum subtotal of ${normalizeCurrency(context?.currency) === 'USD' ? `$${promotion.conditions.minCartValue}` : formatPrice(promotion.conditions.minCartValue, context.currency)} required.`
       };
     }
 

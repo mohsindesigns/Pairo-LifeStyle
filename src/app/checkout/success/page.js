@@ -7,6 +7,7 @@ import { useCart } from "@/context/CartContext";
 import { IDEMPOTENCY_STORAGE_KEY } from "@/lib/checkoutStorage";
 import { trackPurchase } from "@/lib/analytics";
 import CustomsFeeNotice from "@/components/checkout/CustomsFeeNotice";
+import { localeAmount } from "@/lib/displayPricing";
 
 const POLL_INTERVAL_MS = 1500;
 const POLL_MAX_ATTEMPTS = 20;
@@ -270,6 +271,9 @@ export default function SuccessPage() {
   }
 
   const customerName = order.shippingAddress?.fullName || "Valued Customer";
+  // A saved order shows its own currency (orders saved before currencies existed were USD).
+  const orderCurrency = order.financials?.currency || "USD";
+  const orderMoney = (n) => localeAmount(n, orderCurrency);
   const estimatedDelivery = getEstimatedDelivery(order.createdAt);
 
   return (
@@ -320,7 +324,7 @@ export default function SuccessPage() {
                 <span>{showMobileSummary ? "Hide Order Summary" : "Show Order Summary"}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-black transition-transform ${showMobileSummary ? "rotate-180" : ""}`} />
               </div>
-              <span className="font-mono text-sm">${order.financials.total.toLocaleString()}</span>
+              <span className="font-mono text-sm">{orderMoney(order.financials.total)}</span>
             </button>
 
             {showMobileSummary && (
@@ -341,7 +345,7 @@ export default function SuccessPage() {
                         {item.selectedVariant?.title && (
                           <p className="text-[10px] text-black font-semibold uppercase">{item.selectedVariant.title}</p>
                         )}
-                        <p className="text-[11px] font-bold text-black font-mono mt-0.5">${item.priceAtPurchase.toLocaleString()}</p>
+                        <p className="text-[11px] font-bold text-black font-mono mt-0.5">{orderMoney(item.priceAtPurchase)}</p>
                       </div>
                     </div>
                   ))}
@@ -350,24 +354,24 @@ export default function SuccessPage() {
                 <div className="pt-4 border-t border-neutral-200 space-y-2.5 text-[12px] text-black">
                   <div className="flex justify-between">
                     <span>Subtotal</span>
-                    <span className="text-black font-semibold font-mono">${order.financials.subtotal.toLocaleString()}</span>
+                    <span className="text-black font-semibold font-mono">{orderMoney(order.financials.subtotal)}</span>
                   </div>
                   {order.financials.discountTotal > 0 && (
                     <div className="flex justify-between text-black font-bold">
                       <span>Discount</span>
-                      <span className="font-mono">-${order.financials.discountTotal.toLocaleString()}</span>
+                      <span className="font-mono">-{orderMoney(order.financials.discountTotal)}</span>
                     </div>
                   )}
                   {order.financials.affiliateDiscountAmount > 0 && (
                     <div className="flex justify-between text-black font-bold">
                       <span>Referral Discount</span>
-                      <span className="font-mono">-${order.financials.affiliateDiscountAmount.toLocaleString()}</span>
+                      <span className="font-mono">-{orderMoney(order.financials.affiliateDiscountAmount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between">
                     <span>Shipping</span>
                     <span className="text-black font-semibold font-mono">
-                      {order.financials.shippingCost === 0 ? "Free" : `$${order.financials.shippingCost.toLocaleString()}`}
+                      {order.financials.shippingCost === 0 ? "Free" : orderMoney(order.financials.shippingCost)}
                     </span>
                   </div>
                 </div>
@@ -518,7 +522,7 @@ export default function SuccessPage() {
                         </p>
                       )}
                       <p className="text-[11px] font-bold text-black font-mono mt-1">
-                        ${item.priceAtPurchase.toLocaleString()}
+                        {orderMoney(item.priceAtPurchase)}
                       </p>
                     </div>
                   </div>
@@ -531,33 +535,33 @@ export default function SuccessPage() {
               <div className="space-y-3 pt-6 border-t border-neutral-200 text-[12px] text-black">
                 <div className="flex justify-between items-center">
                   <span>Subtotal</span>
-                  <span className="text-black font-semibold font-mono">${order.financials.subtotal.toLocaleString()}</span>
+                  <span className="text-black font-semibold font-mono">{orderMoney(order.financials.subtotal)}</span>
                 </div>
 
                 {order.financials.discountTotal > 0 && (
                   <div className="flex justify-between items-center text-black font-bold">
                     <span>Discount</span>
-                    <span className="font-mono">-${order.financials.discountTotal.toLocaleString()}</span>
+                    <span className="font-mono">-{orderMoney(order.financials.discountTotal)}</span>
                   </div>
                 )}
 
                 {order.financials.affiliateDiscountAmount > 0 && (
                   <div className="flex justify-between items-center text-black font-bold">
                     <span>Referral Discount</span>
-                    <span className="font-mono">-${order.financials.affiliateDiscountAmount.toLocaleString()}</span>
+                    <span className="font-mono">-{orderMoney(order.financials.affiliateDiscountAmount)}</span>
                   </div>
                 )}
 
                 <div className="flex justify-between items-center">
                   <span>Shipping</span>
                   <span className="text-black font-semibold font-mono">
-                    {order.financials.shippingCost === 0 ? "Free" : `$${order.financials.shippingCost.toLocaleString()}`}
+                    {order.financials.shippingCost === 0 ? "Free" : orderMoney(order.financials.shippingCost)}
                   </span>
                 </div>
 
                 <div className="pt-5 flex justify-between items-end border-t border-neutral-200">
                   <span className="text-xs font-bold uppercase tracking-wider text-black">Total Paid</span>
-                  <span className="text-2xl font-black text-black font-mono">${order.financials.total.toLocaleString()}</span>
+                  <span className="text-2xl font-black text-black font-mono">{orderMoney(order.financials.total)}</span>
                 </div>
               </div>
             )}

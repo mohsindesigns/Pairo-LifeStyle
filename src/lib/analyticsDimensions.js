@@ -1,5 +1,7 @@
 // Shared by the tracking collector, the admin dashboard APIs and the filter UI.
 
+import { formatPrice, normalizeCurrency } from "./money.js";
+
 // GA4-style engaged-session rule: a session is engaged (not a bounce) when it viewed 2+ pages,
 // converted (cart, checkout, payment or purchase), or stayed active 10s or longer.
 export const ENGAGED_MS = 10000;
@@ -33,6 +35,8 @@ export const PRICE_BANDS = [
 /** Band label in the store currency, e.g. "Under €100" or "£100 - £250". */
 export function priceBandLabel(band, currency = "USD") {
   const fmt = (n) => {
+    // Rupees read "Rs 100" like every other price in the store.
+    if (normalizeCurrency(currency) === "PKR") return formatPrice(n, currency);
     try {
       return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
     } catch {

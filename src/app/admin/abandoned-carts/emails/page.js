@@ -13,7 +13,9 @@ import { Notice, RowActions, ToggleRow } from "@/components/admin/wp-list";
 import { CartsNavTabs, Switch, SendingNotices } from "@/components/admin/cart-reminders/parts";
 import { usePopup } from "@/context/PopupContext";
 import { can } from "@/lib/rbac";
-import { delayText, money } from "@/lib/cartReminders/content";
+import { delayText } from "@/lib/cartReminders/content";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
+import { formatPriceFixed } from "@/lib/money";
 
 export default function ReminderEmailsPage() {
   return (
@@ -24,6 +26,9 @@ export default function ReminderEmailsPage() {
 }
 
 function ReminderEmails() {
+  // Recovered revenue in the store currency: "$1,234.50" / "Rs 39,200".
+  const storeCurrency = useStoreCurrency();
+  const money = (n) => formatPriceFixed(Number(n) || 0, storeCurrency);
   const { data: session } = useSession();
   const canEdit = can(session?.user, "orders.update");
   const { showConfirm, showPrompt } = usePopup();

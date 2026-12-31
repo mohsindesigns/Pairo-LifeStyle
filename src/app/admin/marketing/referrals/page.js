@@ -9,6 +9,7 @@ import { toast } from "react-hot-toast";
 import { Mail, Send, Save } from "lucide-react";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney, formatDate } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { SearchBox, Pagination } from "@/components/admin/wp-list";
 import { Switch } from "@/components/admin/cart-reminders/parts";
 import ThemedSelect from "@/components/ui/ThemedSelect";
@@ -123,6 +124,7 @@ function EmailPreview({ subject, heading, body }) {
 
 function ReferralsScreen() {
   const { data: session } = useSession();
+  const storeCurrency = useStoreCurrency();
   const canManage = can(session?.user, "promotions.manage");
   const myEmail = session?.user?.email || "";
 
@@ -270,7 +272,7 @@ function ReferralsScreen() {
         <div className="wp-stat"><div className="wp-stat-label">Friends who used a code</div><div className="wp-stat-value">{st ? st.codesUsed : "-"}</div></div>
         <div className="wp-stat"><div className="wp-stat-label">Waiting for reward</div><div className="wp-stat-value">{st ? st.conversionsPending : "-"}</div></div>
         <div className="wp-stat"><div className="wp-stat-label">Rewards given</div><div className="wp-stat-value">{st ? st.rewardsIssued : "-"}</div></div>
-        <div className="wp-stat"><div className="wp-stat-label">Sales from friends</div><div className="wp-stat-value">{st ? formatMoney(st.revenueFromReferrals) : "-"}</div></div>
+        <div className="wp-stat"><div className="wp-stat-label">Sales from friends</div><div className="wp-stat-value">{st ? formatMoney(st.revenueFromReferrals, storeCurrency) : "-"}</div></div>
       </div>
 
       {!form ? (
@@ -447,7 +449,7 @@ function ReferralsScreen() {
                   <td style={{ whiteSpace: "nowrap" }}>{row.friendOrderNumber ? `#${row.friendOrderNumber}` : "-"}{row.createdAt && <div className="wp-small wp-muted">{fmtDateTime(row.createdAt)}</div>}</td>
                   <td style={{ wordBreak: "break-all" }}>{row.friendEmail || "-"}<div className="wp-small wp-muted"><code>{row.code}</code></div></td>
                   <td style={{ wordBreak: "break-all" }}>{row.referrerEmail || "-"}</td>
-                  <td>{row.orderTotal != null ? formatMoney(row.orderTotal) : "-"}</td>
+                  <td>{row.orderTotal != null ? formatMoney(row.orderTotal, storeCurrency) : "-"}</td>
                   <td><span className={`wp-pill wp-pill-sm ${stt.cls}`}>{stt.label}</span>{stt.hint && <div className="wp-small wp-muted">{stt.hint}</div>}{row.note && <div className="wp-small wp-muted">{row.note}</div>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{row.rewardCode ? <code>{row.rewardCode}</code> : "-"}{row.rewardedAt && <div className="wp-small wp-muted">{fmtDateTime(row.rewardedAt)}</div>}</td>
                 </tr>

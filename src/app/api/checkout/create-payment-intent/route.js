@@ -12,6 +12,7 @@ import { isRestrictedCountry } from "@/lib/restrictedCountries";
 import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import { getClientIp } from "@/lib/rateLimit";
 import { pinterestRequestContext } from "@/lib/pinterestCapi";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import { NextResponse } from "next/server";
 
 export async function POST(req) {
@@ -144,11 +145,14 @@ export async function POST(req) {
       return NextResponse.json({ error: "This order has already been placed." }, { status: 409 });
     }
 
+    // Charged in the store currency (Settings > Site): "usd" on pairolifestyle.com, "pkr" on pairo.pk. Stripe counts
+    // both in hundredths, so amountCents is right for either.
+    const chargeCurrency = (await getStoreCurrency()).toLowerCase();
     let paymentIntent;
     if (existingPending?.stripePaymentIntentId) {
       paymentIntent = await stripe.paymentIntents.update(existingPending.stripePaymentIntentId, {
         amount: amountCents,
-        currency: 'usd',
+        currency: chargeCurrency,
       });
       existingPending.payload = { payload: storedPayload, context: storedContext };
       existingPending.status = 'pending';
@@ -156,7 +160,7 @@ export async function POST(req) {
     } else {
       paymentIntent = await stripe.paymentIntents.create({
         amount: amountCents,
-        currency: 'usd',
+        currency: chargeCurrency,
         automatic_payment_methods: { enabled: true },
         metadata: {
           idempotencyKey,

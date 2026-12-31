@@ -10,7 +10,9 @@ import { isRestrictedCountry } from "@/lib/restrictedCountries";
 import { getBlockedCountries } from "@/lib/restrictedCountries-server";
 import pairoEvents from "@/lib/events";
 import { assertValidCartItems, computeAuthoritativeCheckout, getMissingAttributeError } from "@/lib/checkoutPricing";
-import { resolveAuthoritativePrice, MADE_TO_MEASURE_SURCHARGE } from "@/lib/productPricing";
+import { resolveAuthoritativePrice, madeToMeasureSurcharge } from "@/lib/productPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+import { formatPrice } from "@/lib/money";
 import { validateCorporateGiftingSelections } from "@/lib/corporateGiftingValidation";
 import { CommissionEngine } from "@/lib/affiliate/CommissionEngine";
 import { sendPinterestPurchaseEvent } from "@/lib/pinterestCapi";
@@ -58,6 +60,9 @@ export async function createOrderFromCheckoutPayload(payload, {
   }
   // Settings > Shipping > Blocked countries, read fresh so a change applies to the very next order.
   const blockedCountries = await getBlockedCountries();
+  // The store currency (Settings > Site): what this order is priced and charged in, saved on the order as
+  // financials.currency. Never taken from the request.
+  const storeCurrency = await getStoreCurrency();
   if (isRestrictedCountry(shippingAddress?.country, shippingAddress?.countryCode, blockedCountries.codes)) {
     throw new Error(blockedCountries.message);
   }
@@ -150,10 +155,10 @@ export async function createOrderFromCheckoutPayload(payload, {
           name: product.name,
           sku: product.sku,
           image: item.image || product.images?.[0] || product.image,
-          priceAtPurchase: resolveAuthoritativePrice(product, item),
+          priceAtPurchase: resolveAuthoritativePrice(product, item, storeCurrency),
           quantity: item.quantity,
           ...(variantTitle ? { selectedVariant: { title: variantTitle, options: selectedOptions } } : {}),
-          ...(item.madeToMeasure?.enabled ? { madeToMeasure: cleanMadeToMeasure(item.madeToMeasure, MADE_TO_MEASURE_SURCHARGE) } : {}),
+          ...(item.madeToMeasure?.enabled ? { madeToMeasure: cleanMadeToMeasure(item.madeToMeasure, madeToMeasureSurcharge(storeCurrency)) } : {}),
           ...(item.customization?.enabled ? { customization: item.customization } : {}),
           ...(corporateGiftingData ? { corporateGifting: corporateGiftingData } : {})
         });
@@ -165,7 +170,7 @@ export async function createOrderFromCheckoutPayload(payload, {
       // DB-backed calculation), fail loudly instead of silently falling through to an unpaid
       // Cash on Delivery order the customer was never shown or asked to consent to.
       if (expectedFree && authoritativeTotal > 0 && !paymentInfo) {
-        throw new Error("Your order total has changed and is no longer $0. Please review your order and select a payment method.");
+        throw new Error(`Your order total has changed and is no longer ${formatPrice(0, storeCurrency)}. Please review your order and select a payment method.`);
       }
 
       const orderNumber = await getNextOrderNumber(mongoSession);
@@ -182,7 +187,7 @@ export async function createOrderFromCheckoutPayload(payload, {
       const isPaid = paymentInfo?.status === 'Paid' || isFreeOrder;
       const initialStatus = isPaid ? 'Confirmed' : 'Pending';
       const initialMessage = isFreeOrder
-        ? 'Order total is $0 (fully discounted) — no payment required.'
+        ? `Order total is ${formatPrice(0, storeCurrency)} (fully discounted) — no payment required.`
         : isPaid
           ? 'Payment confirmed via Card. Order is being processed.'
           : 'Order placed successfully. Pending confirmation.';
@@ -217,7 +222,7 @@ export async function createOrderFromCheckoutPayload(payload, {
           affiliateDiscountValue,
           affiliateDiscountAmount,
           total:                 authoritativeTotal,
-          currency:              financials.currency || 'USD',
+          currency:              storeCurrency,
           promoCode:             pricing.appliedPromoCode || null,
           appliedPromotions:     finalAppliedPromotions
         },
@@ -239,7 +244,7 @@ export async function createOrderFromCheckoutPayload(payload, {
           methodName: 'Free Delivery',
           provider: 'FREE_SHIPPING',
           cost: 0,
-          currency: financials.currency || 'USD',
+          currency: storeCurrency,
           settings: null,
           conditions: null,
           capturedAt: new Date()

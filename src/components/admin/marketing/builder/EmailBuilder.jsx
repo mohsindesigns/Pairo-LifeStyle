@@ -15,6 +15,7 @@ import { Braces, Eye, TriangleAlert } from "lucide-react";
 import { api } from "@/components/admin/marketing/ui";
 import { dataSignature, normalizeBlocks, validateBlocks } from "./blocks";
 import { buildEmail } from "./email-html";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import BlockBuilder from "./BlockBuilder";
 import BuilderCanvas from "./BuilderCanvas";
 import DesignPanel from "./DesignPanel";
@@ -23,6 +24,7 @@ import { EMAIL_KIT } from "./emailKit";
 const EMPTY_DESIGN = {};
 
 export default function EmailBuilder({ value, onChange, subject = "", preheader = "", height, sampleMerge }) {
+  const storeCurrency = useStoreCurrency();
   const blocks = useMemo(() => normalizeBlocks(value?.blocks), [value?.blocks]);
   const design = value?.design || EMPTY_DESIGN;
   // Only the two parts the builder edits (parents may pass a fresh wrapper on every render).
@@ -72,8 +74,9 @@ export default function EmailBuilder({ value, onChange, subject = "", preheader 
       baseUrl: remote.baseUrl,
       mergePreview: mergeMode,
       sampleMerge,
+      currency: storeCurrency,
     }).html;
-  }, [blocks, design, subject, preheader, remote, mergeMode, sampleMerge]);
+  }, [blocks, design, subject, preheader, remote, mergeMode, sampleMerge, storeCurrency]);
 
   const ready = Boolean(remote.data);
   const remoteForPanels = { ...remote, design };

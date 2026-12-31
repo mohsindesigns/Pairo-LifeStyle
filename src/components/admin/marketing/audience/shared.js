@@ -9,6 +9,7 @@ import { can } from "@/lib/rbac";
 import { CategoryBadge } from "@/components/admin/marketing/ui";
 import { sourceLabel } from "@/lib/marketing/sources";
 import ComboInput from "@/components/ui/ComboInput";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
 
 /** { canView, canCreate, canEdit, canDelete, canPublish, ready } for the signed-in staff member. */
 export function usePerms() {
@@ -173,7 +174,9 @@ export const STATUS_DOT = {
   complained: "#8a2424",
 };
 
-export function money(n) {
+export function money(n, currency = "USD") {
   const v = Number(n) || 0;
+  // Store currency other than USD: "Rs 39,200" (USD reads as before).
+  if (normalizeCurrency(currency) !== "USD") return formatPrice(v, currency);
   return v.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: v % 1 ? 2 : 0 });
 }

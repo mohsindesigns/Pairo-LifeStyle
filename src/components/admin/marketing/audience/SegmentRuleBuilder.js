@@ -8,6 +8,7 @@ import { Button } from "@/components/admin/marketing/ui";
 import { SOURCES, SOURCE_TYPES, CONTACT_STATUSES, CONTACT_STATUS_LABELS } from "@/lib/marketing/sources";
 import { SEGMENT_FIELDS, FIELD_GROUPS, VALUELESS_OPS, opLabel } from "./segment-fields";
 import { TagInput, money } from "./shared";
+import { useMoney } from "@/lib/useStoreCurrency";
 import Select from "@/components/ui/Select";
 import DatePicker from "@/components/ui/DatePicker";
 
@@ -54,7 +55,7 @@ export function cleanRules(rules) {
 }
 
 /** Short human text for one condition, e.g. "Category is any of Contact page leads". */
-export function describeCondition(c, lists = []) {
+export function describeCondition(c, lists = [], currency = "USD") {
   const def = SEGMENT_FIELDS[c.field];
   if (!def) return String(c.field);
   const op = opLabel(c.field, c.op);
@@ -68,11 +69,12 @@ export function describeCondition(c, lists = []) {
   } else if (def.kind === "tag" && Array.isArray(v)) v = v.join(", ");
   else if (def.kind === "date" && c.op.endsWith("_days")) v = `${v} day${Number(v) === 1 ? "" : "s"}`;
   else if (def.kind === "date" && v) v = new Date(String(v).length === 10 ? `${v}T00:00:00Z` : v).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: String(v).length === 10 ? "UTC" : undefined });
-  else if (def.money) v = money(v);
+  else if (def.money) v = money(v, currency);
   return `${def.label} ${op} ${v}`;
 }
 
 function ValueInput({ cond, onChange, lists, tags, idx }) {
+  const { symbol } = useMoney();
   const def = SEGMENT_FIELDS[cond.field];
   const label = `Value for condition ${idx + 1}`;
   if (!def || VALUELESS_OPS.includes(cond.op)) return <span className="mk-muted" style={{ paddingTop: 8 }}>&nbsp;</span>;
@@ -114,7 +116,7 @@ function ValueInput({ cond, onChange, lists, tags, idx }) {
   if (def.kind === "number") {
     return (
       <div className="mka-inline">
-        {def.money && <span className="mka-unit">$</span>}
+        {def.money && <span className="mka-unit">{symbol.trim()}</span>}
         <input
           className="mk-input"
           type="number"

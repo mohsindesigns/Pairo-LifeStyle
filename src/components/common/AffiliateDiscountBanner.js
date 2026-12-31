@@ -3,10 +3,13 @@
 import { useCart } from "@/context/CartContext";
 import { useState } from "react";
 import { Tag, X, Sparkles } from "lucide-react";
+import { typedAmount, fixedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 export default function AffiliateDiscountBanner() {
   const { affiliateDiscount, affiliateDiscountAmount, cartSubtotal } = useCart();
   const [dismissed, setDismissed] = useState(false);
+  const currency = useStoreCurrency();
 
   // Only show when an active affiliate discount is configured
   if (dismissed) return null;
@@ -15,7 +18,7 @@ export default function AffiliateDiscountBanner() {
   const discountLabel =
     affiliateDiscount.type === "Percentage"
       ? `${affiliateDiscount.value}% off`
-      : `$${affiliateDiscount.value} off`;
+      : `${typedAmount(affiliateDiscount.value, currency)} off`;
 
   return (
     <div
@@ -34,7 +37,7 @@ export default function AffiliateDiscountBanner() {
               You&apos;re saving{" "}
               <span className="underline underline-offset-2 font-bold">{discountLabel}</span>
               {cartSubtotal > 0 && affiliateDiscountAmount > 0 && (
-                <span className="ml-1 opacity-80">(${affiliateDiscountAmount.toFixed(2)} saved)</span>
+                <span className="ml-1 opacity-80">({fixedAmount(affiliateDiscountAmount, currency)} saved)</span>
               )}
               {" "}on your order.
             </span>

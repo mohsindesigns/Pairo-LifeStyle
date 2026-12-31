@@ -22,6 +22,8 @@ import AutomationEnrollment from "@/models/AutomationEnrollment";
 import MarketingContact from "@/models/MarketingContact";
 import EmailMessage from "@/models/EmailMessage";
 import { SUPPRESSED_STATUSES } from "./sources";
+import { formatPriceFixed, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import {
   computeWaitUntil,
   effectiveGoal,
@@ -787,8 +789,14 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 }
 
-/** Automation-only merge tags, filled from the trigger context. */
-function applyFlowTags(html, context, baseUrl) {
+// "$207.00" (USD, as before) or "Rs 39,200".
+const flowMoney = (n, currency) => (normalizeCurrency(currency) === "USD" ? `$${Number(n).toFixed(2)}` : formatPriceFixed(n, currency));
+
+/**
+ * Automation-only merge tags, filled from the trigger context. `currency` is the store currency (cart totals, and
+ * order totals whose event did not record the order's own currency).
+ */
+function applyFlowTags(html, context, baseUrl, currency = "USD") {
   const cart = context?.cart || {};
   const order = context?.order || {};
   const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : `${baseUrl}/checkout`);
@@ -796,8 +804,8 @@ function applyFlowTags(html, context, baseUrl) {
     const tag = String(a || b).toLowerCase();
     if (tag === "cart_url") return escapeHtml(safeUrl(cart.recoveryUrl));
     if (tag === "order_number") return escapeHtml(order.number || order.refId || "");
-    if (tag === "order_total") return escapeHtml(order.total ? `$${Number(order.total).toFixed(2)}` : "");
-    if (tag === "cart_total") return escapeHtml(cart.total ? `$${Number(cart.total).toFixed(2)}` : "");
+    if (tag === "order_total") return escapeHtml(order.total ? flowMoney(order.total, order.currency || currency) : "");
+    if (tag === "cart_total") return escapeHtml(cart.total ? flowMoney(cart.total, currency) : "");
     return "";
   });
 }
@@ -849,8 +857,9 @@ async function deliverAutomationEmail(step, { enrollment, automation, contact, c
     ctx.renderCache.set(key, rendered);
   }
   const base = marketingBaseUrl();
-  const html = applyFlowTags(rendered.html, context, base);
-  const text = rendered.text ? applyFlowTags(rendered.text, context, base).replace(/&amp;/g, "&") : undefined;
+  const currency = await getStoreCurrency();
+  const html = applyFlowTags(rendered.html, context, base, currency);
+  const text = rendered.text ? applyFlowTags(rendered.text, context, base, currency).replace(/&amp;/g, "&") : undefined;
   const now = new Date();
   await enqueueMessages([
     {

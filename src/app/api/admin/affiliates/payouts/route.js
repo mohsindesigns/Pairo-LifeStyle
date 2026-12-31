@@ -9,6 +9,14 @@ import { NextResponse } from "next/server";
 import { can } from "@/lib/rbac";
 import AffiliateLedger from "@/models/AffiliateLedger";
 import mongoose from "mongoose";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+
+// A payout amount in a ledger text: "$50" (USD, as before) or "Rs 14,000" (the store currency).
+async function payoutMoney(n) {
+  const currency = await getStoreCurrency();
+  return normalizeCurrency(currency) === "USD" ? `$${n}` : formatPrice(n, currency);
+}
 
 // List all requested payouts
 export async function GET(req) {
@@ -95,7 +103,7 @@ export async function PUT(req) {
       source: 'Reversal',
       referenceModel: 'AffiliatePayout',
       referenceId: payout._id,
-      description: `Refunded payout request of $${payout.amount} due to rejection: ${payout.notes}`
+      description: `Refunded payout request of ${await payoutMoney(payout.amount)} due to rejection: ${payout.notes}`
     });
 
     console.log(`[AdminPayoutProcessor] Rejected payout of $${payout.amount} for affiliate ${affiliate.referralCode}. Refunded amount logged in Ledger. New balance: $${affiliate.balance}`);

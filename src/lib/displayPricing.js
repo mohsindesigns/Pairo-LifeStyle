@@ -11,15 +11,34 @@
 // one unit already reaches, an order-level fixed amount, BOGO/tier/bundle rules, a promotion that may or may not apply
 // and doesn't combine with the coupon) is shown as a note instead.
 import { round2, allocateCents, stackDiscounts, toCouponRules, couponCoversLine, applyCouponCap, canStackOnLine } from "./discountStacking.js";
+import { formatPrice, currencySymbol, isWholeCurrency, DEFAULT_CURRENCY } from "./money.js";
 
 export { round2, allocateCents };
 
 export const MINUS = "−";
 
-const money = (n) => {
-  const v = round2(n);
-  return `$${v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
-};
+// "$20" / "$24.50" / "Rs 5,600" in the store currency (USD reads exactly as before).
+const money = (n, currency = DEFAULT_CURRENCY) => formatPrice(round2(n), currency);
+
+/**
+ * An amount an admin typed (a coupon / referral / badge value), shown as typed: "$25", "$24.5" in USD as before;
+ * whole-number currencies read "Rs 7,000".
+ */
+export function typedAmount(value, currency = DEFAULT_CURRENCY) {
+  return isWholeCurrency(currency) ? formatPrice(value, currency) : `${currencySymbol(currency)}${value}`;
+}
+
+/** Old `$${n.toFixed(2)}` text: "$1234.50" in USD exactly as before; whole-number currencies read "Rs 345,800". */
+export function fixedAmount(n, currency = DEFAULT_CURRENCY) {
+  const v = Number(n) || 0;
+  return isWholeCurrency(currency) ? formatPrice(v, currency) : `${currencySymbol(currency)}${v.toFixed(2)}`;
+}
+
+/** Old `$${n.toLocaleString()}` text: unchanged in USD; whole-number currencies read "Rs 39,200". */
+export function localeAmount(n, currency = DEFAULT_CURRENCY) {
+  const v = Number(n) || 0;
+  return isWholeCurrency(currency) ? formatPrice(v, currency) : `${currencySymbol(currency)}${v.toLocaleString()}`;
+}
 
 const idStr = (x) => {
   if (x === null || x === undefined) return "";
@@ -94,9 +113,9 @@ export function computeAutoDiscountForCart(ad, lines = []) {
   return { applied: !!c.applied, amount: c.amount, eligibleSubtotal: c.eligibleBase, ...(c.reason ? { reason: c.reason } : {}) };
 }
 
-/** "30% off" / "$20 off". */
-export function offText(type, value) {
-  return type === "percentage" ? `${Number(value)}% off` : `${money(value)} off`;
+/** "30% off" / "$20 off" ("Rs 5,600 off" in PKR). */
+export function offText(type, value, currency = DEFAULT_CURRENCY) {
+  return type === "percentage" ? `${Number(value)}% off` : `${money(value, currency)} off`;
 }
 
 /** The conditions of the automatic coupon a single product page cannot know are met. */
@@ -117,17 +136,17 @@ export function autoDiscountConditions(ad) {
  * Shopper-facing sentence for an offer that is not (or not always) taken off this product's price, e.g.
  * "Extra 30% off orders over $200", "30% off your first order", "$20 off your order", "Extra 30% off, up to $50".
  */
-export function describeConditionalOffer(ad, { extra = false } = {}) {
+export function describeConditionalOffer(ad, { extra = false, currency = DEFAULT_CURRENCY } = {}) {
   const conds = autoDiscountConditions(ad);
-  const off = offText(ad.type, ad.value);
+  const off = offText(ad.type, ad.value, currency);
   let text = `${extra && ad.type === "percentage" ? "Extra " : ""}${off}`;
-  const minSpend = conds.includes("minPurchase") ? ` over ${money(ad.minPurchase)}` : "";
+  const minSpend = conds.includes("minPurchase") ? ` over ${money(ad.minPurchase, currency)}` : "";
   const minQty = conds.includes("minQuantity") ? ` of ${ad.minQuantity}+ items` : "";
   if (conds.includes("firstOrder")) text += ` your first order${minSpend}${minQty}`;
   else if (minSpend || minQty) text += ` orders${minSpend}${minQty}`;
   else if (ad.type !== "percentage") text += " your order";
   if (ad.type === "percentage" && ad.maxDiscountAmount !== null && ad.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0) {
-    text += `, up to ${money(ad.maxDiscountAmount)} off`;
+    text += `, up to ${money(ad.maxDiscountAmount, currency)} off`;
   }
   const who = [];
   if (conds.includes("signedIn")) who.push("when signed in");
@@ -201,7 +220,7 @@ export function promotionUnitDiscount(promo, price) {
  *   universal: boolean,           // the final price holds for every shopper (no per-customer/device limit)
  * }}
  */
-export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
+export function getDisplayPricing(item, pricing, { now = Date.now(), currency = pricing?.currency || DEFAULT_CURRENCY } = {}) {
   const price = round2(item?.price);
   const rawCompare = item?.compareAtPrice ?? item?.oldPrice;
   const compare = rawCompare === null || rawCompare === undefined || rawCompare === "" ? null : Number(rawCompare);
@@ -269,12 +288,12 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
     const base = round2(price - surePromos.reduce((s, p) => s + p.discountAmount, 0));
     if (ad.type !== "percentage") {
       // An order-level fixed amount is never spread over products.
-      out.notes.push(`${ad.label}: ${describeConditionalOffer(ad)}`);
+      out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { currency })}`);
     } else {
       const unit = (base * ad.value) / 100;
       const capHit = ad.maxDiscountAmount !== null && ad.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0 && unit > ad.maxDiscountAmount;
       if (conditional || capHit) {
-        out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { extra: onSale || surePromos.length > 0 })}`);
+        out.notes.push(`${ad.label}: ${describeConditionalOffer(ad, { extra: onSale || surePromos.length > 0, currency })}`);
       } else {
         // Exactly what checkout takes for a one-unit cart: the same stacking function, on what is left after the
         // promotions (the conditions were checked just above, so they are left out here).
@@ -284,7 +303,7 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
           final -= d;
           out.discounts.push({ label: ad.label, amount: round2(d), percent: Number(ad.value) });
           if (ad.maxDiscountAmount !== null && ad.maxDiscountAmount !== undefined && ad.maxDiscountAmount >= 0) {
-            out.fineprint.push(`Up to ${money(ad.maxDiscountAmount)} off per order`);
+            out.fineprint.push(`Up to ${money(ad.maxDiscountAmount, currency)} off per order`);
           }
           out.fineprint.push(...limitFineprint(ad.perCustomerLimit, ad.perDevice));
           if (ad.perCustomerLimit || ad.perDevice) out.universal = false;
@@ -296,7 +315,7 @@ export function getDisplayPricing(item, pricing, { now = Date.now() } = {}) {
   out.final = round2(Math.max(0, final));
   if (out.discounts.length) {
     out.promoApplied = out.final < price;
-    out.discountLabel = out.discounts.map((d) => (d.percent ? `${d.label} ${MINUS}${d.percent}%` : `${d.label} ${MINUS}${money(d.amount)}`)).join(" + ");
+    out.discountLabel = out.discounts.map((d) => (d.percent ? `${d.label} ${MINUS}${d.percent}%` : `${d.label} ${MINUS}${money(d.amount, currency)}`)).join(" + ");
     const single = out.discounts.length === 1 ? out.discounts[0].percent : null;
     out.promoPercent = single ?? null;
     const ref = out.regular ?? price;

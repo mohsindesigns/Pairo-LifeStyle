@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useCart } from "@/context/CartContext";
 import { useStorePricing, useSaleTone } from "@/lib/useStorePricing";
 import { cartLineBreakdown, discountRows } from "@/lib/displayPricing";
-import { formatMoney } from "@/lib/money";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 /** { lines: per-cart-line breakdown (aligned with cartItems), rows: Discount rows of the totals, tone } */
 export function useCartPricingDisplay() {
@@ -25,6 +25,7 @@ export function useCartPricingDisplay() {
  * and, when an automatic sale takes part of the Discount off this line, what the line comes to after it.
  */
 export function CartLinePrice({ item, line, tone, className = "", amountClassName = "", align = "right" }) {
+  const { price } = useMoney();
   const qty = item.quantity || 0;
   const total = (Number(item.price) || 0) * qty;
   const compare = Number(item.compareAtPrice);
@@ -35,7 +36,7 @@ export function CartLinePrice({ item, line, tone, className = "", amountClassNam
       <div className={`flex flex-col ${align === "right" ? "items-end text-right" : "items-start text-left"} ${className}`}>
         <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>
           <span className="text-[11px] font-medium text-black/40 line-through font-mono">
-            <span className="sr-only">Regular price </span>${formatMoney(regularTotal ?? total)}
+            <span className="sr-only">Regular price </span>{price(regularTotal ?? total)}
           </span>
           <span className={amountClassName} style={{ color: tone?.text }}>Free</span>
         </div>
@@ -52,14 +53,14 @@ export function CartLinePrice({ item, line, tone, className = "", amountClassNam
       <div className={`flex flex-wrap items-baseline gap-x-2 ${align === "right" ? "justify-end" : ""}`}>
         {regularTotal !== null && (
           <span className="text-[11px] font-medium text-black/40 line-through font-mono">
-            <span className="sr-only">Regular price </span>${formatMoney(regularTotal)}
+            <span className="sr-only">Regular price </span>{price(regularTotal)}
           </span>
         )}
-        <span className={amountClassName}>${formatMoney(total)}</span>
+        <span className={amountClassName}>{price(total)}</span>
       </div>
       {line?.final !== null && line?.final !== undefined && line.discount > 0 && (
         <span className="text-[10px] font-bold tracking-wide mt-0.5" style={{ color: tone?.text }}>
-          With {line.labels.join(" + ")}: ${formatMoney(line.final)}
+          With {line.labels.join(" + ")}: {price(line.final)}
         </span>
       )}
     </div>

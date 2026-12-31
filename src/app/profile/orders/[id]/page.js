@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { usePopup } from "@/context/PopupContext";
+import { localeAmount } from "@/lib/displayPricing";
 
 export default function UserOrderDetailPage() {
   const { id } = useParams();
@@ -144,6 +145,8 @@ export default function UserOrderDetailPage() {
     return 'bg-neutral-100 text-black border border-black/5';
   };
 
+  // A saved order shows its own currency (orders saved before currencies existed were USD).
+  const orderMoney = (n) => localeAmount(n, order.financials?.currency || "USD");
   const steps = ['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered'];
   let currentStep = steps.indexOf(order.status);
   if (currentStep === -1 && order.status === 'Completed') {
@@ -282,7 +285,7 @@ export default function UserOrderDetailPage() {
                                       <p key={key} className="text-[9px] font-bold text-black uppercase">{key}: {val}</p>
                                     ))}
                                  </div>
-                                 <p className="text-sm font-bold tracking-tight mt-1 text-black font-mono">${item.priceAtPurchase.toLocaleString()}</p>
+                                 <p className="text-sm font-bold tracking-tight mt-1 text-black font-mono">{orderMoney(item.priceAtPurchase)}</p>
                               </div>
                             </div>
 
@@ -410,7 +413,7 @@ export default function UserOrderDetailPage() {
               <section className="pt-12 border-t border-black/5 space-y-6">
                  <div className="flex justify-between items-baseline text-black">
                     <span className="text-[10px] font-bold uppercase tracking-widest">Subtotal</span>
-                    <span className="text-sm font-bold text-black">${order.financials.subtotal.toLocaleString()}</span>
+                    <span className="text-sm font-bold text-black">{orderMoney(order.financials.subtotal)}</span>
                  </div>
                  <div className="flex justify-between items-baseline text-black">
                     <span className="text-[10px] font-bold uppercase tracking-widest">Shipping</span>
@@ -418,7 +421,7 @@ export default function UserOrderDetailPage() {
                  </div>
                  <div className="flex justify-between items-end pt-8 border-t border-black/5">
                     <span className="text-xs font-bold uppercase tracking-[0.3em]">Total Balance</span>
-                    <span className="text-4xl font-bold tracking-tighter">${order.financials.total.toLocaleString()}</span>
+                    <span className="text-4xl font-bold tracking-tighter">{orderMoney(order.financials.total)}</span>
                  </div>
               </section>
            </div>

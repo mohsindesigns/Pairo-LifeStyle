@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useDisplayPricing, useSaleTone } from "@/lib/useStorePricing";
-import { round2 } from "@/lib/displayPricing";
+import { round2, fixedAmount, typedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { useCart } from "@/context/CartContext";
 import { sanitizeRichHtml } from "@/lib/sanitize";
 import ProductGallery from "./ProductGallery";
@@ -67,7 +68,8 @@ export default function ProductMainSection({ product, topReview = null }) {
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [selectedVariantImage, setSelectedVariantImage] = useState("");
   const [deliveryRange, setDeliveryRange] = useState("");
-  const shippingNote = shippingNoteText(useShippingEstimate());
+  const currency = useStoreCurrency();
+  const shippingNote = shippingNoteText(useShippingEstimate(), currency);
 
   useEffect(() => {
     setDeliveryRange(getDeliveryRange());
@@ -117,7 +119,7 @@ export default function ProductMainSection({ product, topReview = null }) {
   const affiliateSavingsLabel = hasAffiliateDiscount
     ? affiliateDiscount.type === 'Percentage'
       ? `${affiliateDiscount.value}% Referral Discount`
-      : `$${affiliateDiscount.value} Referral Discount`
+      : `${typedAmount(affiliateDiscount.value, currency)} Referral Discount`
     : null;
 
   const unitPrice = round2(Math.max(0, pricing.final - affiliateAmount));
@@ -199,11 +201,11 @@ export default function ProductMainSection({ product, topReview = null }) {
                 className={`text-[34px] md:text-[42px] font-extrabold tracking-tight leading-none ${pricing.promoApplied ? "" : "text-primary"}`}
                 style={pricing.promoApplied ? { color: saleTone.text } : undefined}
               >
-                ${unitPrice.toFixed(2)}
+                {fixedAmount(unitPrice, currency)}
               </span>
               {struck.map((v, i) => (
                 <span key={i} className="text-lg md:text-xl font-medium text-primary/40 line-through">
-                  <span className="sr-only">{i === 0 && pricing.regular !== null ? "Regular price " : "Sale price "}</span>${Number(v).toFixed(2)}
+                  <span className="sr-only">{i === 0 && pricing.regular !== null ? "Regular price " : "Sale price "}</span>{fixedAmount(v, currency)}
                 </span>
               ))}
               {pricing.promoApplied && pricing.discountLabel ? (
@@ -228,7 +230,7 @@ export default function ProductMainSection({ product, topReview = null }) {
             </div>
             {pricing.promoApplied && pricing.regular !== null && (
               <p className="text-[13px] md:text-[14px] font-semibold" style={{ color: saleTone.text }}>
-                You save ${(pricing.regular - unitPrice).toFixed(2)} ({Math.round(((pricing.regular - unitPrice) / pricing.regular) * 100)}%) on the regular price
+                You save {fixedAmount(pricing.regular - unitPrice, currency)} ({Math.round(((pricing.regular - unitPrice) / pricing.regular) * 100)}%) on the regular price
               </p>
             )}
             {[...pricing.notes, ...pricing.badges].map((note) => (

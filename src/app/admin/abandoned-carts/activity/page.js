@@ -9,6 +9,7 @@ import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/comp
 import { CartsNavTabs, SendingNotices } from "@/components/admin/cart-reminders/parts";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { can } from "@/lib/rbac";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const VIEWS = [
   { value: "all", label: "All" },
@@ -48,6 +49,7 @@ async function readError(res, fallback) {
 
 export default function ReminderActivityPage() {
   const { data: session } = useSession();
+  const storeCurrency = useStoreCurrency();
   const canEdit = can(session?.user, "orders.update") || can(session?.user, "orders.edit");
 
   const [data, setData] = useState(null);
@@ -237,7 +239,7 @@ export default function ReminderActivityPage() {
                         {cart.lastError && <div className="wp-small" style={{ color: "var(--wp-danger)" }}>Last attempt failed: {cart.lastError}</div>}
                       </td>
                       <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
-                        <div className="wp-strong">{formatMoney(cart.cartTotal)}</div>
+                        <div className="wp-strong">{formatMoney(cart.cartTotal, storeCurrency)}</div>
                         <div className="wp-small wp-muted">{plural(cart.itemCount, "item")}</div>
                       </td>
                       <td style={{ minWidth: 0 }}>
@@ -332,7 +334,7 @@ export default function ReminderActivityPage() {
                           {row.firstName && <div className="wp-small wp-muted">{row.firstName}</div>}
                           {row.reminderName && <div className="wp-small wp-muted">{row.reminderName}{row.sandbox ? " · test mode, not delivered" : ""}</div>}
                           <div className="wp-mobile-meta">
-                            {row.voucherCode ? <span className="font-mono">{row.voucherCode}</span> : null}{row.voucherCode ? " · " : ""}{formatMoney(row.cartTotal)}
+                            {row.voucherCode ? <span className="font-mono">{row.voucherCode}</span> : null}{row.voucherCode ? " · " : ""}{formatMoney(row.cartTotal, storeCurrency)}
                           </div>
                           <div className="wp-row-actions">
                             <span><button type="button" onClick={toggle}>{isOpen ? "Hide details" : "View details"}</button></span>
@@ -356,7 +358,7 @@ export default function ReminderActivityPage() {
                           ) : "-"}
                         </td>
                         <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
-                          <div className="wp-strong">{formatMoney(row.cartTotal)}</div>
+                          <div className="wp-strong">{formatMoney(row.cartTotal, storeCurrency)}</div>
                           <div className="wp-small wp-muted">{plural(row.itemCount || 0, "item")}</div>
                         </td>
                       </tr>

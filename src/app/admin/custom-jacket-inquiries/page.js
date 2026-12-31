@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 import { Page, PageHeader, Postbox, Notice } from "@/components/admin/ui";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { usePopup } from "@/context/PopupContext";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import {
   useInboxList, runBulk, readError, StatusViews, Pager, BulkActions, SearchForm,
   SkeletonRows, SelectAllBox, Drawer, DangerLink, KV, formatDateTime,
@@ -37,6 +38,7 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
   const [notes, setNotes] = useState(inquiry.adminNotes || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const storeCurrency = useStoreCurrency();
   const [quoteAmount, setQuoteAmount] = useState("");
   const [quoteError, setQuoteError] = useState("");
   const [converting, setConverting] = useState(false);
@@ -146,7 +148,7 @@ function InquiryDrawer({ inquiry, onClose, onSaved, onConverted, onTrash, onRest
           <p className="wp-muted" style={{ margin: 0 }}>Not converted.</p>
         ) : (
           <>
-            <label htmlFor="inquiry-quote-amount" className="wp-label">Quoted price (USD)</label>
+            <label htmlFor="inquiry-quote-amount" className="wp-label">Quoted price ({storeCurrency})</label>
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
               <input
                 id="inquiry-quote-amount"

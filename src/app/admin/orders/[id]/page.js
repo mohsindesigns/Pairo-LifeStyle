@@ -9,7 +9,6 @@ import { toast } from "react-hot-toast";
 import InvoiceTemplate from "@/components/admin/InvoiceTemplate";
 import { Page, PageHeader, Postbox, Notice, StatusPill, formatMoney } from "@/components/admin/ui";
 import { can } from "@/lib/rbac";
-import { formatCurrency } from "@/lib/currency";
 import { usePopup } from "@/context/PopupContext";
 import { isPayableByLink } from "@/lib/customOrderConstants";
 import RequirePermission from "@/components/admin/RequirePermission";
@@ -632,7 +631,7 @@ export default function OrderDetailPage() {
                 {order.payment?.refundedAmount > 0 && (
                   <div className="wp-kv">
                     <span className="wp-kv-k wp-muted">Refunded</span>
-                    <span className="wp-kv-v">{formatCurrency(order.payment.refundedAmount, currencyCode)}</span>
+                    <span className="wp-kv-v">{formatMoney(order.payment.refundedAmount, currencyCode)}</span>
                   </div>
                 )}
                 {order.payment?.method === "Cash on Delivery" && order.payment?.status !== "Paid" && (
@@ -852,9 +851,9 @@ export default function OrderDetailPage() {
               <div className="wp-box-foot">
                 <span className="wp-muted">
                   Still refundable:{" "}
-                  <span className="wp-strong">{formatCurrency(remainingRefundable, currencyCode)}</span>
+                  <span className="wp-strong">{formatMoney(remainingRefundable, currencyCode)}</span>
                   {pendingRefundTotal > 0 && (
-                    <> · {formatCurrency(pendingRefundTotal, currencyCode)} waiting for approval</>
+                    <> · {formatMoney(pendingRefundTotal, currencyCode)} waiting for approval</>
                   )}
                 </span>
                 <span className="wp-spacer" />

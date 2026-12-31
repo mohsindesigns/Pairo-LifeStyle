@@ -11,6 +11,7 @@ import {
   ArrowLeft 
 } from "lucide-react";
 import Link from "next/link";
+import { localeAmount } from "@/lib/displayPricing";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function ProfileOrdersPage() {
@@ -125,7 +126,7 @@ export default function ProfileOrdersPage() {
                                <p className="text-[9px] font-bold text-black uppercase mt-0.5">Qty {item.quantity}</p>
                             </div>
                             <div className="text-right shrink-0">
-                               <p className="text-xs font-bold text-black font-mono">${item.priceAtPurchase.toLocaleString()}</p>
+                               <p className="text-xs font-bold text-black font-mono">{localeAmount(item.priceAtPurchase, order.financials?.currency || "USD")}</p>
                             </div>
                          </div>
                        ))}
@@ -135,7 +136,7 @@ export default function ProfileOrdersPage() {
                     <div className="flex justify-between items-center pt-4 border-t border-black/[0.04]">
                        <div>
                           <p className="text-[9px] font-bold text-black uppercase tracking-widest">Total Amount</p>
-                          <p className="text-[15px] font-black text-black font-mono mt-0.5">${order.financials.total.toLocaleString()}</p>
+                          <p className="text-[15px] font-black text-black font-mono mt-0.5">{localeAmount(order.financials.total, order.financials?.currency || "USD")}</p>
                        </div>
                        <div className="flex items-center gap-3">
                           <Link 

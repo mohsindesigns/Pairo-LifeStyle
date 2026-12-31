@@ -5,6 +5,8 @@ import Affiliate from "@/models/Affiliate";
 import AffiliatePayout from "@/models/AffiliatePayout";
 import AffiliateSettings from "@/models/AffiliateSettings";
 import { NextResponse } from "next/server";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 export async function GET(req) {
   await dbConnect();
@@ -59,7 +61,9 @@ export async function POST(req) {
 
     const minPayout = settings.minimumPayoutAmount || 50;
     if (parsedAmount < minPayout) {
-      return NextResponse.json({ error: `The minimum withdrawal threshold is $${minPayout}.` }, { status: 400 });
+      const currency = await getStoreCurrency();
+      const minText = normalizeCurrency(currency) === "USD" ? `$${minPayout}` : formatPrice(minPayout, currency);
+      return NextResponse.json({ error: `The minimum withdrawal threshold is ${minText}.` }, { status: 400 });
     }
 
     // Atomic balance check and deduction to prevent concurrent request double-spending (race condition lock)

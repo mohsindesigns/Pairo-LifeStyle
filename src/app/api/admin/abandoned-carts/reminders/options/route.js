@@ -8,6 +8,7 @@ import { PERSONAL_SOURCE } from "@/lib/cartReminders/discounts";
 import { sampleCart, loadCartLines, buildTags } from "@/lib/cartReminders/render";
 import { getMarketingSettings } from "@/lib/marketing/settings";
 import { marketingBaseUrl } from "@/lib/marketing/tokens";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export async function GET() {
       discount: { code: "SARAH15", label: "15% off", expiresAt: new Date(Date.now() + 48 * 3_600_000) },
       settings: await getMarketingSettings(),
       checkoutUrl: `${marketingBaseUrl()}/checkout`,
+      currency: await getStoreCurrency(),
     });
     delete tags.cart_items_text;
     return NextResponse.json({

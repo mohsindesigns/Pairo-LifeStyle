@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Gift, Tag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { formatMoney } from "@/lib/money";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { giftChoiceStatus, giftVariant } from "@/lib/bogoGift";
 
 export default function BogoOffers({ compact = false, className = "" }) {
@@ -47,6 +47,7 @@ function OfferBox({ offer, compact }) {
 
 function GiftPicker({ offer, gift, compact }) {
   const { addGift } = useCart();
+  const money = useMoney();
   const [options, setOptions] = useState({});
   const [added, setAdded] = useState(false);
   const attrs = gift.productType === "variable" ? (gift.attributes || []).filter((a) => (a.values || []).length > 0) : [];
@@ -71,7 +72,7 @@ function GiftPicker({ offer, gift, compact }) {
         <div>
           <p className={`font-bold text-black truncate ${compact ? "text-[11px]" : "text-[13px]"}`}>{gift.name}</p>
           <p className={`${compact ? "text-[11px]" : "text-[12px]"} font-bold`}>
-            <span className="line-through text-black/40 font-mono mr-1.5"><span className="sr-only">Regular price </span>${formatMoney(price)}</span>
+            <span className="line-through text-black/40 font-mono mr-1.5"><span className="sr-only">Regular price </span>{money.price(price)}</span>
             <span className="text-primary uppercase tracking-wider">{offer.off === "free" ? "Free" : offer.off}</span>
           </p>
         </div>

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { TRACKING_STEPS, formatTrackingNumber, trackingPosition } from "@/lib/orderTracking";
 import { formatCurrency } from "@/lib/currency";
+import { formatPriceFixed, isWholeCurrency } from "@/lib/money";
 import "./order-tracking.css";
 
 // "Nov 28, 2026", "Nov 28, 2:14 PM", "Thu, Dec 3". Date-only values (shipped on, estimated
@@ -107,8 +108,10 @@ export default function OrderTrackingDetail() {
   const carrier = shipment?.carrier || "";
   const estimate = shipment?.estimatedDelivery || null;
   const fin = order.financials || {};
+  // The order's own currency (orders saved before currencies existed were USD). Whole-number currencies read
+  // "Rs 39,200" (the store's own style) instead of Intl's "PKR 39,200.00".
   const currency = fin.currency || "USD";
-  const money = (n) => formatCurrency(Number(n) || 0, currency);
+  const money = (n) => (isWholeCurrency(currency) ? formatPriceFixed(Number(n) || 0, currency) : formatCurrency(Number(n) || 0, currency));
   const paid = ["Paid", "Partially Refunded", "Refunded"].includes(order.payment?.status) || Boolean(order.payment?.paidAt);
   const itemCount = (order.items || []).reduce((n, it) => n + (Number(it.quantity) || 1), 0);
   const refundedAmount = money(order.refunded?.amount || fin.total);

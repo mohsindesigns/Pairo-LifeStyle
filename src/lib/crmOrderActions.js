@@ -7,6 +7,7 @@ import Product from "@/models/Product";
 import pairoEvents from "@/lib/events";
 import { getNextOrderNumber } from "@/lib/orderNumber";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import {
   ORDER_STATUSES, PAYMENT_STATUSES, CRM_PAYMENT_METHODS, ADDRESS_FIELDS,
   formatCrmOrder, deductOrderStock, restockLines, applyStatusChange, afterStatusSaved,
@@ -118,7 +119,7 @@ export async function createCrmOrder(body) {
       idempotencyKey,
       status,
       items: orderItems,
-      financials: { subtotal, shippingCost, tax: 0, discountTotal: 0, total: subtotal + shippingCost, currency: "USD" },
+      financials: { subtotal, shippingCost, tax: 0, discountTotal: 0, total: subtotal + shippingCost, currency: await getStoreCurrency() },
       payment: { method, status: payStatus, paidAt: payStatus === "Paid" ? new Date() : null },
       customer: { userId: null, email, isGuest: true },
       shippingAddress,

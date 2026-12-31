@@ -103,8 +103,8 @@ function TextRow({ label, description, value, onChange, placeholder, textarea })
 }
 
 /* ── STORE CURRENCY ───────────────────────────────────────────── */
-// Card payments (Stripe) are charged in USD, so USD is the only value that keeps reports,
-// shipping rates and checkout in the same currency; others are listed for when that changes.
+// Every price, the cart, checkout (card charges included), emails and reports use this currency;
+// a saved order keeps the currency it was placed in.
 const STORE_CURRENCIES = [
   ['USD', 'US Dollar ($)'],
   ['EUR', 'Euro (€)'],
@@ -114,7 +114,7 @@ const STORE_CURRENCIES = [
   ['AED', 'UAE Dirham (AED)'],
   ['PKR', 'Pakistani Rupee (Rs)'],
 ];
-const CHECKOUT_CURRENCY = 'USD';
+const DEFAULT_STORE_CURRENCY = 'USD';
 
 /* ═══════════════════════════════════════════════════════════════
    TAB: General
@@ -127,7 +127,7 @@ function GeneralTab({ config, onChange, onGoToTab }) {
     ...config,
     commerce: { ...(config.commerce || {}), paymentMethods: { cardEnabled: true, codEnabled: true, ...pm, [k]: v } }
   });
-  const storeCurrency = config.commerce?.storeCurrency || CHECKOUT_CURRENCY;
+  const storeCurrency = config.commerce?.storeCurrency || DEFAULT_STORE_CURRENCY;
   const currencyOptions = STORE_CURRENCIES.some(([c]) => c === storeCurrency)
     ? STORE_CURRENCIES
     : [...STORE_CURRENCIES, [storeCurrency, storeCurrency]];
@@ -184,13 +184,8 @@ function GeneralTab({ config, onChange, onGoToTab }) {
             >
               {currencyOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </ThemedSelect>
-            {storeCurrency !== CHECKOUT_CURRENCY && (
-              <div className="wp-notice wp-notice-warning" role="alert" style={{ marginTop: 8, maxWidth: 560 }}>
-                <p>Checkout charges cards in {CHECKOUT_CURRENCY}, so orders are recorded in {CHECKOUT_CURRENCY}. With {storeCurrency} selected, reports will label those {CHECKOUT_CURRENCY} amounts as {storeCurrency}. Keep this on {CHECKOUT_CURRENCY} unless checkout is changed too.</p>
-              </div>
-            )}
           </div>
-          <p className="wp-hint">Used for money in analytics, reports and shipping rates. Card payments are charged in US Dollars.</p>
+          <p className="wp-hint">Every price on the site, the cart, emails, analytics, reports and shipping rates use this currency, and checkout charges cards in it. Orders already placed keep the currency they were paid in. Changing it does not convert the prices you have entered.</p>
         </div>
         <fieldset className="wp-frow m-0 border-0 p-0 py-2">
           <legend className="sr-only">Payment Methods</legend>

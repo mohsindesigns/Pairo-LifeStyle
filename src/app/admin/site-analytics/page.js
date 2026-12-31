@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams, useParams } from "next/navigat
 import Link from "next/link";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import {
   BarChart3,
   FileText,
@@ -384,6 +385,7 @@ function paramsFromLocation(pathTab, search) {
 }
 
 function SiteAnalyticsView() {
+  const storeCurrency = useStoreCurrency();
   const router = useRouter();
   const searchParams = useSearchParams();
   const params = useParams();
@@ -556,7 +558,7 @@ function SiteAnalyticsView() {
   const data = cache[query] || null;
   const isReady = Boolean(data && data._tab === tab);
   const queryError = fetchError && fetchError.key === query ? fetchError : null;
-  const currency = data?._currency || options?.currency || "USD";
+  const currency = data?._currency || options?.currency || storeCurrency;
   const fmtMoney = moneyFormatter(currency);
   const retry = () => setRefreshKey((k) => k + 1);
 

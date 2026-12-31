@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Trash2, X } from 'lucide-react';
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { normalizeBogoConfig, bogoSummary, bogoExample, isBogoConfigured } from "@/lib/bogo";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 const MultiSelect = ({ selectedIds = [], options = [], onChange, placeholder = "Select item...", label }) => {
   const handleAdd = (id) => {
@@ -76,6 +77,8 @@ const iconBtnDanger = { borderColor: 'var(--wp-danger)', color: 'var(--wp-danger
 
 export default function ActionBlock({ action, index, onUpdate, onRemove, catalogData }) {
   const { products = [], categories = [], collections = [] } = catalogData || {};
+  // Amounts are in the store currency ("$" / "Rs").
+  const sym = useMoney().symbol.trim();
   const types = [
     { value: 'percentage_discount', label: 'Percentage Discount' },
     { value: 'fixed_discount', label: 'Fixed Amount Discount' },
@@ -221,7 +224,7 @@ export default function ActionBlock({ action, index, onUpdate, onRemove, catalog
                     <option value="per_unit">Price/Unit</option>
                     <option value="total">Total Price</option>
                     <option value="percentage">% Discount</option>
-                    <option value="fixed_discount">$ Discount</option>
+                    <option value="fixed_discount">{sym} Discount</option>
                   </ThemedSelect>
                 </Field>
                 <Field label="Value" className="flex-1">
@@ -345,7 +348,7 @@ export default function ActionBlock({ action, index, onUpdate, onRemove, catalog
         {/* standard discount/fixed pricing inputs for general targets */}
         {action.type !== 'bxgy' && action.type !== 'quantity_tier' && action.type !== 'bundle' && action.type !== 'free_shipping' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label={`Discount value (${action.type === 'fixed_discount' || action.type === 'fixed_product_price' ? '$' : '%'})`}>
+            <Field label={`Discount value (${action.type === 'fixed_discount' || action.type === 'fixed_product_price' ? sym : '%'})`}>
               <input
                 type="number"
                 min="0"
@@ -380,6 +383,8 @@ const poolNouns = { product: 'products', category: 'categories', collection: 'co
 const optionalNumber = (v) => (v === '' || v === null || v === undefined ? null : Math.max(0, Number(v) || 0));
 
 function BogoSettings({ action, index, onUpdate, products, categories, collections }) {
+  const { currency, symbol } = useMoney();
+  const sym = symbol.trim();
   const raw = action.bxgyConfig || {};
   const cfg = normalizeBogoConfig(raw);
   const set = (patch) => onUpdate(index, 'bxgyConfig', { ...raw, ...patch });
@@ -389,8 +394,8 @@ function BogoSettings({ action, index, onUpdate, products, categories, collectio
     const byId = (list) => Object.fromEntries((list || []).map((x) => [String(x._id || x.id), x.name]));
     return { products: byId(products), categories: byId(categories), collections: byId(collections) };
   }, [products, categories, collections]);
-  const summary = bogoSummary(cfg, names);
-  const example = bogoExample(cfg, products, names);
+  const summary = bogoSummary(cfg, names, currency);
+  const example = bogoExample(cfg, products, names, currency);
   const mode = cfg.mode;
   const buyType = raw.buyType || 'product';
   const getType = raw.getType || 'product';
@@ -557,11 +562,11 @@ function BogoSettings({ action, index, onUpdate, products, categories, collectio
             >
               <option value="free">Free (100% off)</option>
               <option value="percentage">Percentage off</option>
-              <option value="fixed">Amount off ($)</option>
+              <option value="fixed">Amount off ({sym})</option>
             </ThemedSelect>
           </Field>
           {raw.discountType && raw.discountType !== 'free' && (
-            <Field label={raw.discountType === 'percentage' ? 'Percent off' : 'Amount off ($)'}>
+            <Field label={raw.discountType === 'percentage' ? 'Percent off' : `Amount off (${sym})`}>
               <input
                 type="number"
                 min="0"
@@ -572,7 +577,7 @@ function BogoSettings({ action, index, onUpdate, products, categories, collectio
               />
             </Field>
           )}
-          <Field label="Free item worth up to ($, optional)">
+          <Field label={`Free item worth up to (${sym}, optional)`}>
             <input
               type="number"
               min="0"

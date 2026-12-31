@@ -1,5 +1,6 @@
 import Product from "@/models/Product";
 import { productCard } from "@/lib/marketing/render";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import { requireMarketing, json, errorResponse } from "../_lib/http";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +19,9 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const published = { status: "Published", isDeleted: { $ne: true } };
+    const currency = await getStoreCurrency();
     const shape = (p) => {
-      const c = productCard(p);
+      const c = productCard(p, currency);
       return { id: c.id, name: c.name, slug: c.slug, photo: c.image, price: c.price, priceLabel: c.priceLabel };
     };
     const idsParam = searchParams.get("ids");

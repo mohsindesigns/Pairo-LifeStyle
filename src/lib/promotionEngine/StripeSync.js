@@ -1,4 +1,5 @@
 import stripe from "@/lib/stripe";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 /**
  * Maps a Promotion onto Stripe's coupon model, if it's representable there.
@@ -8,7 +9,8 @@ import stripe from "@/lib/stripe";
  * have nothing for a customer to type into Stripe's promo code field anyway.
  * Returns null when the promotion can't be represented in Stripe.
  */
-function getStripeDiscountSpec(promotion) {
+// `currency`: the store currency in Stripe's lowercase form ("usd", "pkr"), the same one checkout charges in.
+function getStripeDiscountSpec(promotion, currency = "usd") {
   if (!promotion.code) return null;
   if (!Array.isArray(promotion.actions) || promotion.actions.length !== 1) return null;
 
@@ -24,7 +26,7 @@ function getStripeDiscountSpec(promotion) {
   if (action.type === "fixed_discount") {
     const amount = Number(action.value);
     if (!Number.isFinite(amount) || amount <= 0) return null;
-    return { amount_off: Math.round(amount * 100), currency: "usd" };
+    return { amount_off: Math.round(amount * 100), currency };
   }
 
   return null;
@@ -55,7 +57,7 @@ async function deactivatePromotionCode(stripePromotionCodeId) {
  * code text.
  */
 export async function syncPromotionToStripe(promotion) {
-  const spec = getStripeDiscountSpec(promotion);
+  const spec = getStripeDiscountSpec(promotion, (await getStoreCurrency()).toLowerCase());
   const isActive = promotion.adminStatus === "Active";
 
   if (!spec) {

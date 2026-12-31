@@ -27,6 +27,8 @@
 // their get pool, repeating, no cap, no max: the same meaning they always had, except that a unit no longer counts as
 // both bought and free.
 
+import { formatPrice } from "./money.js";
+
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 const ids = (list) => (Array.isArray(list) ? list.map((x) => String(x?._id ?? x)).filter(Boolean) : []);
@@ -273,10 +275,9 @@ export function computeBogo(lines = [], config = {}) {
 
 // ---------------------------------------------------------------- words
 
-const money = (n) => {
-  const v = round2(n);
-  return `$${v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
-};
+// "$20" / "$24.50" (USD, unchanged) or "Rs 5,600". The word functions below take the store currency as their last
+// argument (USD when left out).
+const money = (n, currency = "USD") => formatPrice(round2(n), currency);
 
 const INVARIANT = new Set(["jeans", "pants", "shorts", "trousers", "leggings", "clothes", "accessories", "goods"]);
 /** "Jackets" -> "jacket" (one), "jackets" (several). Category / collection names only. */
@@ -327,13 +328,13 @@ export function poolPhrase(type, poolIds, names) {
 }
 
 /** "free" / "50% off" / "$20 off". */
-export function offWord(cfg) {
+export function offWord(cfg, currency = "USD") {
   if (cfg.discountType === "percentage" && cfg.discountValue < 100) return `${cfg.discountValue}% off`;
-  if (cfg.discountType === "fixed") return `${money(cfg.discountValue)} off`;
+  if (cfg.discountType === "fixed") return `${money(cfg.discountValue, currency)} off`;
   return "free";
 }
 
-const capText = (cfg) => (cfg.maxFreeValue !== null ? ` (worth up to ${money(cfg.maxFreeValue)})` : "");
+const capText = (cfg, currency) => (cfg.maxFreeValue !== null ? ` (worth up to ${money(cfg.maxFreeValue, currency)})` : "");
 
 function giftNames(cfg, names) {
   const list = cfg.getIds.map((id) => nameOf(names, "products", id)).filter(Boolean);
@@ -343,12 +344,12 @@ function giftNames(cfg, names) {
 }
 
 /** Storefront badge: "Buy 2, get 1 free", "Buy 2 jackets, get a free Cap", "Buy 2 jackets, get 1 cap 50% off". */
-export function bogoBadge(config, names) {
+export function bogoBadge(config, names, currency = "USD") {
   const cfg = config && config.mode ? config : normalizeBogoConfig(config);
   const B = cfg.buyQty;
   const G = cfg.getQty;
-  const off = offWord(cfg);
-  const cap = cfg.maxFreeValue !== null ? ` (up to ${money(cfg.maxFreeValue)} off)` : "";
+  const off = offWord(cfg, currency);
+  const cap = cfg.maxFreeValue !== null ? ` (up to ${money(cfg.maxFreeValue, currency)} off)` : "";
   if (cfg.mode === "gift") {
     const buyN = cfg.buyType === "all" ? "" : ` ${poolNoun(cfg.buyType, cfg.buyIds, names, B)}`;
     const gift = giftNames(cfg, names);
@@ -368,24 +369,24 @@ export function bogoBadge(config, names) {
  * The admin's plain-English summary of a rule, e.g.
  * "Buy 2 items from Jackets, get the cheapest of 3 free (worth up to $150). Repeats: 6 items → 2 free, max 2 per order."
  */
-export function bogoSummary(config, names) {
+export function bogoSummary(config, names, currency = "USD") {
   const cfg = config && config.mode ? config : normalizeBogoConfig(config);
   const B = cfg.buyQty;
   const G = cfg.getQty;
-  const off = offWord(cfg);
+  const off = offWord(cfg, currency);
   const offPhrase = off === "free" ? "free" : `at ${off}`;
   const which = cfg.pick === "cheapest" ? "cheapest" : "most expensive";
   const itemsWord = (n) => (n === 1 ? "item" : "items");
   let main;
   let repeatUnit = "items";
   if (cfg.mode === "gift") {
-    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? "" : `${G} × `}${giftNames(cfg, names)} ${offPhrase}${capText(cfg)}. If the gift isn't in the cart, the shopper is offered to add it (choosing the size).`;
+    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? "" : `${G} × `}${giftNames(cfg, names)} ${offPhrase}${capText(cfg, currency)}. If the gift isn't in the cart, the shopper is offered to add it (choosing the size).`;
   } else if (cfg.sameProduct) {
-    main = `Buy ${B} of the same product ${poolPhrase(cfg.buyType, cfg.buyIds, names)} (any size), get ${G === 1 ? `the ${which} of ${B + G}` : `the ${G} ${which} of ${B + G}`} of that product ${offPhrase}${capText(cfg)}.`;
+    main = `Buy ${B} of the same product ${poolPhrase(cfg.buyType, cfg.buyIds, names)} (any size), get ${G === 1 ? `the ${which} of ${B + G}` : `the ${G} ${which} of ${B + G}`} of that product ${offPhrase}${capText(cfg, currency)}.`;
   } else if (cfg.getType === "all" || (cfg.buyType === cfg.getType && cfg.buyIds.join() === cfg.getIds.join())) {
-    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? `the ${which} of ${B + G}` : `the ${G} ${which} of ${B + G}`} ${offPhrase}${capText(cfg)}.`;
+    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? `the ${which} of ${B + G}` : `the ${G} ${which} of ${B + G}`} ${offPhrase}${capText(cfg, currency)}.`;
   } else {
-    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? `the ${which} item` : `the ${G} ${which} items`} ${poolPhrase(cfg.getType, cfg.getIds, names)} ${offPhrase}${capText(cfg)}.`;
+    main = `Buy ${B} ${itemsWord(B)} ${poolPhrase(cfg.buyType, cfg.buyIds, names)}, get ${G === 1 ? `the ${which} item` : `the ${G} ${which} items`} ${poolPhrase(cfg.getType, cfg.getIds, names)} ${offPhrase}${capText(cfg, currency)}.`;
     repeatUnit = "bought";
   }
   let repeat;
@@ -406,7 +407,7 @@ export function bogoSummary(config, names) {
  * @param catalog [{ _id, name, price, categories, collections }] the store's products (admin product list)
  * @returns string|null (null when no products match the rule yet)
  */
-export function bogoExample(config, catalog = [], names) {
+export function bogoExample(config, catalog = [], names, currency = "USD") {
   const cfg = config && config.mode ? config : normalizeBogoConfig(config);
   if (!isBogoConfigured(cfg)) return null;
   const asLine = (p) => ({ productId: String(p._id ?? p.id), price: Number(p.price) || 0, quantity: 1, categories: p.categories || [], collections: p.collections || [], name: p.name });
@@ -432,25 +433,25 @@ export function bogoExample(config, catalog = [], names) {
   }
   const res = computeBogo(lines, cfg);
   const total = lines.reduce((s, l) => s + l.price, 0);
-  const cart = lines.map((l) => (cfg.mode === "gift" && cfg.getIds.includes(l.productId) ? `${l.name} ${money(l.price)}` : money(l.price))).join(" + ");
-  if (!res.freeUnits.length) return `Cart: ${cart} → nothing free, customer pays ${money(total)}.`;
+  const cart = lines.map((l) => (cfg.mode === "gift" && cfg.getIds.includes(l.productId) ? `${l.name} ${money(l.price, currency)}` : money(l.price, currency))).join(" + ");
+  if (!res.freeUnits.length) return `Cart: ${cart} → nothing free, customer pays ${money(total, currency)}.`;
   const parts = res.freeUnits.map((u) => {
-    const label = cfg.mode === "gift" ? lines[u.lineIndex].name : `the ${money(u.price)} one`;
-    return round2(u.discount) >= round2(u.price) ? `${label} is free` : `${money(u.discount)} off ${label}`;
+    const label = cfg.mode === "gift" ? lines[u.lineIndex].name : `the ${money(u.price, currency)} one`;
+    return round2(u.discount) >= round2(u.price) ? `${label} is free` : `${money(u.discount, currency)} off ${label}`;
   });
-  return `Cart: ${cart} → ${parts.join(", ")}, customer pays ${money(total - res.discount)}.`;
+  return `Cart: ${cart} → ${parts.join(", ")}, customer pays ${money(total - res.discount, currency)}.`;
 }
 
 /**
  * The cart nudge for a BOGO result, e.g. "Add 1 more jacket to get the cheapest one free", or null.
  * @param result computeBogo's result
  */
-export function bogoNudgeText(config, result, names) {
+export function bogoNudgeText(config, result, names, currency = "USD") {
   const cfg = config && config.mode ? config : normalizeBogoConfig(config);
   const n = result?.nudge;
   if (!n || !(n.need > 0)) return null;
   const G = cfg.getQty;
-  const off = offWord(cfg);
+  const off = offWord(cfg, currency);
   const which = cfg.pick === "cheapest" ? "cheapest" : "most expensive";
   const tail = off === "free" ? "free" : off;
   if (n.kind === "same") {

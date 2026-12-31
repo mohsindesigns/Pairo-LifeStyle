@@ -6,6 +6,8 @@ import { isSoldOut } from "@/lib/stock";
 import { requireMerchantFeedAuth } from "@/lib/merchantFeedAuth";
 import { getStorefrontPricing } from "@/lib/storefrontPricing";
 import { getDisplayPricing } from "@/lib/displayPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+import { plainAmount } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +27,10 @@ export async function GET(req) {
       domain = domain.slice(0, -1);
     }
 
-    // Always USD, regardless of the site's "Store Currency" display setting — every product's
-    // price in the database is a real USD amount (Stripe charges in USD, checkout/order
-    // financials default to USD everywhere), so labeling the feed with a different currency
-    // code would misrepresent the same numeric price as a different amount of money, not
-    // convert it.
-    const currency = "USD";
+    // The store currency (Settings > Site): product prices are stored in it and checkout charges in it
+    // (USD on pairolifestyle.com, PKR on pairo.pk). Prices are written "139.99 USD" / "39200 PKR".
+    const currency = await getStoreCurrency();
+    const amount = (n) => plainAmount(n, currency);
 
     // Only published/eligible products (not deleted, status is Published)
     const products = await Product.find({
@@ -122,13 +122,13 @@ export async function GET(req) {
       const shown = getDisplayPricing(prod, storePricing);
       if (shown.promoApplied && shown.universal) {
         const regular = shown.regular ?? shown.sale;
-        xml += `      <g:price>${regular.toFixed(2)} ${currency}</g:price>\n`;
-        xml += `      <g:sale_price>${shown.final.toFixed(2)} ${currency}</g:sale_price>\n`;
+        xml += `      <g:price>${amount(regular)} ${currency}</g:price>\n`;
+        xml += `      <g:sale_price>${amount(shown.final)} ${currency}</g:sale_price>\n`;
       } else if (prod.compareAtPrice && prod.compareAtPrice > prod.price) {
-        xml += `      <g:price>${prod.compareAtPrice.toFixed(2)} ${currency}</g:price>\n`;
-        xml += `      <g:sale_price>${prod.price.toFixed(2)} ${currency}</g:sale_price>\n`;
+        xml += `      <g:price>${amount(prod.compareAtPrice)} ${currency}</g:price>\n`;
+        xml += `      <g:sale_price>${amount(prod.price)} ${currency}</g:sale_price>\n`;
       } else {
-        xml += `      <g:price>${prod.price.toFixed(2)} ${currency}</g:price>\n`;
+        xml += `      <g:price>${amount(prod.price)} ${currency}</g:price>\n`;
       }
 
       xml += `      <g:availability>${availability}</g:availability>

@@ -2,6 +2,8 @@
 // Currency formatting utility
 // Provides formatUSD and generic formatCurrency
 
+import { formatPriceFixed, isWholeCurrency } from './money';
+
 /**
  * Formats a number as USD currency string, e.g. $12.34
  */
@@ -29,6 +31,8 @@ export function formatCurrency(amount, currency = 'USD', locale = 'en-US') {
     console.warn('formatCurrency received a non-numeric amount:', amount);
     return '';
   }
+  // Whole-number currencies (PKR) read like the rest of the store: "Rs 39,200".
+  if (isWholeCurrency(currency)) return formatPriceFixed(numeric, currency);
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',

@@ -2,8 +2,8 @@
 
 import { Sparkles, Info } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-
-const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+import { fixedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 /**
  * Tells the shopper about the site-wide automatic sale (Admin → Coupons → "Apply automatically site-wide"):
@@ -45,7 +45,10 @@ function OfferNotices({ notices, compact, className }) {
 
 function SaleBox({ compact, className }) {
   const { appliedPromo, autoDiscount, cartSubtotal } = useCart();
+  const currency = useStoreCurrency();
   if (!autoDiscount) return null;
+  // "$24.00" (USD, exactly as before) / "Rs 6,720".
+  const money = (n) => fixedAmount(Number(n || 0), currency);
 
   const headline = autoDiscount.type === "percentage"
     ? `${autoDiscount.value}% off`

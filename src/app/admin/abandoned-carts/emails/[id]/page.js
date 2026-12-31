@@ -17,7 +17,9 @@ import { Switch } from "@/components/admin/cart-reminders/parts";
 import CodeEditor from "@/components/admin/cart-reminders/CodeEditor";
 import { usePopup } from "@/context/PopupContext";
 import { can } from "@/lib/rbac";
-import { MERGE_TAGS, STARTERS, blankReminder, hasUnsubscribeTag, money, personalOfferLabel } from "@/lib/cartReminders/content";
+import { MERGE_TAGS, STARTERS, blankReminder, hasUnsubscribeTag, personalOfferLabel } from "@/lib/cartReminders/content";
+import { useMoney } from "@/lib/useStoreCurrency";
+import { formatPriceFixed } from "@/lib/money";
 
 const EmailBuilder = dynamic(() => import("@/components/admin/marketing/builder/EmailBuilder"), {
   ssr: false,
@@ -51,9 +53,10 @@ function Row({ label, htmlFor, children, last = false, narrow = false }) {
 }
 
 function MoneyInput({ id, value, onChange, placeholder = "", disabled }) {
+  const { symbol } = useMoney();
   return (
     <span className="inline-flex items-center border border-[#8c8f94] rounded-[4px] h-[30px] bg-white overflow-hidden focus-within:border-[#2271b1] focus-within:ring-1 focus-within:ring-[#2271b1]">
-      <span className="px-1.5 text-[#646970] bg-[#f6f7f7] border-r border-[#dcdcde] h-full leading-[28px]">$</span>
+      <span className="px-1.5 text-[#646970] bg-[#f6f7f7] border-r border-[#dcdcde] h-full leading-[28px]">{symbol.trim()}</span>
       <input id={id} type="number" min="0" step="0.01" inputMode="decimal" value={value} onChange={onChange} placeholder={placeholder} disabled={disabled} className="border-0 w-[84px] px-2 text-[14px] outline-none h-full" />
     </span>
   );
@@ -90,6 +93,9 @@ function Editor() {
   const { data: session } = useSession();
   const canEdit = can(session?.user, "orders.update");
   const { showConfirm } = usePopup();
+  // Money in the store currency: "$10.00" / "Rs 2,800".
+  const { currency, symbol } = useMoney();
+  const money = (n) => formatPriceFixed(n, currency);
   const [form, setForm] = useState(() => (isNew ? blankReminder() : null));
   const [meta, setMeta] = useState({ updatedAt: null, updatedByName: "" });
   const [stats, setStats] = useState({ sent: 0, opened: 0, clicked: 0, orders: 0, revenue: 0 });
@@ -164,14 +170,14 @@ function Editor() {
     if (!options.sampleTags || !form) return undefined;
     const p = form.discount?.personal || {};
     const coupon = options.coupons.find((c) => c._id === form.discount?.couponId);
-    const label = form.discount?.mode === "personal" ? personalOfferLabel(p) : form.discount?.mode === "coupon" && coupon ? (coupon.type === "percentage" ? `${coupon.value}% off` : `${money(coupon.value)} off`) : "";
+    const label = form.discount?.mode === "personal" ? (p.type === "fixed" ? `${formatPriceFixed(p.amount, currency)} off` : personalOfferLabel(p)) : form.discount?.mode === "coupon" && coupon ? (coupon.type === "percentage" ? `${coupon.value}% off` : `${formatPriceFixed(coupon.value, currency)} off`) : "";
     return {
       ...options.sampleTags,
       discount_label: label,
       discount_code: form.discount?.mode === "coupon" ? coupon?.code || "" : form.discount?.mode === "personal" ? (form.discount?.personal?.type === "fixed" ? `SARAH${Math.round(Number(form.discount?.personal?.amount) || 0)}OFF` : `SARAH${Math.round(Number(form.discount?.personal?.amount) || 0)}`) : "",
       discount_expires: form.discount?.mode === "personal" ? `in ${Number(p.expiresHours) || 0} hours` : "",
     };
-  }, [options, form]);
+  }, [options, form, currency]);
 
   const save = async (e) => {
     e?.preventDefault();
@@ -369,7 +375,7 @@ function Editor() {
                           <input id="re-amt" type="number" min="0" step="0.01" inputMode="decimal" value={d.personal.amount} onChange={(e) => setPersonal({ amount: e.target.value })} className={`${ctl} w-[60px]`} />
                           <Select aria-label="Discount type" value={d.personal.type} onChange={(e) => setPersonal({ type: e.target.value })} className={ctl}>
                             <option value="percent">% off</option>
-                            <option value="fixed">$ off</option>
+                            <option value="fixed">{symbol.trim()} off</option>
                           </Select>
                         </div>
                       </Row>

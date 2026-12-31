@@ -1,5 +1,7 @@
 // Text helpers shared by the Sales Report screen, PDF and Excel file (browser-safe).
 
+import { formatPriceFixed, isWholeCurrency } from "./money.js";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -31,6 +33,8 @@ export function periodText({ first, last }) {
 /** Money in the store currency: formatMoney(1234.5, "USD") → "$1,234.50" */
 export function formatReportMoney(value, currency = "USD", decimals = 2) {
   const n = Number(value) || 0;
+  // Whole-number currencies (PKR) read like the rest of the store: "Rs 39,200".
+  if (isWholeCurrency(currency)) return formatPriceFixed(n, currency);
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
   } catch {

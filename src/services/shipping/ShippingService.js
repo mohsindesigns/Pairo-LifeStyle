@@ -125,7 +125,7 @@ class ShippingService {
     // ── 3. Match best zone ────────────────────────────────────────────────────
     const matchedZone = matchZone(zones, address);
     if (!matchedZone) {
-      return { zone: null, rates: [], currency: 'USD', cacheHit: false };
+      return { zone: null, rates: [], currency, cacheHit: false };
     }
 
     // ── 4. Load methods for matched zone ──────────────────────────────────────

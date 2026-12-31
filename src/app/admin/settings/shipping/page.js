@@ -7,6 +7,8 @@ import {
   Plus, X, ChevronDown, ChevronUp, Save, Check, Loader2, GripVertical,
 } from "lucide-react";
 import { Page, PageHeader, Notice } from "@/components/admin/ui";
+import { useMoney } from "@/lib/useStoreCurrency";
+import { formatPriceFixed } from "@/lib/money";
 import { usePopup } from "@/context/PopupContext";
 import { COUNTRIES, countryName } from "@/lib/countries";
 import RequirePermission from "@/components/admin/RequirePermission";
@@ -230,6 +232,7 @@ function CoverageRulesEditor({ matchRules, onChange, variant = "edit" }) {
 
 // ─── Provider Settings Form ────────────────────────────────────────────────────
 function ProviderSettings({ provider, settings, onChange }) {
+  const sym = useMoney().symbol.trim();
   const s = (k, v) => onChange({ ...settings, [k]: v });
   const [pickupLocations, setPickupLocations] = useState([]);
   const [loadingLocations, setLoadingLocations] = useState(true);
@@ -253,27 +256,27 @@ function ProviderSettings({ provider, settings, onChange }) {
 
   if (provider === "FLAT_RATE") return (
     <>
-      <FRow label={<>Shipping cost ($) <span className="text-[#d63638]">*</span></>} htmlFor="method-cost" hint="Charged once per order. Enter 0 to charge nothing.">
+      <FRow label={<>Shipping cost ({sym}) <span className="text-[#d63638]">*</span></>} htmlFor="method-cost" hint="Charged once per order. Enter 0 to charge nothing.">
         <input id="method-cost" type="number" min="0" step="0.01" className={inp} style={{ maxWidth: 200 }} value={settings.cost ?? ""} onChange={e => s("cost", e.target.value)} placeholder="e.g. 10" required aria-required="true" />
       </FRow>
-      <FRow label="Extra cost per item ($)" htmlFor="method-per-item" hint="Optional. Added for every item after the first, e.g. 2 makes 3 items cost the shipping cost + 4. Leave blank for none.">
+      <FRow label={`Extra cost per item (${sym})`} htmlFor="method-per-item" hint="Optional. Added for every item after the first, e.g. 2 makes 3 items cost the shipping cost + 4. Leave blank for none.">
         <input id="method-per-item" type="number" min="0" step="0.01" className={inp} style={{ maxWidth: 200 }} value={settings.perItemCost ?? ""} onChange={e => s("perItemCost", e.target.value)} placeholder="Blank = none" />
       </FRow>
     </>
   );
   if (provider === "FREE_SHIPPING") return (
     <>
-      <FRow label="Minimum order amount ($)" htmlFor="method-min" hint="Leave blank (or 0) to always offer free shipping.">
+      <FRow label={`Minimum order amount (${sym})`} htmlFor="method-min" hint="Leave blank (or 0) to always offer free shipping.">
         <input id="method-min" type="number" min="0" className={inp} style={{ maxWidth: 200 }} value={settings.minimumOrderAmount ?? ""} onChange={e => s("minimumOrderAmount", e.target.value)} placeholder="Blank = always free" />
       </FRow>
-      <FRow label="Fallback cost ($)" htmlFor="method-fallback">
+      <FRow label={`Fallback cost (${sym})`} htmlFor="method-fallback">
         <input id="method-fallback" type="number" min="0" className={inp} style={{ maxWidth: 200 }} value={settings.fallbackCost ?? ""} onChange={e => s("fallbackCost", e.target.value)} placeholder="Charged if minimum not met" />
       </FRow>
     </>
   );
   if (provider === "LOCAL_PICKUP") return (
     <>
-      <FRow label="Handling fee ($)" htmlFor="method-fee" hint="Usually 0. This is an optional admin/preparation charge.">
+      <FRow label={`Handling fee (${sym})`} htmlFor="method-fee" hint="Usually 0. This is an optional admin/preparation charge.">
         <input id="method-fee" type="number" min="0" className={inp} style={{ maxWidth: 200 }} value={settings.cost ?? ""} onChange={e => s("cost", e.target.value)} placeholder="0" />
       </FRow>
       <FRow label="Pickup location" htmlFor="method-pickup">
@@ -301,7 +304,8 @@ function ProviderSettings({ provider, settings, onChange }) {
 // ─── Conditions: when a method is offered ─────────────────────────────────────
 // Stored in ShippingMethod.conditions and checked by MethodEligibility at checkout (and again on
 // the server when the order is placed); every condition must be met for the method to be offered.
-const money = (v) => `$${(Number(v) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Shipping prices are in the store currency: "$25.00" / "Rs 7,000".
+const money = (v, currency = "USD") => formatPriceFixed(Number(v) || 0, currency);
 const CONDITION_TYPES = [
   { value: "subtotal", label: "Order subtotal", money: true },
   { value: "quantity", label: "Number of items" },
@@ -313,21 +317,22 @@ const CONDITION_OPS = [
   { value: "<",  label: "is less than" },
 ];
 
-function conditionText(c) {
+function conditionText(c, currency) {
   const t = CONDITION_TYPES.find(x => x.value === c.type);
   const op = CONDITION_OPS.find(x => x.value === c.operator);
   if (!t || !op) return "";
-  return `${t.label} ${op.label} ${t.money ? money(c.value) : c.value}`;
+  return `${t.label} ${op.label} ${t.money ? money(c.value, currency) : c.value}`;
 }
 
-function methodCostText(m) {
+function methodCostText(m, currency) {
   const st = m.settings || {};
-  if (m.provider === "FREE_SHIPPING") return Number(st.minimumOrderAmount) > 0 ? `Free over ${money(st.minimumOrderAmount)}` : "Free";
-  if (m.provider === "FLAT_RATE" && Number(st.perItemCost) > 0) return `${money(st.cost)} + ${money(st.perItemCost)} per extra item`;
-  return Number(st.cost) > 0 ? money(st.cost) : "Free";
+  if (m.provider === "FREE_SHIPPING") return Number(st.minimumOrderAmount) > 0 ? `Free over ${money(st.minimumOrderAmount, currency)}` : "Free";
+  if (m.provider === "FLAT_RATE" && Number(st.perItemCost) > 0) return `${money(st.cost, currency)} + ${money(st.perItemCost, currency)} per extra item`;
+  return Number(st.cost) > 0 ? money(st.cost, currency) : "Free";
 }
 
 function ConditionsEditor({ conditions, onChange }) {
+  const sym = useMoney().symbol.trim();
   // Only the kinds this screen edits; anything else stored on the method is kept as it is.
   const editable = conditions.filter(c => CONDITION_TYPES.some(t => t.value === c.type));
   const others = conditions.filter(c => !CONDITION_TYPES.some(t => t.value === c.type));
@@ -346,7 +351,7 @@ function ConditionsEditor({ conditions, onChange }) {
             {CONDITION_OPS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </ThemedSelect>
           <input
-            aria-label={c.type === "subtotal" ? "Amount ($)" : "Number of items"}
+            aria-label={c.type === "subtotal" ? `Amount (${sym})` : "Number of items"}
             type="number" min="0" step={c.type === "subtotal" ? "0.01" : "1"}
             className="wp-input" style={{ maxWidth: 110 }}
             value={c.value ?? ""}
@@ -476,6 +481,7 @@ function StatusPill({ status }) {
 // ─── Zone row(s) in the zones table ────────────────────────────────────────────
 function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, onMethodsChange, dragHandle, deleteDisabled, onMoveUp, onMoveDown, moveDisabled }) {
   const { showConfirm } = usePopup();
+  const { currency: storeCurrency } = useMoney();
   const [zone, setZone]               = useState(initZone);
   const [methods, setMethods]         = useState([]);
   const [hasLoaded, setHasLoaded]     = useState(false);
@@ -735,7 +741,7 @@ function ZoneCard({ zone: initZone, onDelete, onUpdate, onDuplicate, onMethodsCh
                   </thead>
                   <tbody>
                     {methods.map(m => {
-                      const cost = methodCostText(m);
+                      const cost = methodCostText(m, storeCurrency);
                       const onlyWhen = (m.conditions ?? []).map(conditionText).filter(Boolean);
                       return (
                         <tr key={m._id}>
@@ -875,18 +881,18 @@ function Toggle({ on, onChange, disabled, label }) {
 // ─── Main Shipping Settings Page ──────────────────────────────────────────────
 // ─── "What customers pay for shipping" and "Test an address" ──────────────────
 /** One method in plain words: "Express: $25.00, plus $2.00 for each item after the first (only when …)". */
-function methodSentence(m) {
+function methodSentence(m, currency) {
   const st = m.settings || {};
   let price;
   if (m.provider === "FREE_SHIPPING") {
     price = Number(st.minimumOrderAmount) > 0
-      ? `free on orders of ${money(st.minimumOrderAmount)} or more, otherwise ${money(st.fallbackCost || 0)}`
+      ? `free on orders of ${money(st.minimumOrderAmount, currency)} or more, otherwise ${money(st.fallbackCost || 0, currency)}`
       : "free";
   } else if (m.provider === "LOCAL_PICKUP") {
-    price = Number(st.cost) > 0 ? `pickup, ${money(st.cost)}` : "pickup, free";
+    price = Number(st.cost) > 0 ? `pickup, ${money(st.cost, currency)}` : "pickup, free";
   } else {
-    price = Number(st.cost) > 0 ? money(st.cost) : "free";
-    if (Number(st.perItemCost) > 0) price += `, plus ${money(st.perItemCost)} for each item after the first`;
+    price = Number(st.cost) > 0 ? money(st.cost, currency) : "free";
+    if (Number(st.perItemCost) > 0) price += `, plus ${money(st.perItemCost, currency)} for each item after the first`;
   }
   const conds = (m.conditions || []).map(conditionText).filter(Boolean);
   return `${m.name}: ${price}${conds.length ? ` (only when ${conds.join(" and ")})` : ""}`;
@@ -903,6 +909,7 @@ function SummaryBox({ title, children }) {
 
 /** The whole setup in sentences, top-down the way checkout reads it. */
 function ShippingSummary({ shippingEnabled, zones, methodsByZone }) {
+  const { currency: storeCurrency, price: storePrice } = useMoney();
   const active = zones.filter(z => z.status !== "Inactive");
   const catchAll = active.find(z => z.isCatchAll);
   return (
@@ -928,7 +935,7 @@ function ShippingSummary({ shippingEnabled, zones, methodsByZone }) {
                     ) : ms.length === 0 ? (
                       <div style={{ color: "#b32d2e" }}>No active shipping method: customers here cannot finish checkout.</div>
                     ) : (
-                      <ul style={{ margin: "2px 0 0", paddingLeft: 16, listStyle: "disc" }}>{ms.map(m => <li key={m._id}>{methodSentence(m)}</li>)}</ul>
+                      <ul style={{ margin: "2px 0 0", paddingLeft: 16, listStyle: "disc" }}>{ms.map(m => <li key={m._id}>{methodSentence(m, storeCurrency)}</li>)}</ul>
                     )}
                   </li>
                 );
@@ -943,8 +950,8 @@ function ShippingSummary({ shippingEnabled, zones, methodsByZone }) {
       <p className="wp-strong" style={{ margin: "8px 0 4px" }}>Other things that change the shipping price</p>
       <ul style={{ margin: 0, paddingLeft: 16, listStyle: "disc" }}>
         <li>A promotion with a free-shipping action makes shipping free for the orders it applies to (<Link href="/admin/promotions" className="wp-link">Promotions</Link>).</li>
-        <li>The order subtotal used for rules such as &ldquo;free over $100&rdquo; is after coupon and affiliate discounts.</li>
-        <li>An order whose total is already $0 after discounts ships free.</li>
+        <li>The order subtotal used for rules such as &ldquo;free over {storePrice(100)}&rdquo; is after coupon and affiliate discounts.</li>
+        <li>An order whose total is already {storePrice(0)} after discounts ships free.</li>
       </ul>
     </SummaryBox>
   );
@@ -952,6 +959,7 @@ function ShippingSummary({ shippingEnabled, zones, methodsByZone }) {
 
 /** Asks the checkout's own rate calculator what a given address and cart would be offered. */
 function ShippingTester() {
+  const { currency: storeCurrency, symbol } = useMoney();
   const [f, setF] = useState({ country: "US", state: "", zip: "", subtotal: "100", quantity: "1" });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -991,7 +999,7 @@ function ShippingTester() {
         </label>
         <label><span className={l}>State</span><input value={f.state} onChange={setField("state")} placeholder="e.g. CA" className="wp-input wp-full" /></label>
         <label><span className={l}>Postcode</span><input value={f.zip} onChange={setField("zip")} placeholder="e.g. 90210" className="wp-input wp-full" /></label>
-        <label><span className={l}>Subtotal ($)</span><input type="number" min="0" step="0.01" value={f.subtotal} onChange={setField("subtotal")} className="wp-input wp-full" /></label>
+        <label><span className={l}>Subtotal ({symbol.trim()})</span><input type="number" min="0" step="0.01" value={f.subtotal} onChange={setField("subtotal")} className="wp-input wp-full" /></label>
         <label><span className={l}>Items</span><input type="number" min="1" step="1" value={f.quantity} onChange={setField("quantity")} className="wp-input wp-full" /></label>
         <button type="submit" disabled={busy} className="wp-btn col-span-2 sm:col-span-1">{busy ? "Checking…" : "Show rates"}</button>
       </form>
@@ -1009,7 +1017,7 @@ function ShippingTester() {
                 <Notice type="warning">This zone has no shipping method this cart qualifies for, so the customer cannot place the order.</Notice>
               ) : (
                 <ul style={{ margin: 0, paddingLeft: 16, listStyle: "disc" }}>
-                  {result.rates.map(rt => <li key={rt.methodId}>{rt.methodName}: <strong>{Number(rt.cost) === 0 ? "Free" : money(rt.cost)}</strong></li>)}
+                  {result.rates.map(rt => <li key={rt.methodId}>{rt.methodName}: <strong>{Number(rt.cost) === 0 ? "Free" : money(rt.cost, storeCurrency)}</strong></li>)}
                 </ul>
               )}
             </>

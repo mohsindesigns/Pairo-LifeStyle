@@ -9,6 +9,8 @@ import { hashFingerprint } from "@/lib/couponValidator";
 import { resolveCartDiscounts, customerKeyFor, orderPromoCodeFor } from "@/lib/cartDiscounts";
 import { skippedOfferMessage, codeUnavailableMessage } from "@/lib/discountStacking";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+import { formatPrice } from "@/lib/money";
 import { shippingService } from "@/services/shipping/ShippingService";
 
 const withSession = (query, mongoSession) => mongoSession ? query.session(mongoSession) : query;
@@ -58,6 +60,7 @@ export function getMissingAttributeError(item, product) {
 // inherit an arbitrarily low number. Resolves per-variant pricing (not just the
 // base product price) since a variant can legitimately cost more or less.
 async function resolveAuthoritativeSubtotal({ items, mongoSession }) {
+  const currency = await getStoreCurrency();
   const productIds = items.map(item => item.id || item._id).filter(Boolean);
   const dbProducts = await withSession(Product.find({ _id: { $in: productIds } }).select("name price variantCombinations attributes corporateGifting"), mongoSession);
   const productById = new Map(dbProducts.map(p => [p._id.toString(), p]));
@@ -70,7 +73,7 @@ async function resolveAuthoritativeSubtotal({ items, mongoSession }) {
     if (!product) {
       throw new Error(`"${String(item?.name || "An item").slice(0, 60)}" is no longer available. Please remove it from your cart and try again.`);
     }
-    const price = resolveAuthoritativePrice(product, item);
+    const price = resolveAuthoritativePrice(product, item, currency);
     if (!Number.isFinite(price) || price < 0) {
       throw new Error(`"${product.name}" cannot be purchased right now.`);
     }
@@ -97,7 +100,7 @@ export async function resolveAuthoritativeShippingCost({ shippingAddress, shippi
     // computeAuthoritativeCheckout), so reaching here with one of them while real rates exist means the client's idea
     // of the order no longer matches the server's. It must never be honoured as free shipping.
     if (shippingSnapshot?.methodId === 'free-order') {
-      throw new Error("Your order total has changed and is no longer $0. Please review your order and choose a shipping method.");
+      throw new Error(`Your order total has changed and is no longer ${formatPrice(0, await getStoreCurrency())}. Please review your order and choose a shipping method.`);
     }
     throw new Error("Selected shipping method is no longer available for this address. Please refresh and choose a shipping method again.");
   }

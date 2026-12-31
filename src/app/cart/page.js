@@ -2,7 +2,8 @@
 
 import { useCart, getCartItemKey } from "@/context/CartContext";
 import { cartColorHex } from "@/lib/cartColor";
-import { formatMoney } from "@/lib/money";
+import { localeAmount } from "@/lib/displayPricing";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { useShippingEstimate, shippingRowText, amountToFreeShipping } from "@/lib/useShippingEstimate";
 import { useSiteData } from "@/context/SiteContext";
 import Image from "next/image";
@@ -20,6 +21,7 @@ import { useBagShippingRates, BagShipping } from "./CartShipping";
 export default function CartPage() {
   const siteData = useSiteData();
   const shippingEstimate = useShippingEstimate();
+  const { currency, price } = useMoney();
   const { 
     cartItems, 
     updateQuantity, 
@@ -343,13 +345,13 @@ export default function CartPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center text-[12px] font-bold uppercase tracking-wider">
                 <span className="text-black/80">Subtotal</span>
-                <span className="text-black font-mono">${(cartSubtotal || 0).toLocaleString()}</span>
+                <span className="text-black font-mono">{localeAmount(cartSubtotal || 0, currency)}</span>
               </div>
               
               {discountLines.map((row) => (
                 <div key={row.key} className="flex justify-between items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-black" style={row.isSitewide ? { color: saleTone.text } : undefined}>
                   <span>{row.label}</span>
-                  <span className="font-mono whitespace-nowrap">{"\u2212"}${formatMoney(row.amount)}</span>
+                  <span className="font-mono whitespace-nowrap">{"\u2212"}{price(row.amount)}</span>
                 </div>
               ))}
               
@@ -359,8 +361,8 @@ export default function CartPage() {
                   {shippingOff || preShipping === 0 || bagShipping.status === "free"
                     ? "Free"
                     : chosenRate
-                      ? (bagShippingCost === 0 ? "Free" : <span className="font-mono">${formatMoney(bagShippingCost)}</span>)
-                      : shippingRowText(shippingEstimate, preShipping)}
+                      ? (bagShippingCost === 0 ? "Free" : <span className="font-mono">{price(bagShippingCost)}</span>)
+                      : shippingRowText(shippingEstimate, preShipping, currency)}
                 </span>
               </div>
               {!shippingOff && preShipping > 0 && (
@@ -369,7 +371,7 @@ export default function CartPage() {
               {siteData?.commerce?.shippingEnabled !== false && freeShipLeft !== null && (
                 <div>
                   <p className="text-[11px] font-semibold text-black/60 normal-case tracking-normal">
-                    Add ${formatMoney(freeShipLeft)} more for free shipping
+                    Add {price(freeShipLeft)} more for free shipping
                   </p>
                   <div className="mt-1.5 h-[3px] w-full rounded-full bg-black/[0.06] overflow-hidden">
                     <div
@@ -387,7 +389,7 @@ export default function CartPage() {
               <div className="pt-4 border-t border-neutral-200 flex justify-between items-end">
                 <span className="text-xs font-bold uppercase tracking-wider text-black">Estimated Total</span>
                 <span className="text-2xl font-black text-black font-mono">
-                  ${(preShipping + bagShippingCost).toLocaleString()}
+                  {localeAmount(preShipping + bagShippingCost, currency)}
                 </span>
               </div>
             </div>

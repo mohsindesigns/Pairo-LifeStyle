@@ -1,3 +1,5 @@
+import { normalizeCurrency } from "./money";
+
 /**
  * Resolves the real, DB-authoritative price/compareAtPrice for a cart line item,
  * accounting for variant-specific pricing (product.variantCombinations) rather
@@ -31,6 +33,14 @@ export function resolveVariantForItem(product, item) {
 // amount, so a forged surcharge value can't be used to discount the item.
 export const MADE_TO_MEASURE_SURCHARGE = 25;
 
+// The same surcharge in each store currency (pairolifestyle.com is USD, pairo.pk is PKR). An unknown currency uses
+// the USD amount. Pass the store currency (getStoreCurrency() on the server, useStoreCurrency() in the browser).
+export const MADE_TO_MEASURE_SURCHARGES = { USD: 25, PKR: 7000 };
+
+export function madeToMeasureSurcharge(currency) {
+  return MADE_TO_MEASURE_SURCHARGES[normalizeCurrency(currency)] ?? MADE_TO_MEASURE_SURCHARGE;
+}
+
 // Sums the price delta of this item's Corporate Gifting selections, resolved against the
 // product's own catalog of configurable items — never trusting a client-supplied priceDelta —
 // so a forged request can't under/over-price a selection. Deactivated or unknown items are
@@ -48,10 +58,11 @@ export function resolveCorporateGiftingSurcharge(product, item) {
   }, 0);
 }
 
-export function resolveAuthoritativePrice(product, item) {
+// `currency` is the store currency; it only picks the Made to Measure surcharge (USD when left out).
+export function resolveAuthoritativePrice(product, item, currency = "USD") {
   const variant = resolveVariantForItem(product, item);
   const basePrice = (variant?.price !== undefined && variant?.price !== null) ? variant.price : product.price;
-  const m2mPrice = item?.madeToMeasure?.enabled ? basePrice + MADE_TO_MEASURE_SURCHARGE : basePrice;
+  const m2mPrice = item?.madeToMeasure?.enabled ? basePrice + madeToMeasureSurcharge(currency) : basePrice;
   return m2mPrice + resolveCorporateGiftingSurcharge(product, item);
 }
 

@@ -10,6 +10,7 @@ import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import VisitorJourneyDrawer from "@/components/admin/VisitorJourneyDrawer";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { CartsNavTabs } from "@/components/admin/cart-reminders/parts";
 import SendReminderDialog from "@/components/admin/cart-reminders/SendReminderDialog";
 import { can } from "@/lib/rbac";
@@ -166,6 +167,7 @@ function CheckoutAttempts({ errors }) {
 
 export default function AbandonedCartsPage() {
   const { showConfirm } = usePopup();
+  const storeCurrency = useStoreCurrency();
   const { data: session } = useSession();
   const canSend = can(session?.user, "orders.update") || can(session?.user, "orders.edit");
   const [items, setItems] = useState([]);
@@ -530,7 +532,7 @@ export default function AbandonedCartsPage() {
                   const isOpen = expanded === item._id;
                   const toggleOpen = () => setExpanded(isOpen ? null : item._id);
                   const count = (item.items || []).reduce((n, it) => n + (Number(it.quantity) || 1), 0);
-                  const amount = formatMoney(item.cartTotal || item.cartSubtotal || 0);
+                  const amount = formatMoney(item.cartTotal || item.cartSubtotal || 0, storeCurrency);
                   const selected = selectedIds.includes(item._id);
                   const location = [item.shippingAddress?.city, item.shippingAddress?.state, item.shippingAddress?.country].filter(Boolean).join(", ");
                   const remindersSent = (item.reminders || []).filter((r) => r.status === "sent").length + (item.recoveryEmail?.sent ? 1 : 0) + (item.reminderEmail?.sent ? 1 : 0);
@@ -687,7 +689,7 @@ export default function AbandonedCartsPage() {
                                           </span>
                                         )}
                                         <span style={{ minWidth: 0, wordBreak: "break-word" }}>
-                                          {it.name} × {it.quantity} — <span className="wp-strong">{formatMoney((it.price || 0) * (it.quantity || 1))}</span>
+                                          {it.name} × {it.quantity} — <span className="wp-strong">{formatMoney((it.price || 0) * (it.quantity || 1), storeCurrency)}</span>
                                         </span>
                                       </li>
                                     ))}

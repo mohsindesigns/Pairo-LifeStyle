@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FileDown, FileSpreadsheet, Target } from "lucide-react";
 import RequirePermission from "@/components/admin/RequirePermission";
-import { Page, PageHeader, Postbox, Notice, Skeleton } from "@/components/admin/ui";
+import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import DatePicker from "@/components/ui/DatePicker";
 import { REPORT_RANGES } from "@/lib/salesReport";
-import { periodText, monthText, dayText, formatReportMoney, pctText, changeText, reportFileName } from "@/lib/salesReportText";
+import { periodText, monthText, dayText, pctText, changeText, reportFileName } from "@/lib/salesReportText";
 
 // Analytics › Sales Report: sales by place, product, category and payment method for a period, with the
 // monthly sales target. The same report downloads as PDF and Excel (/api/admin/reports/sales).
@@ -86,7 +87,9 @@ function SalesReport() {
   }, []);
 
   const d = state.data;
-  const money = (v, decimals = 2) => formatReportMoney(v, d?.currency || "USD", decimals);
+  // The report's currency (the store currency), e.g. "$1,234.50" / "Rs 39,200".
+  const storeCurrency = useStoreCurrency();
+  const money = (v, decimals = 2) => formatMoney(Number(v) || 0, d?.currency || storeCurrency, { decimals });
 
   const pickRange = (key) => {
     if (key === "custom") {

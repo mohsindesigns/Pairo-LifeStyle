@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Trash2, GripVertical, ChevronDown } from 'lucide-react';
 import { childRulePath, joinPath } from '../promotionEditorUtils';
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 
 // Each condition field maps to ONE sensible comparison automatically, so admins never
@@ -82,6 +83,7 @@ function MultiSelect({ options, selected, onChange, placeholder }) {
 
 export default function ConditionRow({ rule, path, index, onUpdate, onRemove, catalogData }) {
   const { products = [], categories = [], collections = [] } = catalogData || {};
+  const { currency, symbol } = useMoney();
   const base = childRulePath(path, index);
   const config = FIELD_CONFIG[rule.field] || FIELD_CONFIG.subtotal;
   const isKnownField = Object.prototype.hasOwnProperty.call(FIELD_CONFIG, rule.field);
@@ -121,15 +123,15 @@ export default function ConditionRow({ rule, path, index, onUpdate, onRemove, ca
       case 'money':
         return (
           <div className="flex items-center min-w-0 gap-1" style={{ flex: '1 1 200px' }}>
-            <span className="wp-muted" aria-hidden="true">$</span>
+            <span className="wp-muted" aria-hidden="true">{symbol.trim()}</span>
             <input
               type="number"
               min="0"
               step="0.01"
               value={rule.value ?? ''}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="0.00"
-              aria-label={`${config.label} in dollars`}
+              placeholder={currency === "USD" ? "0.00" : "0"}
+              aria-label={currency === "USD" ? `${config.label} in dollars` : `${config.label} in ${currency}`}
               className="wp-input min-w-0 flex-1"
             />
           </div>

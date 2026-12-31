@@ -1,11 +1,15 @@
 // Pure helpers for the admin refund route (no DB / Stripe access, unit-tested in
 // src/__tests__/admin-order-refund-helpers.test.js).
 
+import { formatPriceFixed, isWholeCurrency } from "@/lib/money";
+
 export const toCents = (amount) => Math.round((Number(amount) || 0) * 100);
 
-// "$12.50", "€12.50", "PKR 1,200.00"… in the order's own currency.
+// "$12.50", "€12.50", "Rs 1,200"… in the order's own currency.
 export function formatRefundAmount(amount, currency = "USD") {
   const code = typeof currency === "string" && currency.trim() ? currency.trim().toUpperCase() : "USD";
+  // Whole-number currencies (PKR) read like the rest of the store: "Rs 1,200".
+  if (isWholeCurrency(code)) return formatPriceFixed(amount, code);
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",

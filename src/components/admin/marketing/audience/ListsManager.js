@@ -5,10 +5,12 @@ import Link from "next/link";
 import { Button, ConfirmDialog, DataTable, EmptyState, Field, ListViews, Modal, Notice, PageHeader, api, formatNumber, toast } from "@/components/admin/marketing/ui";
 import SegmentEditor, { ColorPicker } from "./SegmentEditor";
 import { describeCondition } from "./SegmentRuleBuilder";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { LIST_COLORS } from "./constants";
 import { usePerms } from "./shared";
 
 function RuleSummary({ rules, lists }) {
+  const storeCurrency = useStoreCurrency();
   const conds = rules?.conditions || [];
   if (!conds.length) return <span className="mka-list-desc">Everyone</span>;
   return (
@@ -16,7 +18,7 @@ function RuleSummary({ rules, lists }) {
       {conds.slice(0, 4).map((c, i) => (
         <span key={i} style={{ display: "contents" }}>
           {i > 0 && <span className="mka-rulejoin">{rules.match === "any" ? "or" : "and"}</span>}
-          <span className="mka-rulepill">{describeCondition(c, lists)}</span>
+          <span className="mka-rulepill">{describeCondition(c, lists, storeCurrency)}</span>
         </span>
       ))}
       {conds.length > 4 && <span className="mka-rulejoin">+{conds.length - 4} more</span>}

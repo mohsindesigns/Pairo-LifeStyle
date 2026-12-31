@@ -10,6 +10,7 @@ import ProductSelector from "@/components/admin/discounts/ProductSelector";
 import CategorySelector from "@/components/admin/discounts/CategorySelector";
 import CouponViewModal from "@/components/admin/discounts/CouponViewModal";
 import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { paginate } from "@/lib/admin-products-utils";
 import { deriveCustomerEmailsString, buildDuplicatePayload, isValidUsageLimitInput } from "@/components/admin/discounts/couponUtils";
 import ThemedSelect from "@/components/ui/ThemedSelect";
@@ -103,6 +104,9 @@ function ShareCouponModal({ discount, onClose }) {
 }
 
 function CouponsContent() {
+  // Coupon amounts are in the store currency ("$" / "Rs").
+  const { currency: storeCurrency, symbol, price } = useMoney();
+  const sym = symbol.trim();
   const searchParams = useSearchParams();
   const router = useRouter();
   const { showConfirm } = usePopup();
@@ -723,7 +727,7 @@ function CouponsContent() {
 
                     <div className="wp-frow">
                       <label htmlFor="coupon-amount" className="wp-flabel">
-                        Coupon amount ({formData.type === "percentage" ? "%" : "$"}) <span style={{ color: "#b32d2e" }} aria-hidden="true">*</span>
+                        Coupon amount ({formData.type === "percentage" ? "%" : sym}) <span style={{ color: "#b32d2e" }} aria-hidden="true">*</span>
                       </label>
                       <input
                         id="coupon-amount"
@@ -741,7 +745,7 @@ function CouponsContent() {
 
                     {formData.type === "percentage" && (
                       <div className="wp-frow">
-                        <label htmlFor="coupon-max-cap" className="wp-flabel">Max discount cap ($)</label>
+                        <label htmlFor="coupon-max-cap" className="wp-flabel">Max discount cap ({sym})</label>
                         <input
                           id="coupon-max-cap"
                           type="number"
@@ -752,7 +756,7 @@ function CouponsContent() {
                           value={formData.maxDiscountAmount}
                           onChange={(e) => setFormData({...formData, maxDiscountAmount: e.target.value})}
                         />
-                        <span className="wp-hint">Caps percentage discounts (e.g. 20% off, up to $50 max).</span>
+                        <span className="wp-hint">Caps percentage discounts (e.g. 20% off, up to {price(50)} max).</span>
                       </div>
                     )}
 
@@ -834,7 +838,7 @@ function CouponsContent() {
                     className={`wp-vtabs-panel ${couponTab === "restriction" ? "" : "hidden"}`}
                   >
                     <div className="wp-frow">
-                      <label htmlFor="coupon-min-spend" className="wp-flabel">Minimum spend ($)</label>
+                      <label htmlFor="coupon-min-spend" className="wp-flabel">Minimum spend ({sym})</label>
                       <input
                         id="coupon-min-spend"
                         type="number"
@@ -1234,7 +1238,7 @@ function CouponsContent() {
                 const cStatus = getCouponStatus(d);
                 const prodCount = Array.isArray(d.specificProducts) ? d.specificProducts.length : 0;
                 const catCount = Array.isArray(d.specificCategories) ? d.specificCategories.length : 0;
-                const amountLabel = d.type === 'percentage' ? `${d.value}%` : formatMoney(Number(d.value || 0));
+                const amountLabel = d.type === 'percentage' ? `${d.value}%` : formatMoney(Number(d.value || 0), storeCurrency);
 
                 if (isQuickEditing) {
                   return (
@@ -1281,7 +1285,7 @@ function CouponsContent() {
                               />
                             </div>
                             <div className="wp-field">
-                              <label htmlFor="qe-coupon-min" className="wp-label">Min spend ($)</label>
+                              <label htmlFor="qe-coupon-min" className="wp-label">Min spend ({sym})</label>
                               <input
                                 id="qe-coupon-min"
                                 type="number"
@@ -1456,7 +1460,7 @@ function CouponsContent() {
                     </td>
 
                     <td className="wp-hide-sm">
-                      {formatMoney(Number(d.minPurchase || 0))}
+                      {formatMoney(Number(d.minPurchase || 0), storeCurrency)}
                     </td>
                     <td className="wp-hide-sm">
                       {d.usageCount || 0} / {d.usageLimit || "∞"}

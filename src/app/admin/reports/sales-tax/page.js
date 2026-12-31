@@ -4,11 +4,14 @@ import { Fragment, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FileDown, FileSpreadsheet } from "lucide-react";
 import RequirePermission from "@/components/admin/RequirePermission";
-import { Page, PageHeader, Postbox, Notice, Skeleton } from "@/components/admin/ui";
+import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney } from "@/components/admin/ui";
 import DatePicker from "@/components/ui/DatePicker";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { PERIODS, RULE_TESTS } from "@/lib/salesTax";
-import { formatReportMoney, dayText } from "@/lib/salesReportText";
+import { dayText } from "@/lib/salesReportText";
+
+// A threshold amount (US state law, always USD): "$100,000".
+const usdThreshold = (v) => formatMoney(Number(v) || 0, "USD", { decimals: 0 });
 
 // Analytics › Sales Tax Thresholds: every US state's sales against the amount / number of sales after which the
 // store must register and collect that state's sales tax. Same data as PDF and Excel (/api/admin/reports/sales-tax).
@@ -48,7 +51,9 @@ function SalesTax() {
   }, []);
 
   const d = state.data;
-  const money = (v, decimals = 0) => formatReportMoney(v, d?.currency || "USD", decimals);
+  // Sales in the report's currency. The thresholds themselves are US state law amounts and stay in USD ("$100,000",
+  // thresholdText from the server; the "Sales amount ($)" input below), whatever the store currency is.
+  const money = (v, decimals = 0) => formatMoney(Number(v) || 0, d?.currency || "USD", { decimals });
 
   const save = async (body, okText) => {
     const res = await fetch("/api/admin/reports/sales-tax", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -186,7 +191,7 @@ function SalesTax() {
                             </span>
                             {s.status !== "over" && s.status !== "registered" && (s.remaining !== null || s.salesLeft !== null) && (
                               <span className="wp-muted wp-small">
-                                {[s.remaining !== null ? `${money(s.remaining)} left` : "", s.salesLeft !== null ? `${s.salesLeft} sales left` : ""].filter(Boolean).join(s.rule?.rule === "and" ? " and " : " or ")}
+                                {[s.remaining !== null ? `${usdThreshold(s.remaining)} left` : "", s.salesLeft !== null ? `${s.salesLeft} sales left` : ""].filter(Boolean).join(s.rule?.rule === "and" ? " and " : " or ")}
                               </span>
                             )}
                           </>
@@ -286,7 +291,7 @@ function StateEditor({ s, money, canEdit, onSave }) {
               <button type="button" className="wp-btn" disabled={!!busy} onClick={() => run("reset", { state: s.code, rule: null }, `${s.name} uses the built-in rule again`)}>Use built-in rule</button>
             )}
           </div>
-          {s.custom && s.defaultRule && <span className="wp-muted wp-small">Built-in: {s.defaultRule.amount ? money(s.defaultRule.amount) : ""}{s.defaultRule.transactions ? ` ${s.defaultRule.rule === "and" ? "and" : "or"} ${s.defaultRule.transactions} sales` : ""}, {PERIODS[s.defaultRule.period].label.toLowerCase()}</span>}
+          {s.custom && s.defaultRule && <span className="wp-muted wp-small">Built-in: {s.defaultRule.amount ? usdThreshold(s.defaultRule.amount) : ""}{s.defaultRule.transactions ? ` ${s.defaultRule.rule === "and" ? "and" : "or"} ${s.defaultRule.transactions} sales` : ""}, {PERIODS[s.defaultRule.period].label.toLowerCase()}</span>}
         </form>
       )}
 

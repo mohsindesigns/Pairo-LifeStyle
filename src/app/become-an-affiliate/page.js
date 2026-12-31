@@ -1,4 +1,7 @@
 import dbConnect from "@/lib/db";
+import AffiliateSettings from "@/models/AffiliateSettings";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+import { typedAmount } from "@/lib/displayPricing";
 import BecomeAffiliateClient from "@/components/affiliate/BecomeAffiliateClient";
 import Link from "next/link";
 import { Shield, Target, Award, ArrowLeft, ArrowUpRight } from "lucide-react";
@@ -12,11 +15,16 @@ export const metadata = {
 };
 
 export default async function BecomeAnAffiliatePage() {
+  // The payout minimum the payouts API enforces (AffiliateSettings.minimumPayoutAmount, 50 when unset), in the store currency.
+  let minPayout = 50;
   try {
     await dbConnect();
+    const settings = await AffiliateSettings.findOne().select("minimumPayoutAmount").lean();
+    minPayout = settings?.minimumPayoutAmount || 50;
   } catch (e) {
     // Graceful fallback during build
   }
+  const currency = await getStoreCurrency();
   
   return (
     <div className="bg-[#FAF9F6] min-h-screen text-black font-sans py-16">
@@ -85,7 +93,7 @@ export default async function BecomeAnAffiliatePage() {
             <div className="space-y-6 text-xs text-neutral-500 font-light leading-relaxed">
               <div>
                 <strong className="text-black font-semibold block mb-1">How are payouts processed?</strong>
-                We clear verified balances via bank routing transfer (IBAN/Swift) or PayPal once earnings meet the $50 minimum threshold.
+                We clear verified balances via bank routing transfer (IBAN/Swift) or PayPal once earnings meet the {typedAmount(minPayout, currency)} minimum threshold.
               </div>
               <div>
                 <strong className="text-black font-semibold block mb-1">When are commissions approved?</strong>

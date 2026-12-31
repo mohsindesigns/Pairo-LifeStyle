@@ -16,6 +16,7 @@ import Blog from "@/models/Blog";
 import SiteConfig from "@/models/SiteConfig";
 import EmailTemplate from "@/models/EmailTemplate";
 import { getMarketingSettings } from "./settings";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import { marketingBaseUrl } from "./tokens";
 import { getProductUrl } from "@/lib/routes";
 import { buildEmail, dataRequests, formatPrice } from "@/components/admin/marketing/builder/email-html";
@@ -39,8 +40,8 @@ function firstRealImage(p) {
   return list[0] || "";
 }
 
-/** Product document -> the card data the renderer needs. */
-export function productCard(p) {
+/** Product document -> the card data the renderer needs. Prices are shown in `currency` (the store currency). */
+export function productCard(p, currency = "USD") {
   const variantPrices = (Array.isArray(p.variantCombinations) ? p.variantCombinations : [])
     .map((v) => Number(v?.price))
     .filter((n) => Number.isFinite(n) && n > 0);
@@ -60,7 +61,7 @@ export function productCard(p) {
     image: firstRealImage(p),
     price,
     compareAtPrice: compare,
-    priceLabel: price != null ? `${from ? "From " : ""}${formatPrice(price)}` : "",
+    priceLabel: price != null ? `${from ? "From " : ""}${formatPrice(price, currency)}` : "",
     url: getProductUrl(p),
   };
 }
@@ -75,6 +76,8 @@ function excerptOf(post) {
 }
 
 async function resolveProducts(props) {
+  const currency = await getStoreCurrency();
+  const card = (p) => productCard(p, currency);
   const source = ["manual", "newest", "featured"].includes(props.source) ? props.source : "manual";
   const count = clampInt(props.count, 1, 12, 4);
   if (source === "manual") {
@@ -82,21 +85,21 @@ async function resolveProducts(props) {
     if (!ids.length) return [];
     const docs = await Product.find({ _id: { $in: ids }, ...PUBLISHED }).select(PRODUCT_FIELDS).lean();
     const byId = new Map(docs.map((d) => [String(d._id), d]));
-    return ids.map((id) => byId.get(id)).filter(Boolean).map(productCard);
+    return ids.map((id) => byId.get(id)).filter(Boolean).map(card);
   }
   if (source === "featured") {
     const featured = await Product.find({ ...PUBLISHED, isFeatured: true }).select(PRODUCT_FIELDS).sort({ updatedAt: -1 }).limit(count).lean();
-    if (featured.length >= count) return featured.map(productCard);
+    if (featured.length >= count) return featured.map(card);
     // Not enough featured products: top up with the newest ones so the block is never half empty.
     const more = await Product.find({ ...PUBLISHED, _id: { $nin: featured.map((d) => d._id) } })
       .select(PRODUCT_FIELDS)
       .sort({ createdAt: -1 })
       .limit(count - featured.length)
       .lean();
-    return [...featured, ...more].map(productCard);
+    return [...featured, ...more].map(card);
   }
   const newest = await Product.find(PUBLISHED).select(PRODUCT_FIELDS).sort({ createdAt: -1 }).limit(count).lean();
-  return newest.map(productCard);
+  return newest.map(card);
 }
 
 async function resolveBlog(props) {
@@ -186,6 +189,7 @@ export async function renderEmail({ blocks, design, subject = "", preheader = ""
     preview,
     baseUrl: baseUrl || emailBaseUrl(),
     mergePreview,
+    currency: await getStoreCurrency(),
   });
 }
 

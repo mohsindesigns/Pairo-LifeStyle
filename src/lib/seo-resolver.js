@@ -17,6 +17,16 @@ async function structuredDataPrice(product) {
   return guaranteedPrice(product, pricing) || 0;
 }
 
+// The store currency for priceCurrency (USD on pairolifestyle.com, PKR on pairo.pk).
+async function structuredDataCurrency() {
+  try {
+    const { getStoreCurrency } = await import("./storeCurrency-server");
+    return await getStoreCurrency();
+  } catch {
+    return "USD";
+  }
+}
+
 const DEFAULT_SITE_TITLE = "Pairo | Premium Handcrafted Shearling Jackets";
 const DEFAULT_SITE_DESC = "Experience the ultimate warmth and luxury with Pairo's handcrafted shearling jackets.";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://pairolifestyle.com";
@@ -329,7 +339,7 @@ export async function resolveSEOMetadata(options = {}) {
         "url": prodUrl,
         "offers": {
           "@type": "Offer",
-          "priceCurrency": "USD",
+          "priceCurrency": await structuredDataCurrency(),
           "price": await structuredDataPrice(entity),
           "availability": !isSoldOut(entity) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
         }
@@ -544,6 +554,7 @@ export async function resolveSEOMetadata(options = {}) {
       }
 
       const prices = await Promise.all(collectionProducts.map(structuredDataPrice));
+      const priceCurrency = await structuredDataCurrency();
       const itemListSchema = {
         "@type": "ItemList",
         "@id": `${catUrl}/#itemlist`,
@@ -559,7 +570,7 @@ export async function resolveSEOMetadata(options = {}) {
             "offers": {
               "@type": "Offer",
               "price": prices[idx] || 0,
-              "priceCurrency": "USD",
+              "priceCurrency": priceCurrency,
               "availability": !isSoldOut(prod) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
             }
           }

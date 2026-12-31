@@ -18,6 +18,7 @@ import {
   normalizeDesign,
   dataSignature,
 } from "./blocks";
+import { formatPrice as formatStorePrice, normalizeCurrency } from "@/lib/money";
 
 export const EMAIL_WIDTH = 600;
 const PAD = 40; // side padding inside the card
@@ -239,9 +240,11 @@ export function htmlToText(html) {
 // ── Shared pieces ───────────────────────────────────────────────────────────────────────────
 
 const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-export function formatPrice(n) {
+/** A product price in the store currency: "$199.00" (USD, as before) / "Rs 39,200". */
+export function formatPrice(n, currency = "USD") {
   const v = Number(n);
-  return Number.isFinite(v) ? USD.format(v) : "";
+  if (!Number.isFinite(v)) return "";
+  return normalizeCurrency(currency) === "USD" ? USD.format(v) : formatStorePrice(v, currency);
 }
 
 function alignOf(v, fallback = "left") {
@@ -476,7 +479,7 @@ function renderProducts(p, ctx, block) {
     const href = absoluteUrl(it.url, ctx.base) || ctx.base + "/shop";
     const photo = imageUrl(it.image, ctx.base);
     const name = escapeHtml(it.name);
-    const compare = Number(it.compareAtPrice) > Number(it.price) ? ` <span class="eb-muted" style="color:${BRAND.muted};font-weight:400;text-decoration:line-through;">${escapeHtml(formatPrice(it.compareAtPrice))}</span>` : "";
+    const compare = Number(it.compareAtPrice) > Number(it.price) ? ` <span class="eb-muted" style="color:${BRAND.muted};font-weight:400;text-decoration:line-through;">${escapeHtml(formatPrice(it.compareAtPrice, ctx.currency))}</span>` : "";
     const price = p.showPrice !== false && it.priceLabel
       ? `<p class="eb-body" style="margin:0 0 10px;font-family:${ctx.font};font-size:14px;line-height:20px;font-weight:700;color:${BRAND.body};">${escapeHtml(it.priceLabel)}${compare}</p>`
       : "";
@@ -749,6 +752,7 @@ export function applySampleMerge(html, { base, storeName, attr = true, extra } =
  * @param {boolean} o.preview     builder preview: block markers, placeholders, sample merge values
  * @param {string} o.mergePreview "sample" (default in preview) or "raw"
  * @param {string} o.baseUrl      absolute site URL for links and images
+ * @param {string} o.currency     store currency for prices (default USD)
  * @returns {{ html: string, text: string }}
  */
 export function buildEmail(o = {}) {
@@ -765,6 +769,7 @@ export function buildEmail(o = {}) {
     radius: design.radius,
     font: fontStack(design.font),
     storeName: String(settings.fromName || "").trim() || "PAIRO Lifestyle",
+    currency: o.currency || "USD",
     year: new Date().getFullYear(),
     nested: false,
     width: INNER,

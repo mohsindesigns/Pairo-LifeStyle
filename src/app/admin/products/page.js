@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Page, PageHeader, Notice, Skeleton, formatDate, formatMoney, timeAgo } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
+import { currencySymbol } from "@/lib/money";
 import { getProductUrl } from "@/lib/routes";
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
@@ -16,6 +18,7 @@ import CartHistoryDialog from "@/components/admin/products/CartHistoryDialog";
 import { PreviewLink } from "@/components/ui/preview-panel";
 
 export default function AdminProducts() {
+  const storeCurrency = useStoreCurrency();
   const { showConfirm } = usePopup();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -648,7 +651,7 @@ export default function AdminProducts() {
                       {p.sku ? `SKU: ${p.sku} · ` : ""}
                       <span className={stockClass(p)}>{stockLabel(p)}</span>
                       {" · "}
-                      <span className="wp-strong">{formatMoney(p.price)}</span>
+                      <span className="wp-strong">{formatMoney(p.price, storeCurrency)}</span>
                     </div>
                     <div className="wp-row-actions">
                       <span className="is-muted">ID: {String(p._id).slice(-6)}</span>
@@ -679,7 +682,7 @@ export default function AdminProducts() {
                     <span className={stockClass(p)}>{stockLabel(p)}</span>
                   </td>
                   <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
-                    <span className="wp-price"><ins>{formatMoney(p.price)}</ins></span>
+                    <span className="wp-price"><ins>{formatMoney(p.price, storeCurrency)}</ins></span>
                   </td>
                   <td className="wp-hide-sm wp-num" style={{ whiteSpace: "nowrap" }}>
                     {cartStats === null ? (
@@ -768,7 +771,7 @@ export default function AdminProducts() {
               <div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
                   <div className="wp-field">
-                    <label htmlFor="qe-price" className="wp-label">Price ($)</label>
+                    <label htmlFor="qe-price" className="wp-label">Price ({currencySymbol(storeCurrency).trim()})</label>
                     <input id="qe-price" type="number" min="0" step="0.01" inputMode="decimal" required className="wp-input wp-full" value={quickEditData.price} onChange={e => setQuickEditData({...quickEditData, price: e.target.value})} />
                   </div>
                   <div className="wp-field">

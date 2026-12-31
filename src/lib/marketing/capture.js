@@ -6,6 +6,13 @@ import { captureContact, logActivities, normalizeEmail } from "./contacts";
 import { emitMarketingEvent } from "./events";
 import { OPT_IN_TEXT } from "./consent-text";
 import { CONSENT_METHODS, SUPPRESSED_STATUSES } from "./sources";
+import { formatPriceFixed, normalizeCurrency } from "@/lib/money";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+
+/** A cart total in a timeline label: "$207.00" (USD, as before) or "Rs 39,200". `currency` = the store currency. */
+export function cartLabelMoney(amount, currency = "USD") {
+  return normalizeCurrency(currency) === "USD" ? `$${(Number(amount) || 0).toFixed(2)}` : formatPriceFixed(amount, currency);
+}
 
 // Lead capture: turns every place a lead or customer appears on the site (forms, sign-ups,
 // orders, checkouts) into a MarketingContact with the right category. Called from the routes
@@ -232,7 +239,7 @@ export async function captureOrderPlaced(orderOrId, { optIn = false, ip, account
   if (emitEvent) {
     await emitMarketingEvent("order.placed", {
       contact: fresh,
-      order: { refId, number: order.orderNumber, total, at: order.createdAt },
+      order: { refId, number: order.orderNumber, total, currency: order.financials?.currency || "USD", at: order.createdAt },
       isFirstOrder,
     });
   }
@@ -280,7 +287,7 @@ export async function captureAbandonedCart(sessionKey) {
     source: {
       type: "abandoned_cart",
       refId: String(cart._id),
-      label: `Checkout started: ${items.length} item${items.length === 1 ? "" : "s"}, $${total.toFixed(2)}`,
+      label: `Checkout started: ${items.length} item${items.length === 1 ? "" : "s"}, ${cartLabelMoney(total, await getStoreCurrency())}`,
     },
   });
 

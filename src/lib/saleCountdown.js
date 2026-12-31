@@ -5,6 +5,7 @@
 // counts down to the coupon's end date. The bar is shown only while the coupon itself is live (active, not deleted,
 // inside its dates, under its usage limit) and has an end date to count down to.
 import Discount from "@/models/Discount";
+import { currencySymbol, formatPrice, isWholeCurrency, DEFAULT_CURRENCY } from "@/lib/money";
 
 export const COUNTDOWN_TEMPLATES = ["split", "ticker", "minimal"];
 export const COUNTDOWN_PLACEMENTS = ["all", "home", "no-checkout"];
@@ -56,7 +57,7 @@ export function normalizeCountdownInput(input) {
 }
 
 /** The coupon whose countdown banner should show now, or null. Newest-edited wins if several are switched on. */
-export async function getActiveSaleCountdown(now = new Date()) {
+export async function getActiveSaleCountdown(now = new Date(), currency = DEFAULT_CURRENCY) {
   const candidates = await Discount.find({
     "countdown.enabled": true,
     isActive: true,
@@ -74,13 +75,15 @@ export async function getActiveSaleCountdown(now = new Date()) {
     const hours = x.countdown?.showWithinHours || 0;
     return !hours || new Date(x.endDate).getTime() - now.getTime() <= hours * 3600 * 1000;
   });
-  return d ? publicSaleCountdown(d) : null;
+  return d ? publicSaleCountdown(d, currency) : null;
 }
 
 /** What the storefront may see: no usage counts or other internals. */
-export function publicSaleCountdown(d) {
+export function publicSaleCountdown(d, currency = DEFAULT_CURRENCY) {
   const c = d.countdown || {};
-  const off = d.type === "percentage" ? `${d.value}%` : `$${Number(d.value).toFixed(0)}`;
+  // A fixed amount in the store currency: "$20" (USD, as before) / "Rs 5,600".
+  const fixedOff = isWholeCurrency(currency) ? formatPrice(d.value, currency) : `${currencySymbol(currency)}${Number(d.value).toFixed(0)}`;
+  const off = d.type === "percentage" ? `${d.value}%` : fixedOff;
   const saleName = (d.autoApply && d.autoApplyLabel?.trim()) || "Sale";
   return {
     id: String(d._id),

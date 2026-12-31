@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { Card, Field, Notice } from "@/components/admin/marketing/ui";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { normalizeTags } from "@/lib/signupForms/defaults";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 function Radio({ name, checked, onChange, children }) {
   return (
@@ -59,6 +60,7 @@ function TagsInput({ tags, onChange }) {
 }
 
 export default function AfterTab({ form, set, options }) {
+  const { symbol } = useMoney();
   const a = form.afterSignup || {};
   const reward = a.reward || {};
   const personal = reward.personal || {};
@@ -107,7 +109,7 @@ export default function AfterTab({ form, set, options }) {
                   onChange={(e) => set("afterSignup.reward.personal.amount", e.target.value === "" ? "" : Number(e.target.value))}
                 />
                 <span className="mk-seg" role="group" aria-label="Discount type">
-                  {[["percent", "% off"], ["fixed", "$ off"]].map(([id, t]) => (
+                  {[["percent", "% off"], ["fixed", `${symbol.trim()} off`]].map(([id, t]) => (
                     <button key={id} type="button" className="mk-seg-btn" aria-pressed={(personal.type || "percent") === id} onClick={() => set("afterSignup.reward.personal.type", id)}>
                       {t}
                     </button>

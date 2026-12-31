@@ -9,6 +9,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { can } from "@/lib/rbac";
 import { getNextOrderNumber } from "@/lib/checkoutFulfillment";
 import { resolveAuthoritativePrice } from "@/lib/productPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 import pairoEvents from "@/lib/events";
 import { buildOrderListQuery, buildOrderCountsPipeline, emptyOrderCounts } from "./orderListQuery";
 import { scheduleCapture } from "@/lib/marketing/capture-hook";
@@ -137,6 +138,8 @@ export async function POST(req) {
     }
   }
 
+  // New orders are priced in the store currency (Settings > Site) and saved with it.
+  const storeCurrency = await getStoreCurrency();
   const mongoSession = await mongoose.startSession();
   let newOrder = null;
 
@@ -216,7 +219,7 @@ export async function POST(req) {
           tax: 0,
           discountTotal: 0,
           total,
-          currency: "USD",
+          currency: storeCurrency,
         },
         payment: {
           method: "Manual/Gift",

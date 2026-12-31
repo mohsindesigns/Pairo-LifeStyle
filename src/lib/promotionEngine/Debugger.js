@@ -1,11 +1,14 @@
+import { formatPrice, normalizeCurrency } from '../money.js';
+
 /**
  * Translates complex engine evaluation results into human-readable messages.
+ * `currency` (the store currency, USD when left out) words the spend amounts.
  */
 export default class Debugger {
   /**
    * Formats the evaluation results for storefront display.
    */
-  static formatEligibility(evaluation) {
+  static formatEligibility(evaluation, currency = 'USD') {
     if (evaluation.isEligible) {
       return evaluation.explanation || "Promotion applied successfully.";
     }
@@ -15,7 +18,7 @@ export default class Debugger {
         // Find the specific rule that failed
         const failedRule = this.findFirstFailedRule(evaluation.debugMetadata);
         if (failedRule) {
-            return this.translateRuleFailure(failedRule);
+            return this.translateRuleFailure(failedRule, currency);
         }
     }
 
@@ -55,13 +58,14 @@ export default class Debugger {
     return null;
   }
 
-  static translateRuleFailure(failedRule) {
+  static translateRuleFailure(failedRule, currency = 'USD') {
     const { field, op, value } = failedRule.rule || {};
+    const amount = normalizeCurrency(currency) === 'USD' ? `$${value}` : formatPrice(value, currency);
     
     switch (field) {
       case 'subtotal':
-        if (op === '>') return `Spend more than $${value} to unlock this offer.`;
-        if (op === '>=') return `Spend $${value} or more to unlock this offer.`;
+        if (op === '>') return `Spend more than ${amount} to unlock this offer.`;
+        if (op === '>=') return `Spend ${amount} or more to unlock this offer.`;
         break;
       case 'items_count':
         return `Add ${value} or more items to your cart to use this discount.`;

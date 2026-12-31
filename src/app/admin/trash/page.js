@@ -8,6 +8,7 @@ import { usePopup } from "@/context/PopupContext";
 import { useRBAC } from "@/hooks/useRBAC";
 import { allowed, visibleModules, groupModules, filterItems, paginate, summarize, responseResult } from "./trashModules";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const PER_PAGE = 20;
 
@@ -63,6 +64,7 @@ async function runAll(list, task) {
 export default function AdminTrash() {
   const { can, session } = useRBAC();
   const { showConfirm } = usePopup();
+  const storeCurrency = useStoreCurrency();
 
   // Re-evaluated only when the signed-in role changes.
   const roleKey = JSON.stringify(session?.user?.role || null);
@@ -143,7 +145,7 @@ export default function AdminTrash() {
 
   const entry = current ? data[current.key] : null;
   const docs = entry?.docs;
-  const items = useMemo(() => (current && docs ? docs.map((d) => ({ ...current.item(d), doc: d })) : []), [current, docs]);
+  const items = useMemo(() => (current && docs ? docs.map((d) => ({ ...current.item(d, { currency: storeCurrency }), doc: d })) : []), [current, docs, storeCurrency]);
   const filtered = useMemo(() => filterItems(items, term), [items, term]);
   const { pages, page: curPage, slice } = paginate(filtered, page, PER_PAGE);
   const hasThumbs = items.some((it) => "thumb" in it);

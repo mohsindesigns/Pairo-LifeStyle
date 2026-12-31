@@ -6,10 +6,13 @@ import { Check, Upload, X, Loader2, AlertCircle, ShoppingBag, Gift, Minus, Plus 
 
 import { useCart } from "@/context/CartContext";
 import { ARTWORK_ACCEPTED_FORMATS } from "@/lib/customizationOptions";
+import { fixedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB — matches /api/uploads/artwork server limit
 
 function GiftItemCard({ item, selected, onToggle }) {
+  const currency = useStoreCurrency();
   return (
     <div
       className={`relative rounded-[var(--radius,10px)] border-2 transition-colors duration-200 overflow-hidden bg-white ${
@@ -37,7 +40,7 @@ function GiftItemCard({ item, selected, onToggle }) {
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-[12px] font-bold text-primary truncate">{item.name}</span>
             <span className="shrink-0 text-[10px] font-bold text-primary/70 bg-primary/10 rounded-full px-1.5 py-0.5">
-              +${Number(item.priceDelta || 0).toFixed(2)}
+              +{fixedAmount(item.priceDelta || 0, currency)}
             </span>
           </div>
           {item.description && (
@@ -121,6 +124,7 @@ function LogoUpload({ logo, onChange }) {
 export default function CorporateGiftingActions({ product, unitPrice, onExtraChange }) {
   const { addToCart } = useCart();
   const router = useRouter();
+  const currency = useStoreCurrency();
 
   const giftItems = useMemo(
     () => (product.corporateGifting?.items || []).filter((i) => i.active !== false),
@@ -280,7 +284,7 @@ export default function CorporateGiftingActions({ product, unitPrice, onExtraCha
           ) : (
             <>
               <ShoppingBag className="w-5 h-5" />
-              Add to cart — ${runningTotal.toFixed(2)}
+              Add to cart — {fixedAmount(runningTotal, currency)}
             </>
           )}
         </button>

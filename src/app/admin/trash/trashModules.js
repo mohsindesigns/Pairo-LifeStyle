@@ -14,7 +14,7 @@
 //                and throws on a non-2xx response. Use `simpleList(url, pick?)` for one request.
 //   restore(doc)  -> { url, method, body? }   request that brings the item back
 //   destroy(doc)  -> { url, method }          request that deletes a TRASHED item permanently
-//   item(doc)     -> { id, title, subtitle?, details?, thumb?, trashedAt?, editHref? }
+//   item(doc, ctx) -> { id, title, subtitle?, details?, thumb?, trashedAt?, editHref? }  (ctx: { currency } = store currency)
 //   canDestroy(doc, ctx) optional; return a string reason to block permanent delete for that row.
 //                ctx = { userId, roleSlug } of the signed-in staff member.
 //   group        one of TRASH_GROUPS' keys; tabs are shown grouped (rows on desktop, a select on phones)
@@ -25,6 +25,7 @@
 import { staffPermanentDeleteError } from "@/app/api/admin/staff/helpers";
 import { roleRemovalError } from "@/app/api/admin/roles/helpers";
 import { blockersMessage } from "@/app/api/admin/affiliates/list/trash-utils";
+import { formatPriceFixed, normalizeCurrency } from "@/lib/money";
 
 const enc = encodeURIComponent;
 
@@ -59,7 +60,9 @@ export function pagedList(urlForPage, pick, pagesOf, maxPages = 50) {
   };
 }
 
-const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+// Money in a currency (ctx.currency = the store currency; an order its own). USD keeps the old "$1234.00".
+const money = (n, currency = "USD") =>
+  normalizeCurrency(currency) === "USD" ? `$${Number(n || 0).toFixed(2)}` : formatPriceFixed(Number(n) || 0, currency);
 const firstImage = (doc) => doc.image || doc.images?.[0] || doc.featuredImage || null;
 const clip = (text, n = 90) => {
   const t = String(text || "").replace(/\s+/g, " ").trim();
@@ -81,11 +84,11 @@ export const TRASH_MODULES = [
     load: simpleList("/api/admin/products?isDeleted=true"),
     restore: (d) => ({ url: "/api/admin/products", method: "PUT", body: { id: d._id, isDeleted: false } }),
     destroy: (d) => ({ url: `/api/admin/products/${enc(d._id)}`, method: "DELETE" }),
-    item: (d) => ({
+    item: (d, ctx) => ({
       id: d._id,
       title: d.name || "(no name)",
       subtitle: d.sku ? `SKU: ${d.sku}` : "",
-      details: money(d.price),
+      details: money(d.price, ctx?.currency),
       thumb: firstImage(d),
       trashedAt: d.deletedAt || d.updatedAt,
     }),
@@ -246,7 +249,7 @@ export const TRASH_MODULES = [
         id: d._id,
         title: `#${d.orderNumber || String(d._id).slice(-6)}${who ? ` ${who}` : ""}`,
         subtitle: d.status || "",
-        details: money(d.financials?.total),
+        details: money(d.financials?.total, d.financials?.currency || "USD"),
         trashedAt: d.deletedAt || d.updatedAt,
       };
     },
@@ -265,14 +268,14 @@ export const TRASH_MODULES = [
     ),
     restore: (d) => ({ url: "/api/admin/abandoned-carts", method: "PUT", body: { id: d._id, isDeleted: false } }),
     destroy: (d) => ({ url: `/api/admin/abandoned-carts?id=${enc(d._id)}&permanent=true`, method: "DELETE" }),
-    item: (d) => {
+    item: (d, ctx) => {
       const c = d.contact || {};
       const count = Array.isArray(d.items) ? d.items.reduce((n, i) => n + (Number(i.quantity) || 1), 0) : 0;
       return {
         id: d._id,
         title: fullName(c.firstName, c.lastName) || c.email || "Guest cart",
         subtitle: c.email && fullName(c.firstName, c.lastName) ? c.email : "",
-        details: `${money(d.cartTotal ?? d.cartSubtotal)} · ${plural(count, "item")}`,
+        details: `${money(d.cartTotal ?? d.cartSubtotal, ctx?.currency)} · ${plural(count, "item")}`,
         trashedAt: d.deletedAt || d.updatedAt,
       };
     },
@@ -309,10 +312,10 @@ export const TRASH_MODULES = [
     load: simpleList("/api/admin/discounts?status=Trash", (data) => data?.discounts),
     restore: (d) => ({ url: `/api/admin/discounts?id=${enc(d._id)}`, method: "PUT", body: { restore: true } }),
     destroy: (d) => ({ url: `/api/admin/discounts?id=${enc(d._id)}&permanent=1`, method: "DELETE" }),
-    item: (d) => ({
+    item: (d, ctx) => ({
       id: d._id,
       title: d.code || "(no code)",
-      subtitle: d.type === "percentage" ? `${Number(d.value) || 0}% off` : d.type === "fixed" ? `${money(d.value)} off` : d.type || "",
+      subtitle: d.type === "percentage" ? `${Number(d.value) || 0}% off` : d.type === "fixed" ? `${money(d.value, ctx?.currency)} off` : d.type || "",
       details: `Used ${d.usageCount || 0}${d.usageLimit ? ` of ${d.usageLimit}` : ""}`,
       trashedAt: d.deletedAt || d.updatedAt,
     }),
@@ -544,11 +547,11 @@ export const TRASH_MODULES = [
     destroy: (d) => ({ url: `/api/admin/affiliates/list?id=${enc(d._id)}&permanent=1`, method: "DELETE" }),
     // Affiliates with commissions, payouts, orders or a balance stay in the Trash for the records.
     canDestroy: (d) => (Array.isArray(d.deleteBlockers) && d.deleteBlockers.length ? blockersMessage(d.deleteBlockers) : null),
-    item: (d) => ({
+    item: (d, ctx) => ({
       id: d._id,
       title: d.name || d.email || "(no name)",
       subtitle: d.email || "",
-      details: d.deleteBlockers?.length ? `Kept: ${d.deleteBlockers.join(", ")}` : `Lifetime ${money(d.lifetimeEarnings)}`,
+      details: d.deleteBlockers?.length ? `Kept: ${d.deleteBlockers.join(", ")}` : `Lifetime ${money(d.lifetimeEarnings, ctx?.currency)}`,
       trashedAt: d.deletedAt || d.updatedAt,
     }),
   },

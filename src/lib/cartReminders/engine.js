@@ -15,6 +15,7 @@ import { getCartReminderSettings, ensureSeeded, isExcluded } from "./settings";
 import { loadCartLines, linesTotal, buildTags, renderForCart, restoreCartUrl, isSendable } from "./render";
 import { resolveDiscount } from "./discounts";
 import { cartSavings } from "./pricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 // The reminder sequence, run by /api/cron/abandoned-carts (every 15 minutes from the server's
 // crontab). For every cart that has an email and was left (no activity for "counts as left after"
@@ -333,7 +334,7 @@ async function processCart(cart, ctx) {
     }
     // An email with its own code already says what that gives; the others show the price checkout has now.
     const savings = discount ? null : await cartSavings(cart, lines, { email });
-    const tags = buildTags({ cart, lines, discount, savings, settings: mkt, checkoutUrl: await restoreCartUrl(cart._id), now });
+    const tags = buildTags({ cart, lines, discount, savings, settings: mkt, checkoutUrl: await restoreCartUrl(cart._id), now, currency: await getStoreCurrency() });
     const content = await renderForCart(next, { tags, settings: mkt });
     const msg = await EmailMessage.create({
       kind: "cart_reminder",

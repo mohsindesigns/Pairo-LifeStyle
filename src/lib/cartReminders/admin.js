@@ -4,6 +4,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { can } from "@/lib/rbac";
 import Discount from "@/models/Discount";
 import { delayMinutes, discountSummary } from "./content";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 // Shared helpers of the admin routes under /api/admin/abandoned-carts/reminders.
 // Viewing needs orders.view (like the carts list); changing emails or settings needs orders.update.
@@ -32,9 +33,10 @@ export async function withSummaries(reminders) {
   const couponIds = sorted.filter((r) => r.discount?.mode === "coupon" && r.discount.couponId).map((r) => r.discount.couponId);
   const coupons = couponIds.length ? await Discount.find({ _id: { $in: couponIds } }).select("code type value").lean() : [];
   const byId = new Map(coupons.map((c) => [String(c._id), c]));
+  const currency = await getStoreCurrency();
   let earlierPersonal = false;
   return sorted.map((r) => {
-    const out = { ...r, discountText: discountSummary(r, { earlierPersonal, coupon: byId.get(String(r.discount?.couponId)) }) };
+    const out = { ...r, discountText: discountSummary(r, { earlierPersonal, coupon: byId.get(String(r.discount?.couponId)), currency }) };
     if (r.discount?.mode === "personal") earlierPersonal = true;
     return out;
   });

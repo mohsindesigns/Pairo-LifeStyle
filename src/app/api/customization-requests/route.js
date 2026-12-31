@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import Product from "@/models/Product";
 import { resolveIpLocation } from "@/lib/geoIp";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 // [field, label, required, max length]
 const ADDRESS_RULES = [
@@ -160,7 +161,7 @@ export async function POST(req) {
         tax:          0,
         discountTotal: 0,
         total:        itemPrice,
-        currency:     "USD",
+        currency:     await getStoreCurrency(),
       },
       payment: {
         method: "Custom Inquiry",

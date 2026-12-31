@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Plus, X, Search, Loader2, ChevronLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Page, PageHeader, Notice, formatMoney } from "@/components/admin/ui";
+import { useMoney, useStoreCurrency } from "@/lib/useStoreCurrency";
 import { can } from "@/lib/rbac";
 import { usePopup } from "@/context/PopupContext";
 import { addressFromCustomer, isSameAddress } from "@/lib/order-address-prefill";
@@ -31,6 +32,7 @@ function resolveVariantPrice(product, selectedOptions) {
 }
 
 function ProductPicker({ onAdd }) {
+  const { symbol } = useMoney();
   const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -147,7 +149,7 @@ function ProductPicker({ onAdd }) {
                 </span>
                 <span style={{ minWidth: 0 }}>
                   <span className="wp-strong" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-                  <span className="wp-muted wp-small">${p.price?.toLocaleString()} · Stock: {p.manageStock ? p.stock : "Unmanaged"}</span>
+                  <span className="wp-muted wp-small">{symbol}{p.price?.toLocaleString()} · Stock: {p.manageStock ? p.stock : "Unmanaged"}</span>
                 </span>
               </button>
             ))}
@@ -212,6 +214,8 @@ function ProductPicker({ onAdd }) {
 
 export default function AdminNewOrderPage() {
   const router = useRouter();
+  // A new order is priced in the store currency.
+  const storeCurrency = useStoreCurrency();
   const { data: session, status } = useSession();
 
   const [lineItems, setLineItems] = useState([]);
@@ -565,7 +569,7 @@ export default function AdminNewOrderPage() {
                         />
                       </td>
                       <td className="wp-num wp-hide-sm wp-strong" style={{ whiteSpace: "nowrap" }}>
-                        {formatMoney((Number(item.price) || 0) * (Number(item.quantity) || 0))}
+                        {formatMoney((Number(item.price) || 0) * (Number(item.quantity) || 0), storeCurrency)}
                       </td>
                       <td style={{ width: 44 }}>
                         <button
@@ -601,7 +605,7 @@ export default function AdminNewOrderPage() {
               <div style={{ width: "100%", maxWidth: 300 }}>
                 <div className="wp-kv">
                   <span className="wp-kv-k wp-muted">Items subtotal</span>
-                  <span className="wp-kv-v">{formatMoney(subtotal)}</span>
+                  <span className="wp-kv-v">{formatMoney(subtotal, storeCurrency)}</span>
                 </div>
                 <div className="wp-kv">
                   <label htmlFor="new-order-shipping-cost" className="wp-kv-k wp-muted">Shipping</label>
@@ -618,7 +622,7 @@ export default function AdminNewOrderPage() {
                 </div>
                 <div className="wp-kv" style={{ borderTop: "1px solid #dcdcde", marginTop: 4, paddingTop: 10 }}>
                   <span className="wp-kv-k wp-strong">Order total</span>
-                  <span className="wp-kv-v" style={{ fontSize: 15 }}>{formatMoney(total)}</span>
+                  <span className="wp-kv-v" style={{ fontSize: 15 }}>{formatMoney(total, storeCurrency)}</span>
                 </div>
               </div>
             </div>
@@ -646,7 +650,7 @@ export default function AdminNewOrderPage() {
               </div>
               <div className="wp-kv">
                 <span className="wp-kv-k wp-muted">Total</span>
-                <span className="wp-kv-v">{formatMoney(total)}</span>
+                <span className="wp-kv-v">{formatMoney(total, storeCurrency)}</span>
               </div>
 
               <div className="wp-field" style={{ marginTop: 12, marginBottom: 0 }}>

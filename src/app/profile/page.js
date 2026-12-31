@@ -7,6 +7,7 @@ import { Trash2, ShoppingBag, ChevronDown, ChevronUp, Star, LogOut, MapPin, User
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { usePopup } from "@/context/PopupContext";
+import { localeAmount } from "@/lib/displayPricing";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -216,13 +217,8 @@ export default function ProfilePage() {
     return `/${img}`;
   };
 
-  const formatCurrency = (currency) => {
-    if (!currency) return "$";
-    const curUpper = currency.toUpperCase();
-    if (curUpper === "USD" || curUpper === "US") return "$";
-    if (curUpper === "PKR" || curUpper === "RS" || curUpper === "RS.") return "Rs.";
-    return "$"; // default to $ for safety as requested
-  };
+  // A saved order shows its own currency (orders saved before currencies existed were USD): "$1,250" / "Rs 39,200".
+  const orderAmount = (order, n) => localeAmount(n, order?.financials?.currency || order?.currency || "USD");
 
   const pendingCount = (userData.orderHistory || []).filter(o => o.status === 'Pending').length || 0;
   const confirmedCount = (userData.orderHistory || []).filter(o => o.status === 'Confirmed').length || 0;
@@ -674,7 +670,7 @@ export default function ProfilePage() {
                                           </div>
                                           <div className="text-right shrink-0">
                                               <p className="text-sm font-medium text-black">
-                                                {formatCurrency(order.financials?.currency)}{((item.priceAtPurchase || 0) * (item.quantity || 0)).toLocaleString()}
+                                                {orderAmount(order, (item.priceAtPurchase || 0) * (item.quantity || 0))}
                                               </p>
                                              {isDelivered && (
                                                <button
@@ -761,7 +757,7 @@ export default function ProfilePage() {
                               <div className="flex justify-between items-center border-t border-neutral-200 pt-4">
                                 <span className="text-[10px] font-black uppercase tracking-[0.1em] text-black">Order Amount</span>
                                 <span className="text-[13px] font-black text-black font-mono">
-                                  {formatCurrency(order.financials?.currency)}{(order.total ?? 0).toLocaleString()}
+                                  {orderAmount(order, order.total ?? 0)}
                                 </span>
                               </div>
 

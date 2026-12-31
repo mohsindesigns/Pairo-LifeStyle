@@ -4,6 +4,7 @@ import { useState } from "react";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import SaleCountdownBar from "@/components/layout/SaleCountdownBar";
 import ColorPicker from "@/components/ui/ColorPicker";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 // "Countdown banner" tab of the coupon editor. The settings are saved on the coupon (Discount.countdown) and drawn on
 // the storefront by src/components/layout/SaleCountdownBar.js, above the menu, counting down to the expiry date.
@@ -39,6 +40,7 @@ function endOfDay(dateStr) {
 }
 
 export default function CountdownSettings({ formData, setFormData }) {
+  const { currency, price } = useMoney();
   const cd = { ...EMPTY_COUNTDOWN, ...(formData.countdown || {}) };
   const set = (patch) => setFormData({ ...formData, countdown: { ...cd, ...patch } });
 
@@ -47,7 +49,7 @@ export default function CountdownSettings({ formData, setFormData }) {
   const end = endOfDay(formData.endDate);
   const endOk = end && end.getTime() > openedAt;
   const value = Number(formData.value) || 0;
-  const off = formData.type === "fixed" ? `$${value.toFixed(0)}` : `${value}%`;
+  const off = formData.type === "fixed" ? (currency === "USD" ? `$${value.toFixed(0)}` : price(Math.round(value))) : `${value}%`;
   const saleName = (formData.autoApply && formData.autoApplyLabel?.trim()) || "Sale";
 
   // The preview needs a future end date even while the form has none, so it shows 3 days ahead.

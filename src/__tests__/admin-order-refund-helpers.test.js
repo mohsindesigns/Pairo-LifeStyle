@@ -9,7 +9,8 @@ describe("admin refund helpers", () => {
   it("formats the refund in the order currency", () => {
     expect(formatRefundAmount(12.5, "USD")).toBe("$12.50");
     expect(formatRefundAmount(12.5, "eur")).toBe("€12.50");
-    expect(formatRefundAmount(1200, "PKR")).toMatch(/PKR\s?1,200\.00/);
+    // Rupees read like the rest of the store (pairo.pk): "Rs 1,200", no paisa.
+    expect(formatRefundAmount(1200, "PKR")).toBe("Rs 1,200");
     expect(formatRefundAmount(3)).toBe("$3.00");
   });
 

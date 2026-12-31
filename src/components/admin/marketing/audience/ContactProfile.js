@@ -54,6 +54,7 @@ import { SOURCES } from "@/lib/marketing/sources";
 import EmailComposer from "./EmailComposer";
 import { ATTEST_LABEL_ONE } from "./constants";
 import { Avatar, TagInput, displayName, money, usePerms } from "./shared";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const CONSENT_METHOD_LABELS = {
   newsletter_form: "Newsletter sign-up form",
@@ -71,7 +72,7 @@ function sourceName(type) {
 }
 
 /** Timeline entry: icon, tone, title, detail. */
-function describe(a) {
+function describe(a, currency) {
   const d = a.data || {};
   switch (a.type) {
     case "created":
@@ -107,7 +108,7 @@ function describe(a) {
     case "list_removed":
       return { icon: ListIcon, tone: "neutral", title: `Removed from list ${d.name ? `“${d.name}”` : ""}` };
     case "order_placed":
-      return { icon: ShoppingBag, tone: "success", title: `${d.isFirstOrder ? "Placed their first order" : "Placed an order"}${d.total ? ` · ${money(d.total)}` : ""}` };
+      return { icon: ShoppingBag, tone: "success", title: `${d.isFirstOrder ? "Placed their first order" : "Placed an order"}${d.total ? ` · ${money(d.total, currency)}` : ""}` };
     case "imported":
       return { icon: Upload, tone: "info", title: `Imported${d.file ? ` from ${d.file}` : " from CSV"}`, detail: [d.category && sourceName(d.category), d.list && `list ${d.list}`, d.tags?.length && `tags ${d.tags.join(", ")}`].filter(Boolean).join(" · ") };
     case "note":
@@ -117,11 +118,11 @@ function describe(a) {
   }
 }
 
-function Timeline({ items }) {
+function Timeline({ items, currency }) {
   return (
     <ol className="mka-timeline">
       {items.map((a) => {
-        const t = describe(a);
+        const t = describe(a, currency);
         const Icon = t.icon;
         return (
           <li key={a._id} className="mka-tl-item">
@@ -209,6 +210,7 @@ function ProfileSkeleton() {
 
 export default function ContactProfile({ id }) {
   const router = useRouter();
+  const storeCurrency = useStoreCurrency();
   const perms = usePerms();
   const [nonce, setNonce] = useState(0);
   const [res, setRes] = useState({ key: null, data: null, error: null, status: 0 });
@@ -389,7 +391,7 @@ export default function ContactProfile({ id }) {
 
       <div className="mk-grid mk-grid--kpis">
         <StatCard label="Orders" value={formatNumber(s.orders || 0)} hint={s.lastOrderAt ? `Last ${formatDate(s.lastOrderAt)}` : "No orders yet"} />
-        <StatCard label="Total spent" value={money(s.spent || 0)} hint={s.firstOrderAt ? `Since ${formatDate(s.firstOrderAt)}` : undefined} />
+        <StatCard label="Total spent" value={money(s.spent || 0, storeCurrency)} hint={s.firstOrderAt ? `Since ${formatDate(s.firstOrderAt)}` : undefined} />
         <StatCard label="Emails sent" value={formatNumber(s.emailsSent || 0)} hint={s.lastEmailedAt ? `Last ${formatDate(s.lastEmailedAt)}` : undefined} />
         <StatCard label="Opens" value={formatNumber(s.opens || 0)} hint={s.lastOpenAt ? `Last ${formatDate(s.lastOpenAt)}` : undefined} />
         <StatCard label="Clicks" value={formatNumber(s.clicks || 0)} hint={s.lastClickAt ? `Last ${formatDate(s.lastClickAt)}` : undefined} />
@@ -415,7 +417,7 @@ export default function ContactProfile({ id }) {
           <Card title="Activity">
             {activities.length ? (
               <>
-                <Timeline items={activities} />
+                <Timeline items={activities} currency={storeCurrency} />
                 {moreActivities && (
                   <div style={{ marginTop: 14 }}>
                     <Button size="sm" loading={older.loading} onClick={loadOlder}>

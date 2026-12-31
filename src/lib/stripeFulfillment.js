@@ -5,6 +5,11 @@ import PromotionCustomerUsage from "@/models/PromotionCustomerUsage";
 import stripe from "@/lib/stripe";
 import { createOrderFromCheckoutPayload } from "@/lib/checkoutFulfillment";
 import { autoSendSizeConfirmation } from "@/lib/sizeConfirmationService";
+import { formatPriceFixed, formatPrice, normalizeCurrency } from "@/lib/money";
+
+// An amount in an order timeline note, in the order's own currency (old orders without one are USD):
+// "$24.00" exactly as before, or "Rs 39,200".
+const timelineMoney = (n, currency) => (normalizeCurrency(currency || "USD") === "USD" ? `$${Number(n).toFixed(2)}` : formatPriceFixed(n, currency));
 
 /**
  * Fulfills a succeeded Stripe PaymentIntent into an Order, if it hasn't been already.
@@ -110,7 +115,7 @@ export async function fulfillSucceededPaymentIntent(paymentIntent, log) {
           { _id: order._id },
           { $push: { timeline: {
             status: order.status,
-            message: `Payment reconciliation mismatch: charged $${(chargedCents / 100).toFixed(2)} vs order total $${(orderTotalCents / 100).toFixed(2)}. Review required.`,
+            message: `Payment reconciliation mismatch: charged ${timelineMoney(chargedCents / 100, order.financials?.currency)} vs order total ${timelineMoney(orderTotalCents / 100, order.financials?.currency)}. Review required.`,
             source: "System",
           } } }
         );
@@ -266,7 +271,7 @@ export async function fulfillPaymentLinkSession(session, log) {
     const currency = order.financials?.currency || "USD";
     order.financials.discountTotal = (order.financials.discountTotal || 0) + discountAmount;
     order.financials.total = Math.max(0, (order.financials.total || 0) - discountAmount);
-    paymentMessage = `Payment received via Stripe payment link (promotion code applied: -${currency} ${discountAmount.toLocaleString()}).`;
+    paymentMessage = `Payment received via Stripe payment link (promotion code applied: -${normalizeCurrency(currency) === "USD" ? `${currency} ${discountAmount.toLocaleString()}` : formatPrice(discountAmount, currency)}).`;
 
     await reconcilePromotionUsageForPaymentLink(order, session, discountAmount, log);
   }

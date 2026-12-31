@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { typedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 // Homepage "New Year Sale" section: a full-width wavy band in the theme colour (a lighter wave peeking out behind
 // it, top and bottom), a centred heading, one line of text, a live countdown and one button.
@@ -62,11 +64,13 @@ export default function NewYearSale({
   const isPercent = live ? live.type === "percentage" : true;
   const endDate = live ? live.endDate : fallbackEndDate || null;
   const countdown = useCountdown(showCountdown === "hide" ? null : endDate);
+  const currency = useStoreCurrency();
 
   if (!value) return null;
 
   const H = headingLevel === "h1" ? "h1" : "h2";
-  const off = isPercent ? `${value}% Off` : `$${value} Off`;
+  // A fixed amount in the store currency: "$20 Off" (USD, as before) / "Rs 5,600 Off".
+  const off = isPercent ? `${value}% Off` : `${typedAmount(value, currency)} Off`;
   const label = (eyebrow || live?.label || "New Year Sale").trim();
   const title = heading || `${label}: ${off}`;
   const text = subheading || "Fresh leather for a fresh start. Your discount is applied automatically at checkout, no code needed.";

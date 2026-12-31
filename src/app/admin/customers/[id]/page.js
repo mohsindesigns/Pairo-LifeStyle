@@ -146,7 +146,8 @@ export default function CustomerDetail({ params }) {
   );
 
   const orders = customer.orders || [];
-  const currency = orders[0]?.currency || "USD";
+  // Each saved order shows its own currency (old orders have none and were USD).
+  const currency = orders[0]?.financials?.currency || "USD";
   const totalSpent = orders.reduce((sum, o) => sum + (o.financials?.total ?? 0), 0);
   const lastOrder = orders[0];
   const initials = (() => {
@@ -238,7 +239,7 @@ export default function CustomerDetail({ params }) {
                         </td>
                         <td className="wp-hide-sm">{formatDate(order.createdAt)}</td>
                         <td><StatusPill status={order.status} small /></td>
-                        <td className="wp-num wp-strong">{formatMoney(order.financials?.total ?? 0, order.currency || currency)}</td>
+                        <td className="wp-num wp-strong">{formatMoney(order.financials?.total ?? 0, order.financials?.currency || "USD")}</td>
                         <td>
                           <Link href={`/admin/orders/${order.id}`} className="wp-link" aria-label={`Open order #${order.orderNumber}`}>
                             <ExternalLink className="w-4 h-4" aria-hidden="true" />
@@ -272,7 +273,7 @@ export default function CustomerDetail({ params }) {
                           <div className="wp-muted wp-small">
                             Qty {item.quantity} · {item.selectedVariant?.title || 'Standard'}
                           </div>
-                          <div className="wp-small wp-strong">{formatMoney((item.priceAtPurchase || 0) * (item.quantity || 0), order.currency || currency)}</div>
+                          <div className="wp-small wp-strong">{formatMoney((item.priceAtPurchase || 0) * (item.quantity || 0), order.financials?.currency || "USD")}</div>
                         </div>
                       </div>
                     ))}

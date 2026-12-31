@@ -23,6 +23,8 @@ import SitewideSaleNotice from "@/components/common/SitewideSaleNotice";
 import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPricing";
 import { OPT_IN_TEXT } from "@/lib/marketing/consent-text";
 import CustomsFeeNotice from "@/components/checkout/CustomsFeeNotice";
+import { useMoney } from "@/lib/useStoreCurrency";
+import { fixedAmount } from "@/lib/displayPricing";
 
 const STRIPE_APPEARANCE = {
   theme: "flat",
@@ -428,12 +430,9 @@ function SearchableDropdown({
   );
 }
 
-// Money shown to the customer: whole dollars stay "$199", cents always show two digits ("$24.50", not "$24.5"), and the
+// Money shown to the customer comes from useMoney() inside CheckoutPage (src/lib/money.js formatMoney / formatPrice):
+// whole dollars stay "$199", cents always show two digits ("$24.50", not "$24.5"), PKR reads "Rs 39,200", and the
 // separators do not depend on the visitor's browser language.
-const money = (n) => {
-  const v = Math.round((Number(n) || 0) * 100) / 100;
-  return v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
-};
 
 // Checkout fields by name, for "Form not finished: Email, ZIP code" on Orders › Abandoned Carts.
 const CHECKOUT_FIELD_LABELS = {
@@ -451,6 +450,8 @@ const CHECKOUT_FIELD_LABELS = {
 
 export default function CheckoutPage() {
   const siteData = useSiteData();
+  // The store currency (Settings > Site): money(n) is the number only ("199", "39,200"), price(n) adds the symbol.
+  const { currency: storeCurrency, money, price } = useMoney();
   const {
     cartItems,
     cartSubtotal,
@@ -908,10 +909,10 @@ export default function CheckoutPage() {
     const total = Number(data?.total);
     showPopup({
       title: "Your total has changed",
-      message: `${data?.error || "One of your discounts is no longer available."}${Number.isFinite(total) ? ` New total: $${total.toFixed(2)}.` : ""}`,
+      message: `${data?.error || "One of your discounts is no longer available."}${Number.isFinite(total) ? ` New total: ${fixedAmount(total, storeCurrency)}.` : ""}`,
       type: "error",
     });
-  }, [refreshPromotions, showPopup]);
+  }, [refreshPromotions, showPopup, storeCurrency]);
 
   // Debounced email-change promo code validation
   useEffect(() => {
@@ -1147,7 +1148,7 @@ export default function CheckoutPage() {
           methodName: 'Free Delivery',
           provider: 'FREE_SHIPPING',
           cost: 0,
-          currency: 'USD',
+          currency: storeCurrency,
           settings: null,
           conditions: null,
           capturedAt: new Date().toISOString()
@@ -1160,7 +1161,10 @@ export default function CheckoutPage() {
           methodName: selectedShipping.methodName,
           provider: selectedShipping.provider,
           cost: selectedShipping.cost,
-          currency: selectedShipping.currency,
+          // Real rates carry the store currency from the server; the two synthetic free methods above say USD.
+          currency: (selectedShipping.methodId === FREE_ORDER_SHIPPING.methodId || selectedShipping.methodId === FREE_DELIVERY_METHOD.methodId)
+            ? storeCurrency
+            : selectedShipping.currency,
           settings: selectedShipping.settings,
           conditions: selectedShipping.conditions,
           capturedAt: new Date().toISOString()
@@ -1472,7 +1476,7 @@ export default function CheckoutPage() {
                     <div className="mt-1.5 space-y-0.5 text-xs text-black font-semibold">
                       {(item.corporateGifting.selections || []).map((sel, selIdx) => (
                         <div key={sel.itemId || selIdx}>
-                          {sel.name}{sel.priceDelta > 0 ? ` (+$${Number(sel.priceDelta).toFixed(2)})` : ""}{sel.artwork?.name ? ` — logo: ${sel.artwork.name}` : " — no logo uploaded"}
+                          {sel.name}{sel.priceDelta > 0 ? ` (+${fixedAmount(sel.priceDelta, storeCurrency)})` : ""}{sel.artwork?.name ? ` — logo: ${sel.artwork.name}` : " — no logo uploaded"}
                         </div>
                       ))}
                     </div>
@@ -1542,20 +1546,20 @@ export default function CheckoutPage() {
     <div className="space-y-3 pt-5 border-t border-neutral-200/80 text-[13px] text-black font-semibold">
       <div className="flex justify-between items-center">
         <span className="text-black/80">Subtotal</span>
-        <span className="text-black font-bold font-mono">${money(cartSubtotal)}</span>
+        <span className="text-black font-bold font-mono">{price(cartSubtotal)}</span>
       </div>
 
       {discountLines.map((row) => (
         <div key={row.key} className="flex justify-between items-center gap-3 text-black font-semibold" style={row.isSitewide ? { color: saleTone.text } : undefined}>
           <span>{row.label}</span>
-          <span className="font-mono whitespace-nowrap">{"\u2212"}${money(row.amount)}</span>
+          <span className="font-mono whitespace-nowrap">{"\u2212"}{price(row.amount)}</span>
         </div>
       ))}
 
       {affiliateDiscount?.type !== "None" && affiliateDiscountAmount > 0 && (
         <div className="flex justify-between items-center text-black font-semibold">
           <span>Referral Discount</span>
-          <span className="font-mono">-${money(affiliateDiscountAmount)}</span>
+          <span className="font-mono">-{price(affiliateDiscountAmount)}</span>
         </div>
       )}
 
@@ -1563,14 +1567,14 @@ export default function CheckoutPage() {
         <span className="text-black/80">Shipping</span>
         <span className="text-black font-bold font-mono">
           {selectedShipping
-            ? (shippingCost === 0 ? "Free" : `${money(shippingCost)}`)
+            ? (shippingCost === 0 ? "Free" : price(shippingCost))
             : (!shippingEnabled ? "Free" : "Calculated at next step")}
         </span>
       </div>
 
       <div className="pt-5 flex justify-between items-end border-t border-neutral-200/80">
         <span className="text-sm font-bold uppercase tracking-wider text-black">Total</span>
-        <span className="text-2xl font-black text-black font-mono">${money(cartTotal)}</span>
+        <span className="text-2xl font-black text-black font-mono">{price(cartTotal)}</span>
       </div>
 
       <CustomsFeeNotice />
@@ -1678,7 +1682,7 @@ export default function CheckoutPage() {
               {summaryOpen ? "Hide order summary" : "Show order summary"}
               <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${summaryOpen ? "rotate-180" : ""}`} />
             </span>
-            <span className="text-base font-black text-black font-mono">${money(cartTotal)}</span>
+            <span className="text-base font-black text-black font-mono">{price(cartTotal)}</span>
           </button>
           {summaryOpen && (
             <div id="co-mobile-summary" className="px-4 pb-5 pt-1 space-y-6 border-t border-neutral-200/80">
@@ -2109,7 +2113,7 @@ export default function CheckoutPage() {
                         </div>
                       </div>
                       <span className="text-[13px] font-bold text-black font-mono">
-                        {rate.cost === 0 ? "Free" : `${money(rate.cost)}`}
+                        {rate.cost === 0 ? "Free" : price(rate.cost)}
                       </span>
                     </label>
                   ))}
@@ -2136,7 +2140,7 @@ export default function CheckoutPage() {
               ) : isFreeOrder ? (
                 <div className="border border-green-200 bg-green-50 rounded-[4px] p-4">
                   <p className="text-[13px] font-bold text-green-800">No payment required</p>
-                  <p className="text-xs text-green-700 mt-0.5">Your order total is $0 — nothing to charge.</p>
+                  <p className="text-xs text-green-700 mt-0.5">Your order total is {price(0)} — nothing to charge.</p>
                 </div>
               ) : (
                 <>

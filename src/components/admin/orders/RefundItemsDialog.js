@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { formatMoney } from "@/components/admin/ui";
+import { plainAmount } from "@/lib/money";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { quoteRefund, reservedQuantities } from "@/lib/refunds/calc";
 
@@ -206,7 +207,7 @@ export default function RefundItemsDialog({ order, canRefundNow, onClose, onDone
                   max={quote.remainingBefore}
                   className="wp-input"
                   style={{ width: "100%" }}
-                  placeholder={autoQuote.ok ? autoQuote.amounts.total.toFixed(2) : "0.00"}
+                  placeholder={autoQuote.ok ? plainAmount(autoQuote.amounts.total, currency) : plainAmount(0, currency)}
                   value={customAmount}
                   onChange={(e) => setCustomAmount(e.target.value)}
                 />

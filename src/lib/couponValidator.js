@@ -5,6 +5,8 @@ import Customer from "@/models/Customer";
 import ReferralSettings from "@/models/ReferralSettings";
 import Product from "@/models/Product";
 import { resolveAuthoritativePrice, resolveAuthoritativeCompareAtPrice } from "@/lib/productPricing";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
+import { formatPriceFixed, normalizeCurrency } from "@/lib/money";
 
 /**
  * Hashes an IP address for privacy-safe storage/comparison in redeemedFingerprints.
@@ -63,10 +65,11 @@ export async function loadDbProductMap(items = []) {
 /** The cart lines as the stacking rules see them: DB prices (variant-aware), regular price, product and category ids. */
 export async function buildStackingLines(items = []) {
   const map = await loadDbProductMap(items);
+  const currency = await getStoreCurrency();
   return items.map((item) => {
     const key = item.id?.toString() || item.productId?.toString() || item._id?.toString();
     const product = map[key];
-    const price = product ? resolveAuthoritativePrice(product, item) : Number(item.price) || 0;
+    const price = product ? resolveAuthoritativePrice(product, item, currency) : Number(item.price) || 0;
     return {
       price,
       quantity: Number(item.quantity) || 0,
@@ -111,7 +114,10 @@ export async function validateLegacyDiscount(discount, { cartSubtotal, items = [
 
   // 4. Minimum Order Amount Check
   if (cartSubtotal < discount.minPurchase) {
-    return { valid: false, reason: "min_purchase", error: `Minimum purchase of $${discount.minPurchase.toFixed(2)} is required for this promo code.` };
+    const currency = await getStoreCurrency();
+    // USD keeps its old "$50.00"; other currencies use the shared helper ("Rs 14,000").
+    const minText = normalizeCurrency(currency) === "USD" ? `$${discount.minPurchase.toFixed(2)}` : formatPriceFixed(discount.minPurchase, currency);
+    return { valid: false, reason: "min_purchase", error: `Minimum purchase of ${minText} is required for this promo code.` };
   }
 
   // 5. Minimum Item Quantity Check
@@ -293,6 +299,7 @@ export async function calculateEligibleSubtotal(discount, items = []) {
   const excludeSaleItems = !!discount.excludeSaleItems;
 
   const dbProductMap = await loadDbProductMap(items);
+  const currency = await getStoreCurrency();
   const allowedProductIds = hasProductRestrictions ? discount.specificProducts.map(p => p.toString()) : null;
   const allowedCategoryIds = hasCategoryRestrictions ? discount.specificCategories.map(c => c.toString()) : null;
 
@@ -303,7 +310,7 @@ export async function calculateEligibleSubtotal(discount, items = []) {
     // Fall back to the client-supplied price only when the product can't be found in the
     // DB (e.g. a since-deleted product still sitting in someone's cart) — a real, existing
     // product's price is always taken from the DB (variant-aware), never from the request body.
-    const price = dbEntry ? resolveAuthoritativePrice(dbEntry, item) : item.price;
+    const price = dbEntry ? resolveAuthoritativePrice(dbEntry, item, currency) : item.price;
 
     let isEligible = true;
 

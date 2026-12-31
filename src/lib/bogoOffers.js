@@ -6,6 +6,7 @@
 import Product from "@/models/Product";
 import Category from "@/models/Category";
 import { bogoBadge, bogoNudgeText, offWord } from "@/lib/bogo";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -84,18 +85,19 @@ export async function buildBogoOffers(appliedPromotions = []) {
   const inStock = (g) => !(g.manageStock !== false) || Number(g.stock) > 0;
   const gifts = new Map(giftDocs.filter(inStock).map((g) => [String(g._id), publicGiftProduct(g)]));
 
+  const currency = await getStoreCurrency();
   return entries.map(({ p, b }) => {
     const cfg = b.config;
     return {
       promotionId: String(p.promotionId),
       title: p.title,
       mode: cfg.mode,
-      badge: bogoBadge(cfg, names),
-      off: offWord(cfg),
+      badge: bogoBadge(cfg, names, currency),
+      off: offWord(cfg, currency),
       freeUnits: b.freeUnits || 0,
       freeByLine: b.freeByLine || {},
       giftsMissing: cfg.mode === "gift" ? b.giftsMissing || 0 : 0,
-      nudge: bogoNudgeText(cfg, b, names),
+      nudge: bogoNudgeText(cfg, b, names, currency),
       gifts: cfg.mode === "gift" && b.giftsMissing > 0 ? cfg.getIds.map((id) => gifts.get(String(id))).filter(Boolean) : [],
     };
   });

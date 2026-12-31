@@ -13,6 +13,8 @@ import { useSiteData } from "@/context/SiteContext";
 import { getSwatchBackground } from "@/lib/swatchRenderer";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { COMING_SOON_DEFAULT_TEXT } from "@/lib/coming-soon";
+import { typedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const ITEMS_PER_PAGE = 24;
 
@@ -48,6 +50,9 @@ export default function ShopContentClient({ initialCategory = null, initialType 
   const searchParams = useSearchParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // Price filter labels in the store currency: "$200" (USD, as before) / "Rs 56,000".
+  const currency = useStoreCurrency();
+  const priceText = (n) => typedAmount(n, currency);
 
   // Resolve from search parameters or fallback to server-passed props for SEO / SSR hydration alignment
   const categoryParam = searchParams.get("category") ?? initialCategory;
@@ -669,7 +674,7 @@ export default function ShopContentClient({ initialCategory = null, initialType 
       <div className="pb-8 border-b border-border">
         <p className="font-bold text-[10px] sm:text-xs uppercase tracking-[0.2em] text-foreground/60 mb-6">
           Price Range
-          <span className="ml-2 text-foreground">${priceLimits.min} - ${sliderValue}</span>
+          <span className="ml-2 text-foreground">{priceText(priceLimits.min)} - {priceText(sliderValue)}</span>
         </p>
         <input
           type="range"
@@ -681,9 +686,9 @@ export default function ShopContentClient({ initialCategory = null, initialType 
           onChange={(e) => setSliderValue(parseInt(e.target.value))}
         />
         <div className="flex justify-between text-[10px] font-bold mt-3 text-foreground/50">
-          <span>${priceLimits.min}</span>
-          <span className="text-foreground font-bold">${sliderValue}</span>
-          <span>${priceLimits.max}</span>
+          <span>{priceText(priceLimits.min)}</span>
+          <span className="text-foreground font-bold">{priceText(sliderValue)}</span>
+          <span>{priceText(priceLimits.max)}</span>
         </div>
       </div>
 

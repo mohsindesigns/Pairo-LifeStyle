@@ -3,6 +3,7 @@ import dbConnect from "@/lib/db";
 import Discount from "@/models/Discount";
 import { personalCodeBase } from "@/lib/abandonedCartService";
 import { personalOfferLabel, couponOfferLabel } from "./content";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 // Discount codes for reminder emails: a personal one-time code (works once, only for the shopper's
 // email, until N hours after the email is sent) or an existing coupon.
@@ -54,12 +55,13 @@ async function createPersonalCode({ cart, email, personal, expiresAt }) {
  */
 export async function resolveDiscount(reminder, cart, email, now = new Date()) {
   await dbConnect();
+  const currency = await getStoreCurrency();
   const d = reminder?.discount || {};
   if (d.mode === "coupon") {
     if (!d.couponId) return { unavailable: true };
     const c = await Discount.findOne({ _id: d.couponId, isActive: true, isDeleted: { $ne: true } }).lean();
     if (!c || (c.endDate && new Date(c.endDate) < now) || (c.usageLimit && (c.usageCount || 0) >= c.usageLimit)) return { unavailable: true };
-    return { code: c.code, label: couponOfferLabel(c), expiresAt: c.endDate || null };
+    return { code: c.code, label: couponOfferLabel(c, currency), expiresAt: c.endDate || null };
   }
   if (d.mode !== "personal") return null;
   const personal = d.personal || {};
@@ -79,11 +81,11 @@ export async function resolveDiscount(reminder, cart, email, now = new Date()) {
       if (prev) {
         const end = prev.endDate && new Date(prev.endDate) > expiresAt ? new Date(prev.endDate) : expiresAt;
         await Discount.updateOne({ _id: prev._id }, { $set: { endDate: end } });
-        const label = couponOfferLabel(prev);
+        const label = couponOfferLabel(prev, currency);
         return { code: prev.code, label, expiresAt: end, reused: true };
       }
     }
   }
   const code = await createPersonalCode({ cart, email, personal, expiresAt });
-  return { code, label: personalOfferLabel(personal), expiresAt };
+  return { code, label: personalOfferLabel(personal, currency), expiresAt };
 }

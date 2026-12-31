@@ -28,9 +28,14 @@ import ThemedSelect from "@/components/ui/ThemedSelect";
 import DatePicker from "@/components/ui/DatePicker";
 import { openPreview, PreviewLink } from "@/components/ui/preview-panel";
 import { downloadUrl } from "@/components/ui/preview-panel";
+import { fixedAmount, typedAmount } from "@/lib/displayPricing";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { openExternal } from "@/components/ui/OffsiteLink";
 
-export default function AffiliateDashboardClient({ userSession }) {
+export default function AffiliateDashboardClient({ userSession, minPayout = 50 }) {
+  // Balances, commissions and payouts are in the store currency ("$24.00" / "Rs 6,720").
+  const { currency, symbol } = useMoney();
+  const fx = (n) => fixedAmount(n, currency);
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -350,20 +355,20 @@ export default function AffiliateDashboardClient({ userSession }) {
               {[
                 { 
                   title: "Available Balance", 
-                  value: `$${profile?.balance?.toFixed(2)}`, 
+                  value: fx(profile?.balance), 
                   desc: "Available for withdrawal", 
                   targetTab: "payouts",
                   highlight: true 
                 },
                 { 
                   title: "Pending Commissions", 
-                  value: `$${metrics?.pendingCommissions?.toFixed(2)}`, 
+                  value: fx(metrics?.pendingCommissions), 
                   desc: "Awaiting delivery confirmation", 
                   targetTab: "conversions" 
                 },
                 { 
                   title: "Lifetime Earnings", 
-                  value: `$${profile?.lifetimeEarnings?.toFixed(2)}`, 
+                  value: fx(profile?.lifetimeEarnings), 
                   desc: "Total approved payouts", 
                   targetTab: "payouts" 
                 },
@@ -481,10 +486,10 @@ export default function AffiliateDashboardClient({ userSession }) {
                 let estCommission = "";
                 if (profile) {
                   if (profile.commissionType === "Fixed") {
-                    estCommission = `$${profile.commissionRate.toFixed(2)}`;
+                    estCommission = fx(profile.commissionRate);
                   } else {
                     const rate = profile.commissionRate || 5;
-                    estCommission = `$${((product.price * rate) / 100).toFixed(2)} (${rate}%)`;
+                    estCommission = `${fx((product.price * rate) / 100)} (${rate}%)`;
                   }
                 }
 
@@ -502,7 +507,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                         className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute top-3 right-3 bg-[#2271b1] text-white px-2.5 py-1 text-xs font-bold font-mono rounded shadow-sm">
-                        ${product.price}
+                        {typedAmount(product.price, currency)}
                       </div>
                     </div>
                     {/* Details section */}
@@ -606,8 +611,8 @@ export default function AffiliateDashboardClient({ userSession }) {
                       <tr key={order._id} className="hover:bg-[#f6f7f7]/60 transition-colors">
                         <td className="p-4 font-bold font-mono text-[#1d2327] whitespace-nowrap">#{order.orderNumber}</td>
                         <td className="p-4 text-neutral-500 whitespace-nowrap">{new Date(order.date).toLocaleDateString()}</td>
-                        <td className="p-4 text-[#1d2327] font-semibold font-mono whitespace-nowrap">${order.subtotal?.toFixed(2)}</td>
-                        <td className="p-4 text-[#2271b1] font-bold font-mono whitespace-nowrap">${order.commissionAmount?.toFixed(2)}</td>
+                        <td className="p-4 text-[#1d2327] font-semibold font-mono whitespace-nowrap">{fx(order.subtotal)}</td>
+                        <td className="p-4 text-[#2271b1] font-bold font-mono whitespace-nowrap">{fx(order.commissionAmount)}</td>
                         <td className="p-4 whitespace-nowrap">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                             order.status === "Delivered" ? "bg-emerald-50 border border-emerald-100 text-emerald-800" :
@@ -640,24 +645,24 @@ export default function AffiliateDashboardClient({ userSession }) {
             <div className="lg:col-span-5 bg-white border border-[#dcdcde] rounded-lg p-6 space-y-6 shadow-sm">
               <div className="space-y-2">
                 <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Available Balance</p>
-                <p className="text-4xl font-bold font-mono text-[#2271b1]">${profile?.balance?.toFixed(2)}</p>
+                <p className="text-4xl font-bold font-mono text-[#2271b1]">{fx(profile?.balance)}</p>
                 <p className="text-xs text-neutral-500 leading-relaxed">
-                  Withdrawal threshold limits: <span className="font-bold text-[#1d2327]">$50.00 Minimum</span>.
+                  Withdrawal threshold limits: <span className="font-bold text-[#1d2327]">{fx(minPayout)} Minimum</span>.
                 </p>
               </div>
 
               <form onSubmit={handlePayoutSubmit} className="space-y-4 border-t border-neutral-100 pt-5">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider font-bold text-neutral-500">Withdrawal Amount ($) *</label>
+                  <label className="text-[11px] uppercase tracking-wider font-bold text-neutral-500">Withdrawal Amount ({symbol.trim()}) *</label>
                   <input 
                     type="number" 
                     name="amount"
-                    min="50"
+                    min={String(minPayout)}
                     step="0.01"
                     value={payoutAmount}
                     onChange={(e) => setPayoutAmount(e.target.value)}
                     required
-                    placeholder="Min $50.00"
+                    placeholder={`Min ${fx(minPayout)}`}
                     className="w-full px-4 py-3 rounded-lg border border-[#8c8f94] bg-white focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] focus:outline-none text-[13px] transition-all font-semibold"
                   />
                 </div>
@@ -711,7 +716,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                       payouts.map((pay) => (
                         <tr key={pay._id} className="hover:bg-[#f6f7f7]/60 transition-colors">
                           <td className="p-4 text-neutral-500 whitespace-nowrap">{new Date(pay.createdAt).toLocaleDateString()}</td>
-                          <td className="p-4 font-bold font-mono text-[#1d2327] whitespace-nowrap">${pay.amount?.toFixed(2)}</td>
+                          <td className="p-4 font-bold font-mono text-[#1d2327] whitespace-nowrap">{fx(pay.amount)}</td>
                           <td className="p-4 text-neutral-500 font-mono whitespace-nowrap">{pay.paymentMethod}</td>
                           <td className="p-4 whitespace-nowrap">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -919,7 +924,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                 <div>
                   <p className="text-[10px] uppercase font-bold text-neutral-500">Commission Rate</p>
                   <p className="text-sm font-bold text-[#2271b1] mt-0.5 font-mono">
-                    {profile?.commissionType === "Fixed" ? `$${profile?.commissionRate}` : `${profile?.commissionRate || 5}%`}
+                    {profile?.commissionType === "Fixed" ? typedAmount(profile?.commissionRate, currency) : `${profile?.commissionRate || 5}%`}
                   </p>
                 </div>
                 <div>
@@ -929,7 +934,7 @@ export default function AffiliateDashboardClient({ userSession }) {
                       ? "None"
                       : profile?.customerDiscountType === "Percentage"
                       ? `${profile.customerDiscountValue}% Off`
-                      : `$${profile.customerDiscountValue} Off`}
+                      : `${typedAmount(profile.customerDiscountValue, currency)} Off`}
                   </p>
                 </div>
                 <div>

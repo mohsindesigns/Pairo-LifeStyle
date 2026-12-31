@@ -3,6 +3,7 @@
 // Shared building blocks for admin screens. Styles live in src/app/admin/admin-ui.css.
 
 import { X } from "lucide-react";
+import { currencySymbol, isWholeCurrency } from "@/lib/money";
 
 export function Page({ children }) {
   return <div className="wp-page">{children}</div>;
@@ -73,6 +74,14 @@ export function StatusPill({ status, small = false }) {
 }
 
 export function formatMoney(amount, currency = "USD", { decimals = 2 } = {}) {
+  // Non-USD store currencies use the shop's own symbols ("Rs 39,200"; PKR has no decimals). USD keeps Intl ("$1,234.50").
+  const code = String(currency || "").trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(code) && code !== "USD") {
+    const v = Number(amount) || 0;
+    const d = isWholeCurrency(code) ? 0 : decimals;
+    const num = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    return `${v < 0 ? "-" : ""}${currencySymbol(code)}${num}`;
+  }
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",

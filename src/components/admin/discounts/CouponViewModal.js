@@ -5,6 +5,7 @@ import {
   X, QrCode, Copy, Check, Edit2, Package,
 } from "lucide-react";
 import { formatMoney } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 export default function CouponViewModal({
   discount,
@@ -13,6 +14,7 @@ export default function CouponViewModal({
   onShare,
 }) {
   const [copied, setCopied] = useState(false);
+  const storeCurrency = useStoreCurrency();
   const [copyError, setCopyError] = useState("");
   if (!discount) return null;
 
@@ -105,7 +107,7 @@ export default function CouponViewModal({
               </span>
             </div>
             <p className="wp-desc" style={{ marginTop: 2 }}>
-              {discount.type === "percentage" ? `${discount.value}% discount on eligible items` : `${formatMoney(Number(discount.value || 0))} fixed cart discount`}
+              {discount.type === "percentage" ? `${discount.value}% discount on eligible items` : `${formatMoney(Number(discount.value || 0), storeCurrency)} fixed cart discount`}
             </p>
           </div>
 
@@ -152,7 +154,7 @@ export default function CouponViewModal({
               <div className="wp-kv">
                 <span className="wp-kv-k">Discount</span>
                 <span className="wp-kv-v">
-                  {discount.type === "percentage" ? `${discount.value}%` : formatMoney(Number(discount.value))}
+                  {discount.type === "percentage" ? `${discount.value}%` : formatMoney(Number(discount.value), storeCurrency)}
                 </span>
               </div>
               <div className="wp-kv">
@@ -170,7 +172,7 @@ export default function CouponViewModal({
               <div className="wp-kv">
                 <span className="wp-kv-k">Minimum spend</span>
                 <span className="wp-kv-v">
-                  {discount.minPurchase ? formatMoney(Number(discount.minPurchase)) : "None"}
+                  {discount.minPurchase ? formatMoney(Number(discount.minPurchase), storeCurrency) : "None"}
                 </span>
               </div>
               <div className="wp-kv">
@@ -206,7 +208,7 @@ export default function CouponViewModal({
                 {products.map((p, idx) => {
                   const name = typeof p === "object" ? p.name : `Product ID: ${p}`;
                   const img = typeof p === "object" ? (p.image || p.images?.[0]) : null;
-                  const price = typeof p === "object" && p.price ? formatMoney(Number(p.price)) : "";
+                  const price = typeof p === "object" && p.price ? formatMoney(Number(p.price), storeCurrency) : "";
                   const sku = typeof p === "object" ? p.sku : "";
 
                   return (
@@ -283,7 +285,7 @@ export default function CouponViewModal({
               {Number(discount.maxDiscountAmount) > 0 && (
                 <div className="wp-kv">
                   <span className="wp-kv-k">Max discount cap</span>
-                  <span className="wp-kv-v">{formatMoney(Number(discount.maxDiscountAmount))}</span>
+                  <span className="wp-kv-v">{formatMoney(Number(discount.maxDiscountAmount), storeCurrency)}</span>
                 </div>
               )}
             </div>

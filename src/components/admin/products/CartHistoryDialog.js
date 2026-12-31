@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { formatDate, formatMoney, timeAgo, Skeleton } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const when = (d) => formatDate(d, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 const pct = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
@@ -40,6 +41,7 @@ function Breakdown({ title, rows, total }) {
 /** Complete add-to-cart history of one product (opened from the "Added to cart" column of Products). */
 export default function CartHistoryDialog({ productId, productName, onClose }) {
   const [data, setData] = useState(null);
+  const storeCurrency = useStoreCurrency();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -130,7 +132,7 @@ export default function CartHistoryDialog({ productId, productName, onClose }) {
                         <td style={{ whiteSpace: "nowrap" }} title={new Date(r.at).toISOString()}>{when(r.at)}</td>
                         <td>{r.variant || <span className="wp-muted">—</span>}</td>
                         <td className="wp-num">{r.quantity}</td>
-                        <td className="wp-num" style={{ whiteSpace: "nowrap" }}>{r.price ? formatMoney(r.price) : "—"}</td>
+                        <td className="wp-num" style={{ whiteSpace: "nowrap" }}>{r.price ? formatMoney(r.price, storeCurrency) : "—"}</td>
                         <td>{r.shopper}{r.shopper === "Guest" && r.visitor && <span className="wp-muted wp-small"> · {r.visitor}</span>}</td>
                         <td>{r.source}{r.campaign && <div className="wp-muted wp-small">{r.campaign}</div>}</td>
                         <td style={{ whiteSpace: "nowrap" }}>{[r.device, r.browser].filter(Boolean).join(" · ") || "—"}</td>

@@ -50,6 +50,7 @@ export async function GET() {
               orderNumber: o.orderNumber,
               trackingId: o.idempotencyKey ? o.idempotencyKey.replace('pai_', '').toUpperCase() : o._id.toString().slice(-12).toUpperCase(),
               total: o.financials.total,
+              currency: o.financials?.currency || "USD",
               date: o.createdAt,
               status: o.status,
               items: (o.items || []).map(item => ({
@@ -87,6 +88,7 @@ export async function GET() {
         orderNumber: o.orderNumber,
         trackingId: o.idempotencyKey ? o.idempotencyKey.replace('pai_', '').toUpperCase() : o._id.toString().slice(-12).toUpperCase(),
         total: o.financials.total,
+        currency: o.financials?.currency || "USD",
         date: o.createdAt,
         status: o.status,
         items: (o.items || []).map(item => ({

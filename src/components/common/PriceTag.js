@@ -4,7 +4,7 @@
 // sitemap). Prices come from src/lib/displayPricing.js through useDisplayPricing, so every surface shows the same
 // final price, struck prices, sale badge and conditional-offer note as the product page. The discounted price and the
 // badge use the sale colour (Discount.saleColor, kept readable by saleTone); struck prices stay grey.
-import { formatMoney } from "@/lib/money";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { useDisplayPricing, useSaleTone } from "@/lib/useStorePricing";
 
 /** "~~$300~~ ~~$250~~ $175": the struck prices that sit next to the final price. */
@@ -23,6 +23,7 @@ export function struckPrices(p) {
  */
 export default function PriceTag({ item, size = "card", className = "", showNote = true, tone = "foreground" }) {
   const p = useDisplayPricing(item);
+  const { price } = useMoney();
   const sale = useSaleTone();
   const struck = struckPrices(p);
   const muted = tone === "black" ? "text-black/45" : tone === "inherit" ? "opacity-50" : "text-foreground/45";
@@ -31,14 +32,14 @@ export default function PriceTag({ item, size = "card", className = "", showNote
 
   const struckList = struck.map((v, i) => (
     <span key={i} className={`${size === "compact" ? "text-[0.85em]" : "text-[10px] md:text-sm"} font-medium line-through ${muted}`}>
-      <span className="sr-only">{i === 0 && p.regular !== null ? "Regular price " : "Sale price "}</span>${formatMoney(v)}
+      <span className="sr-only">{i === 0 && p.regular !== null ? "Regular price " : "Sale price "}</span>{price(v)}
     </span>
   ));
 
   if (size === "compact") {
     return (
       <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 ${className}`} title={p.discountLabel || undefined}>
-        <span className="font-bold" style={saleText}>${formatMoney(p.final)}</span>
+        <span className="font-bold" style={saleText}>{price(p.final)}</span>
         {struckList}
         {p.promoApplied && p.promoPercent ? (
           <span className="text-[0.8em] font-bold whitespace-nowrap" style={saleText}>{"−"}{p.promoPercent}%</span>
@@ -52,7 +53,7 @@ export default function PriceTag({ item, size = "card", className = "", showNote
     <div className={`min-w-0 ${className}`}>
       <div className="flex flex-wrap items-baseline gap-x-2 md:gap-x-3 gap-y-0.5">
         <span className={`text-sm md:text-xl font-bold ${p.promoApplied ? "" : strong}`} style={saleText}>
-          {p.promoApplied && <span className="sr-only">Price after {p.discountLabel}: </span>}${formatMoney(p.final)}
+          {p.promoApplied && <span className="sr-only">Price after {p.discountLabel}: </span>}{price(p.final)}
         </span>
         {struckList}
       </div>

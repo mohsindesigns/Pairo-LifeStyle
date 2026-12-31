@@ -6,6 +6,7 @@ import { can } from "@/lib/rbac";
 import { orderLookupQuery } from "@/lib/orderLookup";
 import { isPayableByLink } from "@/lib/customOrderConstants";
 import { deactivateStripePaymentLink } from "@/lib/orderPaymentLink";
+import { formatPrice, normalizeCurrency } from "@/lib/money";
 
 /**
  * Lets an admin set the final price on a Custom Order (Custom Jacket Inquiry
@@ -55,7 +56,10 @@ export async function POST(req, { params }) {
 
     order.timeline.push({
       status: order.status,
-      message: `Final amount set to ${currency} ${amount.toLocaleString()} (was ${currency} ${previousTotal.toLocaleString()}).`,
+      // USD keeps its old "USD 450" wording; other currencies read "Rs 39,200".
+      message: normalizeCurrency(currency) === "USD"
+        ? `Final amount set to ${currency} ${amount.toLocaleString()} (was ${currency} ${previousTotal.toLocaleString()}).`
+        : `Final amount set to ${formatPrice(amount, currency)} (was ${formatPrice(previousTotal, currency)}).`,
       source: "Admin",
     });
 

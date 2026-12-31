@@ -9,7 +9,27 @@
  * Repeater lists use the builder's shape: [{ label }] (or the field names noted below).
  */
 
+import { formatPrice, normalizeCurrency } from "./money.js";
+
 const labels = (list) => list.map((label) => ({ label }));
+
+// The corporate gifting budget options as shipped (USD). The admin can edit them in the page builder.
+const DEFAULT_GIFT_BUDGETS = ["Under $50", "$50 to $100", "$100 to $200", "$200+", "Flexible"];
+// The same ranges for other store currencies, converted at 280 PKR to the dollar.
+const rs = (n) => formatPrice(n, "PKR");
+const GIFT_BUDGETS_BY_CURRENCY = {
+  PKR: [`Under ${rs(14000)}`, `${rs(14000)} to ${rs(28000)}`, `${rs(28000)} to ${rs(56000)}`, `${rs(56000)}+`, "Flexible"],
+};
+
+/**
+ * Budget options for the store currency. Only the untouched default (USD) list is swapped for the store currency's
+ * version; options the admin wrote themselves are shown as written.
+ */
+export function localizeGiftBudgets(list, currency) {
+  const local = GIFT_BUDGETS_BY_CURRENCY[normalizeCurrency(currency)];
+  if (!local || !Array.isArray(list) || list.length !== DEFAULT_GIFT_BUDGETS.length) return list;
+  return list.every((v, i) => v === DEFAULT_GIFT_BUDGETS[i]) ? [...local] : list;
+}
 
 export const SECTION_DEFAULTS = {
   corporate_gifting_hero: {
@@ -86,7 +106,7 @@ export const SECTION_DEFAULTS = {
       { label: "Something else", icon: "Plus" },
     ],
     occasions: labels(["Employee appreciation", "Client gifts", "Eid / festive", "Christmas / new year", "New joiner kit", "Event / conference", "Other"]),
-    budgets: labels(["Under $50", "$50 to $100", "$100 to $200", "$200+", "Flexible"]),
+    budgets: labels(DEFAULT_GIFT_BUDGETS),
     brandingStyles: labels(["Logo embossing", "Logo debossing", "Laser engraving", "Individual name engraving", "No branding"]),
     packagingOptions: labels(["Premium rigid gift box", "Branded box with your logo", "Eco kraft box", "Wooden box"]),
     leatherTypes: labels(["Full-grain cowhide", "Top-grain lambskin", "Genuine suede", "Nappa leather", "Vegan leather"]),

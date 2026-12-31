@@ -6,7 +6,8 @@ import { toast } from "react-hot-toast";
 import * as LucideIcons from "lucide-react";
 import { Upload, X, Check, AlertCircle, ArrowRight, Loader2, FileText, Gift } from "lucide-react";
 import TurnstileWidget from "@/components/common/TurnstileWidget";
-import { withSectionDefaults } from "@/lib/section-defaults";
+import { withSectionDefaults, localizeGiftBudgets } from "@/lib/section-defaults";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import DatePicker from "@/components/ui/DatePicker";
 
@@ -141,6 +142,7 @@ function UploadZone({ files, setFiles, max, extensions, accept, icon: Icon, prom
 
 export default function CorporateGiftingForm(props) {
   const cfg = withSectionDefaults("corporate_gifting_form", props);
+  const currency = useStoreCurrency();
   const {
     eyebrow, formTitle, formSubtitle, companyTitle, packTitle, packItemsLabel, brandingTitle, logoLabel,
     notesTitle, notesPlaceholder, referenceTitle, referenceDescription, submitText, disclaimer,
@@ -150,7 +152,7 @@ export default function CorporateGiftingForm(props) {
   const minQuantity = Math.max(1, Math.floor(Number(cfg.minQuantity)) || 10);
 
   const occasions = toList(cfg.occasions);
-  const budgets = toList(cfg.budgets);
+  const budgets = localizeGiftBudgets(toList(cfg.budgets), currency);
   const brandings = toList(cfg.brandingStyles);
   const packagings = toList(cfg.packagingOptions);
   const leathers = toList(cfg.leatherTypes);

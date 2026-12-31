@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Shuffle } from "lucide-react";
 import ProductCard from "./ProductCard";
+import { currencySymbol, isWholeCurrency } from "@/lib/money";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const COLUMN_CLASS = {
   "2": "grid-cols-2",
@@ -20,16 +22,19 @@ function shuffle(list) {
   return copy;
 }
 
-const formatPrice = (value) => `$${Number(value).toLocaleString("en-US")}`;
+// "$150" (USD reads as before) / "Rs 42,000" in the store currency.
+const formatPrice = (value, currency) =>
+  `${currencySymbol(currency)}${Number(value).toLocaleString("en-US", isWholeCurrency(currency) ? { maximumFractionDigits: 0 } : undefined)}`;
 
-function formatRange(range) {
+function formatRange(range, currency) {
   return range.maxPrice !== null && range.maxPrice !== undefined
-    ? `${formatPrice(range.minPrice)} – ${formatPrice(range.maxPrice)}`
-    : `${formatPrice(range.minPrice)} and up`;
+    ? `${formatPrice(range.minPrice, currency)} – ${formatPrice(range.maxPrice, currency)}`
+    : `${formatPrice(range.minPrice, currency)} and up`;
 }
 
 function RangeBlock({ range, index, layout, columns, exploreLabel, showCount, allowReshuffle, dark }) {
   const [items, setItems] = useState(range.products || []);
+  const currency = useStoreCurrency();
   const canReshuffle = allowReshuffle && range.randomize;
 
   useEffect(() => {
@@ -56,7 +61,7 @@ function RangeBlock({ range, index, layout, columns, exploreLabel, showCount, al
                 {range.badge}
               </span>
             )}
-            <span className="text-xs font-medium tabular-nums opacity-60">{formatRange(range)}</span>
+            <span className="text-xs font-medium tabular-nums opacity-60">{formatRange(range, currency)}</span>
           </div>
           {range.label && <h3 className="heading-font text-2xl md:text-3xl leading-tight">{range.label}</h3>}
           {showCount === "yes" && <p className="text-xs opacity-60">{countText}</p>}
@@ -120,6 +125,7 @@ export default function PriceRangeShowcase({
   shuffle: shuffleSetting = "yes",
   ranges = [],
 }) {
+  const currency = useStoreCurrency();
   if (!ranges.length) return null;
 
   const dark = background === "dark";
@@ -144,7 +150,7 @@ export default function PriceRangeShowcase({
                     dark ? "border-white/20 hover:bg-white hover:text-black" : "border-neutral-300 hover:bg-neutral-900 hover:text-white"
                   }`}
                 >
-                  {range.label || formatRange(range)}
+                  {range.label || formatRange(range, currency)}
                 </a>
               ))}
             </nav>

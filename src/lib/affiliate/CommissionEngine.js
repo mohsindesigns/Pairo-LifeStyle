@@ -4,6 +4,11 @@ import AffiliateCommission from "../../models/AffiliateCommission.js";
 import AffiliateSettings from "../../models/AffiliateSettings.js";
 import AffiliateLedger from "../../models/AffiliateLedger.js";
 import mongoose from "mongoose";
+import { formatPrice, normalizeCurrency } from "../money.js";
+import { getStoreCurrency } from "../storeCurrency-server.js";
+
+// Money in ledger texts the affiliate reads: "$12.5" (USD, as before) or "Rs 3,500" (the store currency).
+const ledgerMoney = (n, currency) => (normalizeCurrency(currency) === "USD" ? `$${n}` : formatPrice(n, currency));
 
 export class CommissionEngine {
   /**
@@ -164,7 +169,7 @@ export class CommissionEngine {
           source: 'Reversal',
           referenceModel: 'AffiliateCommission',
           referenceId: commission._id,
-          description: `Partial reversal of $${reversalAmount} due to partial refund of $${refundAmount} (Order #${commission.orderNumber})`
+          description: `Partial reversal of ${ledgerMoney(reversalAmount, await getStoreCurrency())} due to partial refund of ${ledgerMoney(refundAmount, await getStoreCurrency())} (Order #${commission.orderNumber})`
         }, session);
 
         console.log(`[CommissionEngine] Partially reversed commission of $${reversalAmount} for affiliate ${affiliate.referralCode}. Refund amount: $${refundAmount}`);

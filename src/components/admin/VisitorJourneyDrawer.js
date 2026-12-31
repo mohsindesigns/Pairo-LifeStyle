@@ -8,8 +8,8 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, LogOut, User, X } from "lucide-react";
-import { Notice } from "@/components/admin/ui";
-import { formatCurrency } from "@/lib/currency";
+import { Notice, formatMoney } from "@/components/admin/ui";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { JOURNEY_STEPS, journeyProgress, progressSentence, leftSiteLine, errorWords, cartScopedEvents } from "@/lib/journeyStage";
 import { PreviewLink } from "@/components/ui/preview-panel";
 
@@ -193,7 +193,10 @@ const sessionLine = (session, pages) =>
  * Props: visitorId or cartId (one of them), onClose, and optionally onOpenCart(cartId) (the carts
  * page shows the cart in place; elsewhere "Open the abandoned cart" links to it), currency.
  */
-export default function VisitorJourneyDrawer({ visitorId, cartId, onClose, onOpenCart, currency = "USD" }) {
+export default function VisitorJourneyDrawer({ visitorId, cartId, onClose, onOpenCart, currency: currencyProp }) {
+  // Live carts and visits are in the store currency (callers may pass it in).
+  const storeCurrency = useStoreCurrency();
+  const currency = currencyProp || storeCurrency;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [openEarlier, setOpenEarlier] = useState({});
@@ -218,7 +221,7 @@ export default function VisitorJourneyDrawer({ visitorId, cartId, onClose, onOpe
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const money = (n) => formatCurrency(Number(n) || 0, currency);
+  const money = (n) => formatMoney(Number(n) || 0, currency);
   const cart = data?.cart || null;
   const sessions = useMemo(() => data?.sessions || [], [data]); // newest first
 

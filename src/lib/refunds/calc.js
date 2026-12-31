@@ -7,6 +7,8 @@
 // refund leaves nothing on the order (every unit and the shipping refunded), the whole remaining balance is
 // refunded instead, so rounding never strands a few cents.
 
+import { formatPriceFixed, normalizeCurrency } from "../money.js";
+
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 const ACTIVE_REFUND = new Set(["Pending", "Processing"]);
@@ -124,7 +126,9 @@ export function quoteRefund(order, input = {}, { excludeRefundId = null } = {}) 
   if (input.amount !== undefined && input.amount !== null && input.amount !== "") {
     const override = round2(input.amount);
     if (!Number.isFinite(Number(input.amount)) || override <= 0) return fail("Enter a refund amount greater than zero.");
-    if (override > remainingBefore + 0.001) return fail(`The most that can still be refunded is ${remainingBefore.toFixed(2)}.`);
+    // In the order's own currency (old orders without one are USD); USD keeps its old "12.50".
+    const cur = normalizeCurrency(fin.currency || "USD");
+    if (override > remainingBefore + 0.001) return fail(`The most that can still be refunded is ${cur === "USD" ? remainingBefore.toFixed(2) : formatPriceFixed(remainingBefore, cur)}.`);
     amountOverridden = override !== total;
     total = override;
   }

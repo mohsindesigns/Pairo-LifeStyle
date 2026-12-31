@@ -11,6 +11,16 @@ import SiteConfig from '@/models/SiteConfig';
 import { ARTWORK_SLOTS } from './customizationOptions';
 import { M2M_FIELD_LABELS, M2M_LATER_NOTE } from './madeToMeasureFields';
 import { fillPlaceholders, fillSubject, plainTextToParagraphs } from './referrals/text';
+import { formatPrice, formatPriceFixed, normalizeCurrency } from './money';
+import { getStoreCurrency } from './storeCurrency-server';
+
+// Money in emails. USD keeps exactly the text these emails have always shown (each spot passes its old USD text);
+// any other currency uses the shared helpers ("Rs 39,200"). An order's email uses the order's own currency
+// (old orders saved without one are USD); everything else uses the store currency.
+const isUsd = (currency) => normalizeCurrency(currency) === 'USD';
+const orderCurrency = (order) => normalizeCurrency(order?.financials?.currency || 'USD');
+function mailMoney(n, currency, usdText) { return isUsd(currency) ? usdText : formatPrice(n, currency); }
+function mailMoneyFixed(n, currency, usdText) { return isUsd(currency) ? usdText : formatPriceFixed(n, currency); }
 
 function getSmtpPassword(secretKey, region) {
   if (!secretKey) return '';
@@ -480,6 +490,7 @@ export async function sendAffiliatePasswordReset(toEmail, name, resetUrl) {
  * Send Order Confirmation Email to Customer
  */
 export async function sendOrderConfirmation(order) {
+  const currency = orderCurrency(order);
   const w = await wording('orderConfirmation', { name: order.shippingAddress?.fullName?.split(' ')[0] || 'there', orderNumber: order.orderNumber });
   const itemsRows = (order.items || []).map((item) => `
     <tr>
@@ -489,7 +500,7 @@ export async function sendOrderConfirmation(order) {
         ${item.madeToMeasure?.enabled ? `<br/><span style="color:${BRAND.ink};font-size:12px;font-weight:700;">Made to Measure</span>${customizationArtworkHtml({ artwork: item.madeToMeasure.artwork }, emailStoreUrl(), { showNone: false })}` : ''}
       </td>
       <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};text-align:center;color:${BRAND.ink};">${item.quantity}</td>
-      <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};text-align:right;color:${BRAND.ink};font-weight:700;">$${((item.priceAtPurchase || 0) * (item.quantity || 1)).toLocaleString()}</td>
+      <td style="padding:12px 10px;border-bottom:1px solid ${BRAND.border};text-align:right;color:${BRAND.ink};font-weight:700;">${mailMoney((item.priceAtPurchase || 0) * (item.quantity || 1), currency, `$${((item.priceAtPurchase || 0) * (item.quantity || 1)).toLocaleString()}`)}</td>
     </tr>`).join('');
 
   const itemsTable = `
@@ -502,7 +513,7 @@ export async function sendOrderConfirmation(order) {
       <tbody>${itemsRows}</tbody>
       <tfoot><tr>
         <td colspan="2" style="padding:16px 10px;text-align:right;font-weight:700;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">${order.payment?.status === "Paid" ? "Total Paid" : "Total Due"}</td>
-        <td style="padding:16px 10px;text-align:right;font-weight:800;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">${Number(order.financials?.total || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
+        <td style="padding:16px 10px;text-align:right;font-weight:800;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">${mailMoney(order.financials?.total || 0, currency, Number(order.financials?.total || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }))}</td>
       </tr></tfoot>
     </table>`;
 
@@ -557,6 +568,8 @@ export async function sendAdminOrderNotification(order) {
   if (!adminEmail) return;
 
   const dashboardUrl = `${process.env.NEXTAUTH_URL || 'https://pairolifestyle.com'}/admin/orders/${order._id}`;
+  const currency = orderCurrency(order);
+  const totalText = mailMoney(order.financials?.total || 0, currency, `$${(order.financials?.total || 0).toLocaleString()}`);
   const html = emailShell({
     eyebrow: 'Admin Notification',
     heading: 'New Order Received',
@@ -567,7 +580,7 @@ export async function sendAdminOrderNotification(order) {
         fieldRow('Customer', escapeHtml(order.shippingAddress?.fullName || 'N/A')) +
         fieldRow('Email', escapeHtml(order.customer?.email || 'N/A')) +
         fieldRow('Items', String((order.items || []).length)) +
-        fieldRow('Total', `<span style="font-size:16px;font-weight:800;">$${(order.financials?.total || 0).toLocaleString()}</span>`)
+        fieldRow('Total', `<span style="font-size:16px;font-weight:800;">${totalText}</span>`)
       ))}
       ${(order.items || []).filter((it) => it.madeToMeasure?.enabled).map((it) => madeToMeasureEmailPanel(it, emailStoreUrl())).join('')}
       ${buttonBlock(dashboardUrl, 'View Order In Dashboard')}
@@ -576,7 +589,7 @@ export async function sendAdminOrderNotification(order) {
 
   await dispatchEmail({
     to: adminEmail,
-    subject: `New Order: #${order.orderNumber} — $${(order.financials?.total || 0).toLocaleString()}`,
+    subject: `New Order: #${order.orderNumber} — ${totalText}`,
     html,
     from: getFromAddress('PAIRO System'),
     label: `Admin order notification (#${order.orderNumber})`,
@@ -632,6 +645,7 @@ export async function sendAffiliateApplicationReceived(toEmail, affiliateName) {
  * Send Affiliate Application Approved email
  */
 export async function sendAffiliateApplicationApproved(toEmail, affiliateName, referralCode, tempPassword, commissionType = 'Percentage', commissionRate = 5) {
+  const currency = await getStoreCurrency();
   const loginUrl = `${process.env.NEXTAUTH_URL || 'https://pairolifestyle.com'}/affiliate-login`;
 
   const html = emailShell({
@@ -645,7 +659,7 @@ export async function sendAffiliateApplicationApproved(toEmail, affiliateName, r
         fieldRow('Login Email', escapeHtml(toEmail)) +
         fieldRow('Temporary Password', `<span style="font-family:monospace;background:${BRAND.paper};border:1px solid ${BRAND.border};padding:3px 8px;border-radius:4px;">${escapeHtml(tempPassword)}</span>`) +
         fieldRow('Referral Code', escapeHtml(referralCode)) +
-        fieldRow('Commission Rate', commissionType === 'Fixed' ? `$${commissionRate} fixed per product sold` : `${commissionRate}% on all delivered orders`)
+        fieldRow('Commission Rate', commissionType === 'Fixed' ? `${mailMoney(commissionRate, currency, `$${commissionRate}`)} fixed per product sold` : `${commissionRate}% on all delivered orders`)
       ), { title: 'Your Account Details' })}
       <div style="padding-top:20px;border-top:1px solid ${BRAND.border};">
         <p style="margin:0;color:${BRAND.muted};font-size:13px;">Kind regards,</p>
@@ -683,12 +697,13 @@ export async function sendAffiliateApplicationRejected(toEmail, affiliateName, r
  * Send Affiliate Payout Update email
  */
 export async function sendAffiliatePayoutUpdate(toEmail, affiliateName, amount, status, notes) {
+  const currency = await getStoreCurrency();
   const html = emailShell({
     eyebrow: 'Affiliate Partners',
     heading: 'Payout Update',
     bodyHtml: `
       <p style="margin:0 0 16px;color:${BRAND.muted};font-size:14px;">Dear ${escapeHtml(affiliateName)},</p>
-      <p style="margin:0 0 8px;color:${BRAND.ink};font-size:15px;line-height:1.7;">This is an update regarding your affiliate payout request of <strong>$${Number(amount).toLocaleString()}</strong>.</p>
+      <p style="margin:0 0 8px;color:${BRAND.ink};font-size:15px;line-height:1.7;">This is an update regarding your affiliate payout request of <strong>${mailMoney(Number(amount), currency, `$${Number(amount).toLocaleString()}`)}</strong>.</p>
       <p style="margin:0 0 ${notes ? '20px' : '0'};color:${BRAND.ink};font-size:15px;">Status: <strong style="text-transform:uppercase;">${escapeHtml(status)}</strong></p>
       ${notes ? emailPanel(`<p style="margin:0;color:${BRAND.ink};font-size:14px;line-height:1.6;"><strong>Notes:</strong> ${escapeHtml(notes)}</p>`) : ''}
       <div style="padding-top:20px;border-top:1px solid ${BRAND.border};">
@@ -698,7 +713,7 @@ export async function sendAffiliatePayoutUpdate(toEmail, affiliateName, amount, 
     `,
   });
 
-  await dispatchEmail({ to: toEmail, subject: `Affiliate Payout Update: $${amount} — Pairo Lifestyle`, html, from: getFromAddress('PAIRO Affiliates'), label: 'Affiliate payout update' });
+  await dispatchEmail({ to: toEmail, subject: `Affiliate Payout Update: ${mailMoney(Number(amount), currency, `$${amount}`)} — Pairo Lifestyle`, html, from: getFromAddress('PAIRO Affiliates'), label: 'Affiliate payout update' });
 }
 
 // ─── CUSTOM ORDER EMAILS ───────────────────────────────────────────────────────
@@ -1061,7 +1076,7 @@ export async function sendPaymentLinkEmail(order, paymentLinkUrl) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.surface};border:1px solid ${BRAND.border};border-radius:10px;margin:0 0 28px;">
         <tr><td style="padding:24px;text-align:center;">
           <p style="margin:0 0 6px;color:${BRAND.muted};font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">Amount Due</p>
-          <p style="margin:0;color:${BRAND.ink};font-size:34px;font-weight:800;">${currency} ${total.toLocaleString()}</p>
+          <p style="margin:0;color:${BRAND.ink};font-size:34px;font-weight:800;">${mailMoney(total, currency, `${currency} ${total.toLocaleString()}`)}</p>
         </td></tr>
       </table>
       ${buttonBlock(paymentLinkUrl, 'Pay Now')}
@@ -1093,14 +1108,14 @@ export async function sendOrderInvoiceEmail(order) {
     <tr>
       <td style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.ink};">${escapeHtml(item.name || '')}</td>
       <td style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.muted};text-align:center;">${item.quantity || 1}</td>
-      <td style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.ink};text-align:right;font-weight:700;">${currency} ${((item.priceAtPurchase || 0) * (item.quantity || 1)).toLocaleString()}</td>
+      <td style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:13px;color:${BRAND.ink};text-align:right;font-weight:700;">${mailMoney(((item.priceAtPurchase || 0) * (item.quantity || 1)), currency, `${currency} ${((item.priceAtPurchase || 0) * (item.quantity || 1)).toLocaleString()}`)}</td>
     </tr>`).join('');
 
   const totalsRows = `
-    <tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Subtotal</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${currency} ${(order.financials?.subtotal || 0).toLocaleString()}</td></tr>
-    ${order.financials?.shippingCost ? `<tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Shipping</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${currency} ${order.financials.shippingCost.toLocaleString()}</td></tr>` : ''}
-    ${order.financials?.tax ? `<tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Tax</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${currency} ${order.financials.tax.toLocaleString()}</td></tr>` : ''}
-    <tr><td style="padding:14px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">Total</td><td style="padding:14px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};text-align:right;border-top:2px solid ${BRAND.ink};">${currency} ${(order.financials?.total || 0).toLocaleString()}</td></tr>
+    <tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Subtotal</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${mailMoney((order.financials?.subtotal || 0), currency, `${currency} ${(order.financials?.subtotal || 0).toLocaleString()}`)}</td></tr>
+    ${order.financials?.shippingCost ? `<tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Shipping</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${mailMoney(order.financials.shippingCost, currency, `${currency} ${order.financials.shippingCost.toLocaleString()}`)}</td></tr>` : ''}
+    ${order.financials?.tax ? `<tr><td style="padding:4px 0;font-size:13px;color:${BRAND.muted};">Tax</td><td style="padding:4px 0;font-size:13px;color:${BRAND.ink};text-align:right;">${mailMoney(order.financials.tax, currency, `${currency} ${order.financials.tax.toLocaleString()}`)}</td></tr>` : ''}
+    <tr><td style="padding:14px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};border-top:2px solid ${BRAND.ink};">Total</td><td style="padding:14px 0 0;font-size:15px;font-weight:800;color:${BRAND.ink};text-align:right;border-top:2px solid ${BRAND.ink};">${mailMoney((order.financials?.total || 0), currency, `${currency} ${(order.financials?.total || 0).toLocaleString()}`)}</td></tr>
   `;
 
   const paymentCta = order.payment?.status !== 'Paid' && order.paymentLink?.url
@@ -1155,13 +1170,14 @@ export async function sendRefundReceiptEmail(order, refund, pdfBuffer) {
   const w = await wording('refundReceipt', { name: order.shippingAddress?.fullName?.split(' ')[0] || 'there', orderNumber: order.orderNumber });
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const currency = order.financials?.currency || 'USD';
-  const money = (n) => {
+  const usdMoney = (n) => {
     try {
       return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(n) || 0);
     } catch {
       return `${currency} ${(Number(n) || 0).toFixed(2)}`;
     }
   };
+  const money = (n) => mailMoneyFixed(n, currency, usdMoney(n));
   const fullName = escapeHtml(order.shippingAddress?.fullName || 'there');
   const card = refund.cardLast4
     ? `${escapeHtml(refund.cardBrand ? refund.cardBrand.charAt(0).toUpperCase() + refund.cardBrand.slice(1) : 'Card')} ending in ${escapeHtml(refund.cardLast4)}`
@@ -1366,9 +1382,9 @@ function emailFirstName(cart) {
   return raw;
 }
 
-function emailMoney(n) {
-  const v = Math.round((Number(n) || 0) * 100) / 100;
-  return `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+// "$199" / "$24.50" (USD, unchanged) or "Rs 39,200": formatPrice gives exactly the old USD text.
+function emailMoney(n, currency = 'USD') {
+  return formatPrice(Number(n) || 0, currency);
 }
 
 // A real countdown only: it is derived from the code's actual end date, never invented.
@@ -1385,7 +1401,7 @@ const attrUrl = (u) => String(u).replace(/&/g, "&amp;").replace(/"/g, "&quot;").
 
 const EMAIL_ACCENT = '#B98A4E'; // warm leather tan, used only for small accents next to the brand brown
 
-function renderRecoveryEmail({ kind, cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras = {}, expiresAt = null }) {
+function renderRecoveryEmail({ kind, cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras = {}, expiresAt = null, currency = 'USD' }) {
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const storeUrl = abandonedCartStoreUrl();
   const checkoutUrl = abandonedCartCheckoutUrl(storeUrl, recoveryToken);
@@ -1410,7 +1426,7 @@ function renderRecoveryEmail({ kind, cartSnapshot, voucherCode, offerText, oneTi
         <p style="margin:0;color:${BRAND.ink};font-size:15px;font-weight:700;line-height:1.35;">${escapeHtml(it.name || 'Item')}</p>
         <p style="margin:4px 0 0;color:${BRAND.muted};font-size:12px;">Qty ${qty}</p>
       </td>
-      <td style="padding:12px 16px 12px 0;vertical-align:middle;text-align:right;color:${BRAND.ink};font-size:15px;font-weight:800;white-space:nowrap;">${emailMoney((Number(it.price) || 0) * qty)}</td>
+      <td style="padding:12px 16px 12px 0;vertical-align:middle;text-align:right;color:${BRAND.ink};font-size:15px;font-weight:800;white-space:nowrap;">${emailMoney((Number(it.price) || 0) * qty, currency)}</td>
     </tr>`;
   };
   const heroHtml = shown.length ? `
@@ -1473,7 +1489,7 @@ function renderRecoveryEmail({ kind, cartSnapshot, voucherCode, offerText, oneTi
       <a href="${url}" style="text-decoration:none;color:${BRAND.ink};display:block;">
         ${img ? `<img src="${attrUrl(img)}" width="130" alt="${escapeHtml(p.name || '')}" style="display:block;width:100%;max-width:130px;max-height:150px;height:auto;margin:0 auto;border:0;border-radius:8px;background:${BRAND.surface};" />` : ''}
         <span style="display:block;margin-top:8px;font-size:12px;font-weight:700;line-height:1.3;color:${BRAND.ink};">${escapeHtml(String(p.name || '').slice(0, 48))}</span>
-        <span style="display:block;margin-top:2px;font-size:12px;color:${BRAND.muted};">${emailMoney(p.price)}</span>
+        <span style="display:block;margin-top:2px;font-size:12px;color:${BRAND.muted};">${emailMoney(p.price, currency)}</span>
       </a></td>`;
   };
   const favHtml = favs.length ? `
@@ -1534,9 +1550,9 @@ function renderRecoveryEmail({ kind, cartSnapshot, voucherCode, offerText, oneTi
  * AbandonedCart doc (items, contact, shippingAddress...). `voucherCode` is the personal code to feature. `extras` is
  * { review, favorites } fetched by the service (real data only); `voucherExpiresAt` is the code's real end date.
  */
-export function buildAbandonedCartEmail(cartSnapshot, voucherCode, { discountPercent = 15, discountLabel = null, oneTime = false, recoveryToken = null, extras = {}, voucherExpiresAt = null } = {}) {
+export function buildAbandonedCartEmail(cartSnapshot, voucherCode, { discountPercent = 15, discountLabel = null, oneTime = false, recoveryToken = null, extras = {}, voucherExpiresAt = null, currency = 'USD' } = {}) {
   const offerText = discountLabel || `${discountPercent}% off`;
-  const html = renderRecoveryEmail({ kind: 'first', cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras, expiresAt: voucherExpiresAt });
+  const html = renderRecoveryEmail({ kind: 'first', cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras, expiresAt: voucherExpiresAt, currency });
   return { subject: `You left something behind — here's ${offerText}`, html };
 }
 
@@ -1548,7 +1564,7 @@ export function buildAbandonedCartEmail(cartSnapshot, voucherCode, { discountPer
 export async function sendAbandonedCartEmail(email, cartSnapshot, voucherCode, options = {}) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
-  const { subject, html } = buildAbandonedCartEmail(cartSnapshot, voucherCode, options);
+  const { subject, html } = buildAbandonedCartEmail(cartSnapshot, voucherCode, { ...options, currency: options.currency || await getStoreCurrency() });
   const info = await dispatchEmail({
     to: email,
     subject,
@@ -1565,10 +1581,10 @@ export async function sendAbandonedCartEmail(email, cartSnapshot, voucherCode, o
  * The one-time follow-up sent ~24h after the first abandoned-cart email when the shopper still has not ordered.
  * It re-mentions the SAME code (no new voucher is created) and carries its own recovery link to the same saved cart.
  */
-export function buildAbandonedCartReminderEmail(cartSnapshot, voucherCode, { discountLabel = null, discountPercent = 15, oneTime = false, recoveryToken = null, extras = {}, voucherExpiresAt = null } = {}) {
+export function buildAbandonedCartReminderEmail(cartSnapshot, voucherCode, { discountLabel = null, discountPercent = 15, oneTime = false, recoveryToken = null, extras = {}, voucherExpiresAt = null, currency = 'USD' } = {}) {
   const offerText = discountLabel || `${discountPercent}% off`;
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
-  const html = renderRecoveryEmail({ kind: 'reminder', cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras, expiresAt: voucherExpiresAt });
+  const html = renderRecoveryEmail({ kind: 'reminder', cartSnapshot, voucherCode, offerText, oneTime, recoveryToken, extras, expiresAt: voucherExpiresAt, currency });
   return { subject: `Your cart is still waiting at ${storeName}`, html };
 }
 
@@ -1576,7 +1592,7 @@ export function buildAbandonedCartReminderEmail(cartSnapshot, voucherCode, { dis
 export async function sendAbandonedCartReminderEmail(email, cartSnapshot, voucherCode, options = {}) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
-  const { subject, html } = buildAbandonedCartReminderEmail(cartSnapshot, voucherCode, options);
+  const { subject, html } = buildAbandonedCartReminderEmail(cartSnapshot, voucherCode, { ...options, currency: options.currency || await getStoreCurrency() });
   const info = await dispatchEmail({
     to: email,
     subject,
@@ -1599,14 +1615,15 @@ export async function sendAbandonedCartReminderEmail(email, cartSnapshot, vouche
 export async function sendCouponAssignedEmail(email, discount) {
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
+  const currency = await getStoreCurrency();
 
   const valueText = discount.type === 'percentage'
     ? `${Number(discount.value)}% off`
-    : `$${Number(discount.value).toLocaleString()} off`;
+    : `${mailMoney(Number(discount.value), currency, `$${Number(discount.value).toLocaleString()}`)} off`;
 
   const conditions = [
-    discount.minPurchase > 0 && `Minimum purchase of $${Number(discount.minPurchase).toLocaleString()}`,
-    discount.maxDiscountAmount && `Capped at $${Number(discount.maxDiscountAmount).toLocaleString()} off`,
+    discount.minPurchase > 0 && `Minimum purchase of ${mailMoney(Number(discount.minPurchase), currency, `$${Number(discount.minPurchase).toLocaleString()}`)}`,
+    discount.maxDiscountAmount && `Capped at ${mailMoney(Number(discount.maxDiscountAmount), currency, `$${Number(discount.maxDiscountAmount).toLocaleString()}`)} off`,
     discount.endDate && `Valid until ${new Date(discount.endDate).toLocaleDateString()}`,
   ].filter(Boolean).join(' · ');
 
@@ -1786,11 +1803,11 @@ function referralParagraphs(text, vars) {
 const formatEmailDate = (d) => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 /** Pure: the "Refer a friend" invite. */
-export function buildReferralInviteEmail({ firstName, code, friendPercent, rewardPercent, minPurchase = 0, subject, heading, body }) {
+export function buildReferralInviteEmail({ firstName, code, friendPercent, rewardPercent, minPurchase = 0, subject, heading, body, currency = 'USD' }) {
   const storeName = process.env.STORE_NAME || 'PAIRO Lifestyle';
   const storeUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'https://pairolifestyle.com').replace(/\/$/, '');
   const vars = { firstName: String(firstName || '').trim() || 'there', code, percent: friendPercent, rewardPercent, store: storeName };
-  const minText = Number(minPurchase) > 0 ? ` on orders of $${Number(minPurchase).toFixed(2)} or more` : '';
+  const minText = Number(minPurchase) > 0 ? ` on orders of ${mailMoneyFixed(Number(minPurchase), currency, `$${Number(minPurchase).toFixed(2)}`)} or more` : '';
 
   const codeHtml = emailPanel(`
     <p style="margin:0 0 14px;color:${BRAND.ink};font-size:15px;line-height:1.6;">Your friend gets <strong>${escapeHtml(String(friendPercent))}% off</strong> their first order with this code:</p>
@@ -1843,7 +1860,7 @@ async function sendReferralMail(to, subject, html) {
 
 export async function sendReferralInviteEmail(to, options) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
-  const { subject, html } = buildReferralInviteEmail(options);
+  const { subject, html } = buildReferralInviteEmail({ ...options, currency: options?.currency || await getStoreCurrency() });
   return sendReferralMail(to, subject, html);
 }
 

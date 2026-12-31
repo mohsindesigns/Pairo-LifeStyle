@@ -2,7 +2,8 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { cartColorHex } from "@/lib/cartColor";
-import { formatMoney } from "@/lib/money";
+import { fixedAmount } from "@/lib/displayPricing";
+import { useMoney } from "@/lib/useStoreCurrency";
 import { useShippingEstimate, shippingRowText, amountToFreeShipping } from "@/lib/useShippingEstimate";
 import { X, Plus, Minus, ShoppingBag, ArrowRight, Trash2 } from "lucide-react";
 import Image from "next/image";
@@ -17,6 +18,7 @@ import { useCartPricingDisplay, CartLinePrice } from "@/components/common/CartPr
 
 export default function CartDrawer() {
   const siteData = useSiteData();
+  const { currency, price } = useMoney();
   const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartSubtotal, affiliateDiscount, affiliateDiscountAmount, appliedPromo, discountTotal } = useCart();
   // Each applied promotion as its own Discount line (the automatic sale by name), adding up to the server's total.
   const { lines: priceLines, rows: discountLines, tone: saleTone } = useCartPricingDisplay();
@@ -196,30 +198,30 @@ export default function CartDrawer() {
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
                     <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Subtotal</span>
-                    <span className="text-lg font-bold heading-font tracking-tight">${formatMoney(cartSubtotal)}</span>
+                    <span className="text-lg font-bold heading-font tracking-tight">{price(cartSubtotal)}</span>
                   </div>
                   {discountLines.map((row) => (
                     <div key={row.key} className="flex justify-between items-center gap-3" style={row.isSitewide ? { color: saleTone.text } : undefined}>
                       <span className="uppercase tracking-widest font-bold text-[10px]">{row.label}</span>
-                      <span className="text-[12px] font-bold font-mono whitespace-nowrap">{"\u2212"}${formatMoney(row.amount)}</span>
+                      <span className="text-[12px] font-bold font-mono whitespace-nowrap">{"\u2212"}{price(row.amount)}</span>
                     </div>
                   ))}
                   {affiliateDiscount?.type !== 'None' && affiliateDiscountAmount > 0 && (
                     <div className="flex justify-between items-center">
                       <span className="text-black uppercase tracking-widest font-bold text-[10px]">Referral Discount</span>
-                      <span className="text-[12px] font-bold text-black font-mono">-${affiliateDiscountAmount.toFixed(2)}</span>
+                      <span className="text-[12px] font-bold text-black font-mono">-{fixedAmount(affiliateDiscountAmount, currency)}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center">
                     <span className="text-black/50 uppercase tracking-widest font-bold text-[10px]">Shipping</span>
                     <span className="text-[10px] font-bold text-black/75 uppercase tracking-widest">
-                      {siteData?.commerce?.shippingEnabled === false ? "Free" : shippingRowText(shippingEstimate, cartSubtotal)}
+                      {siteData?.commerce?.shippingEnabled === false ? "Free" : shippingRowText(shippingEstimate, cartSubtotal, currency)}
                     </span>
                   </div>
                   {siteData?.commerce?.shippingEnabled !== false && freeShipLeft !== null && (
                     <div className="pt-1">
                       <p className="text-[10px] font-semibold text-black/60 tracking-wide">
-                        Add ${formatMoney(freeShipLeft)} more for free shipping
+                        Add {price(freeShipLeft)} more for free shipping
                       </p>
                       <div className="mt-1 h-[3px] w-full rounded-full bg-black/[0.06] overflow-hidden">
                         <div

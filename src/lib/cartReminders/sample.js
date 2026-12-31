@@ -5,6 +5,7 @@ import { marketingBaseUrl } from "@/lib/marketing/tokens";
 import { cleanReminder } from "./validate";
 import { cartSavings } from "./pricing";
 import { loadCartLines, buildTags, renderForCart, sampleCart, sampleDiscount } from "./render";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 /**
  * Renders an email from the editor (saved or not) with sample cart data: two published products,
@@ -18,9 +19,10 @@ export async function renderSample(body) {
   const cart = await sampleCart();
   const lines = await loadCartLines(cart);
   const coupon = reminder.discount.mode === "coupon" && reminder.discount.couponId ? await Discount.findById(reminder.discount.couponId).lean() : null;
-  const discount = sampleDiscount(reminder, { coupon });
+  const currency = await getStoreCurrency();
+  const discount = sampleDiscount(reminder, { coupon, currency });
   const savings = discount ? null : await cartSavings(cart, lines);
-  const tags = buildTags({ cart, lines, discount, savings, settings, checkoutUrl: `${marketingBaseUrl()}/checkout` });
+  const tags = buildTags({ cart, lines, discount, savings, settings, checkoutUrl: `${marketingBaseUrl()}/checkout`, currency });
   const out = await renderForCart(reminder, { tags, settings });
   return { ...out, settings };
 }

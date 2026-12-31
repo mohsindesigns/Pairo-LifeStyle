@@ -14,7 +14,8 @@ import { normalizeEmail, logActivities, erasedAddress } from "./contacts";
 import { SOURCES, SOURCE_TYPES, SUPPRESSED_STATUSES } from "./sources";
 import { OPT_IN_TEXT } from "./consent-text";
 import { markSyncRun } from "./settings";
-import { splitName, round2, COUNTED_ORDER_FILTER, ORDER_NET_EXPR } from "./capture";
+import { splitName, round2, COUNTED_ORDER_FILTER, ORDER_NET_EXPR, cartLabelMoney } from "./capture";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 // Backfill: builds the marketing audience from everything already in the database (every place a
 // lead or customer was ever stored). Same rules as live capture (src/lib/marketing/capture.js):
@@ -217,14 +218,14 @@ const PASSES = [
     model: AbandonedCart,
     filter: { status: "active", "contact.email": { $exists: true, $nin: [null, ""] } },
     select: "contact shippingAddress.fullName shippingAddress.phone items cartTotal cartSubtotal createdAt",
-    map: (d) => {
+    map: (d, { currency } = {}) => {
       const fromAddress = splitName(d.shippingAddress?.fullName);
       const n = (d.items || []).length;
       return [{
         type: "abandoned_cart",
         email: d.contact?.email,
         refId: d._id,
-        label: `Checkout started: ${n} item${n === 1 ? "" : "s"}, $${round2(d.cartTotal || d.cartSubtotal).toFixed(2)}`,
+        label: `Checkout started: ${n} item${n === 1 ? "" : "s"}, ${cartLabelMoney(round2(d.cartTotal || d.cartSubtotal), currency)}`,
         at: d.createdAt,
         firstName: d.contact?.firstName || fromAddress.firstName,
         lastName: d.contact?.lastName || fromAddress.lastName,
@@ -436,8 +437,9 @@ async function applyBatch(records, pass, ctx) {
   const now = new Date();
   const intents = [];
   const cartRefsToRemove = [];
+  const currency = await getStoreCurrency();
   for (const rec of records) {
-    for (const intent of pass.map(rec)) {
+    for (const intent of pass.map(rec, { currency })) {
       if (intent.removeCartRef) {
         cartRefsToRemove.push(intent.removeCartRef);
         continue;

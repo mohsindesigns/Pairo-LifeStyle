@@ -27,6 +27,7 @@ import { SOURCES, SOURCE_TYPES, CONTACT_STATUSES, CONTACT_STATUS_LABELS } from "
 import AddContactModal from "./AddContactModal";
 import SyncDialog from "./SyncDialog";
 import { Avatar, CategoryBadges, STATUS_DOT, TagInput, displayName, downloadPost, money, usePerms } from "./shared";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import Select from "@/components/ui/Select";
 
 const PAGE_SIZE = 25;
@@ -66,6 +67,7 @@ function filterQuery(f) {
 
 export default function ContactsBrowser() {
   const sp = useSearchParams();
+  const storeCurrency = useStoreCurrency();
   const router = useRouter();
   const pathname = usePathname();
   const perms = usePerms();
@@ -216,7 +218,7 @@ export default function ContactsBrowser() {
         c.orders > 0 ? (
           <span className="mk-num">
             {formatNumber(c.orders)}
-            <span className="mka-sub">{money(c.spent)}</span>
+            <span className="mka-sub">{money(c.spent, storeCurrency)}</span>
           </span>
         ) : (
           <span className="mk-muted">0</span>

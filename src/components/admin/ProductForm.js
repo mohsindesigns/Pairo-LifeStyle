@@ -79,6 +79,7 @@ import { hsCodeError } from "@/lib/customs";
 import { MATERIALS, MAX_MATERIALS } from "@/lib/customsMaterials";
 import HsCodePicker, { useHsCodes } from "./HsCodePicker";
 import { PreviewLink, openPreview } from "@/components/ui/preview-panel";
+import { useMoney } from "@/lib/useStoreCurrency";
 
 // Tiny inline image button — opens MediaPickerModal without the full MediaPicker drop-zone UI
 function InlinePick({ value, onChange, label = "+ Image", doneLabel = "✓ Change", title = "Pick image" }) {
@@ -116,6 +117,8 @@ function toSlug(str) {
 
 export default function ProductForm({ productId = null }) {
    const router = useRouter();
+   // Prices are entered in the store currency ("$" / "Rs").
+   const sym = useMoney().symbol.trim();
    const { showConfirm } = usePopup();
    const [loading, setLoading] = useState(productId ? true : false);
    const [saving, setSaving] = useState(false);
@@ -843,11 +846,11 @@ export default function ProductForm({ productId = null }) {
                               {activeTab === "general" && (
                                  <div>
                                     <div className="wp-frow">
-                                       <label htmlFor="regular-price-input" className="wp-flabel">Regular price ($)</label>
+                                       <label htmlFor="regular-price-input" className="wp-flabel">Regular price ({sym})</label>
                                        <input id="regular-price-input" type="number" min="0" step="0.01" inputMode="decimal" className="wp-input" placeholder="0.00" value={formData.compareAtPrice ?? ""} onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, compareAtPrice: v })); }} />
                                     </div>
                                     <div className="wp-frow">
-                                       <label htmlFor="sale-price-input" className="wp-flabel">Sale price ($)</label>
+                                       <label htmlFor="sale-price-input" className="wp-flabel">Sale price ({sym})</label>
                                        <input id="sale-price-input" type="number" min="0" step="0.01" inputMode="decimal" className="wp-input" placeholder="0.00" value={formData.price ?? ""} onChange={(e) => { const v = e.target.value; setFormData(prev => ({ ...prev, price: v })); }} />
                                     </div>
                                     <div className="wp-frow">
@@ -1189,8 +1192,8 @@ export default function ProductForm({ productId = null }) {
                                                    <tr>
                                                       <th style={{ width: 90 }}>Image</th>
                                                       <th>Variant</th>
-                                                      <th style={{ width: 140 }}>Regular price ($)</th>
-                                                      <th style={{ width: 140 }}>Sale price ($)</th>
+                                                      <th style={{ width: 140 }}>Regular price ({sym})</th>
+                                                      <th style={{ width: 140 }}>Sale price ({sym})</th>
                                                       <th style={{ width: 44 }}><span className="sr-only">Actions</span></th>
                                                    </tr>
                                                 </thead>
@@ -1312,7 +1315,7 @@ export default function ProductForm({ productId = null }) {
                                                          />
                                                       </div>
                                                       <div className="min-w-0">
-                                                         <label htmlFor={`gift-${idx}-price`} className="wp-label wp-small">Price increase (+ $)</label>
+                                                         <label htmlFor={`gift-${idx}-price`} className="wp-label wp-small">Price increase (+ {sym})</label>
                                                          <input
                                                             id={`gift-${idx}-price`}
                                                             type="number"

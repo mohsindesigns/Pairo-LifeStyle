@@ -9,6 +9,7 @@ import Blog from "@/models/Blog";
 import Page from "@/models/Page";
 import Product from "@/models/Product";
 import { getActiveSaleCountdown } from "@/lib/saleCountdown";
+import { normalizeCurrency } from "@/lib/money";
 import { getStorefrontPricing } from "@/lib/storefrontPricing";
 import { ensureLegacyPopupMigrated, liveFormsForSite } from "@/lib/signupForms/server";
 import { SiteProvider } from "@/context/SiteContext";
@@ -227,7 +228,7 @@ export default async function RootLayout({ children }) {
 
     // Countdown banner of the live sale coupon (Admin → Coupons → "Countdown banner"); null when none is on.
     try {
-      sanitizedConfig._saleCountdown = await getActiveSaleCountdown();
+      sanitizedConfig._saleCountdown = await getActiveSaleCountdown(new Date(), normalizeCurrency(sanitizedConfig.commerce?.storeCurrency));
     } catch (err) {
       console.error("Layout sale countdown lookup failed:", err.message);
     }

@@ -1,4 +1,5 @@
 import stripe from "@/lib/stripe";
+import { getStoreCurrency } from "@/lib/storeCurrency-server";
 
 /**
  * Maps a "Coupons" (Discount model) code onto Stripe's coupon model, if it's
@@ -12,7 +13,8 @@ import stripe from "@/lib/stripe";
  * than the app intends, so those are left local-only rather than synced.
  * Returns null when the discount can't be safely represented in Stripe.
  */
-function getStripeDiscountSpec(discount) {
+// `currency`: the store currency in Stripe's lowercase form ("usd", "pkr"), the same one checkout charges in.
+function getStripeDiscountSpec(discount, currency = "usd") {
   if (!discount.code) return null;
   if (Array.isArray(discount.specificProducts) && discount.specificProducts.length > 0) return null;
   if (Array.isArray(discount.specificCategories) && discount.specificCategories.length > 0) return null;
@@ -35,17 +37,17 @@ function getStripeDiscountSpec(discount) {
   if (discount.type === "fixed") {
     const amount = Number(discount.value);
     if (!Number.isFinite(amount) || amount <= 0) return null;
-    return { amount_off: Math.round(amount * 100), currency: "usd" };
+    return { amount_off: Math.round(amount * 100), currency };
   }
 
   return null;
 }
 
-function getStripeRestrictions(discount) {
+function getStripeRestrictions(discount, currency = "usd") {
   const restrictions = {};
   if (discount.minPurchase) {
     restrictions.minimum_amount = Math.round(Number(discount.minPurchase) * 100);
-    restrictions.minimum_amount_currency = "usd";
+    restrictions.minimum_amount_currency = currency;
   }
   if (discount.firstOrderOnly) {
     restrictions.first_time_transaction = true;
@@ -70,7 +72,8 @@ async function deactivatePromotionCode(stripePromotionCodeId) {
  * (the equivalent for the Promotions engine) for the same pattern.
  */
 export async function syncDiscountToStripe(discount) {
-  const spec = getStripeDiscountSpec(discount);
+  const currency = (await getStoreCurrency()).toLowerCase();
+  const spec = getStripeDiscountSpec(discount, currency);
   // Stripe has no "not valid until" restriction (only expires_at, which
   // endDate already maps to below) — a future startDate is enforced here by
   // keeping the Stripe-side code inactive until that date has passed. This is
@@ -92,7 +95,7 @@ export async function syncDiscountToStripe(discount) {
   }
 
   const code = discount.code.toUpperCase().trim();
-  const restrictions = getStripeRestrictions(discount);
+  const restrictions = getStripeRestrictions(discount, currency);
   const newSyncKey = JSON.stringify({ code, ...spec, restrictions, maxRedemptions: discount.usageLimit || null, endDate: discount.endDate || null });
 
   try {

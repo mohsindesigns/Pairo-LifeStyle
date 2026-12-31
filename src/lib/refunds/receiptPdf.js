@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import fs from "fs";
 import path from "path";
+import { formatPriceFixed, isWholeCurrency } from "@/lib/money";
 
 // Refund receipt: a one-page A4 PDF the store sends the customer as proof of a completed refund
 // (download from the admin order page, or attached to the refund email).
@@ -37,6 +38,8 @@ function setupFonts(doc) {
 
 export function formatReceiptMoney(amount, currency = "USD") {
   const code = typeof currency === "string" && currency.trim() ? currency.trim().toUpperCase() : "USD";
+  // Whole-number currencies (PKR) read like the rest of the store: "Rs 39,200".
+  if (isWholeCurrency(code)) return formatPriceFixed(amount, code);
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(amount) || 0);
   } catch {

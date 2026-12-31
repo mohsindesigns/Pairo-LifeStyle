@@ -4,11 +4,14 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { X, Gift, ArrowRight, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { typedAmount, fixedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 const SESSION_KEY = "pairo_referral_popup_shown";
 
 export default function ReferralDiscountPopup() {
   const { affiliateDiscount, affiliateDiscountAmount } = useCart();
+  const currency = useStoreCurrency();
   const [visible, setVisible] = useState(false);
   const [animating, setAnimating] = useState(false);
 
@@ -45,7 +48,7 @@ export default function ReferralDiscountPopup() {
   const discountLabel =
     affiliateDiscount?.type === "Percentage"
       ? `${affiliateDiscount.value}% OFF`
-      : `$${affiliateDiscount.value} OFF`;
+      : `${typedAmount(affiliateDiscount.value, currency)} OFF`;
 
   return (
     <>
@@ -106,7 +109,7 @@ export default function ReferralDiscountPopup() {
             <p className="text-sm text-black/50 leading-relaxed mb-7">
               A special referral discount has been automatically applied to your order.
               {affiliateDiscountAmount > 0
-                ? ` You'll save $${affiliateDiscountAmount.toFixed(2)} at checkout.`
+                ? ` You'll save ${fixedAmount(affiliateDiscountAmount, currency)} at checkout.`
                 : " Your savings will appear at checkout."}
             </p>
 

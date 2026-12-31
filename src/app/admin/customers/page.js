@@ -8,6 +8,7 @@ import { Page, PageHeader, formatMoney, formatDate } from "@/components/admin/ui
 import { usePopup } from "@/context/PopupContext";
 import RequirePermission from "@/components/admin/RequirePermission";
 import ThemedSelect from "@/components/ui/ThemedSelect";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 async function readError(res, fallback) {
   try {
@@ -19,6 +20,7 @@ async function readError(res, fallback) {
 }
 
 export default function AdminCustomers() {
+  const storeCurrency = useStoreCurrency();
   const { showConfirm } = usePopup();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -325,7 +327,7 @@ export default function AdminCustomers() {
                             <Link href={`/admin/customers/${c._id}`} className="wp-link">{c.email}</Link>
                           </div>
                           <div className="wp-mobile-meta">
-                            {formatMoney(c.totalSpent)} spent
+                            {formatMoney(c.totalSpent, storeCurrency)} spent
                             {c.lastOrderDate ? ` · Last order ${formatDate(c.lastOrderDate)}` : ""}
                             {location ? ` · ${location}` : ""}
                           </div>
@@ -348,7 +350,7 @@ export default function AdminCustomers() {
                     </td>
                     <td className="wp-hide-sm">{location || <span className="wp-muted">—</span>}</td>
                     <td className="wp-num wp-strong">{c.orderCount || 0}</td>
-                    <td className="wp-num wp-hide-sm">{formatMoney(c.totalSpent)}</td>
+                    <td className="wp-num wp-hide-sm">{formatMoney(c.totalSpent, storeCurrency)}</td>
                     <td className="wp-hide-sm">{c.lastOrderDate ? formatDate(c.lastOrderDate) : <span className="wp-muted">—</span>}</td>
                     <td className="wp-hide-sm">{c.createdAt ? formatDate(c.createdAt) : <span className="wp-muted">—</span>}</td>
                   </tr>

@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react";
 import { X, Info, Ruler } from "lucide-react";
 
-import { MADE_TO_MEASURE_SURCHARGE, resolveVariantForItem } from "@/lib/productPricing";
+import { madeToMeasureSurcharge, resolveVariantForItem } from "@/lib/productPricing";
+import { fixedAmount, typedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 import { ARTWORK_SLOTS } from "@/lib/customizationOptions";
 import ArtworkSlot from "@/components/product/ArtworkSlot";
 
@@ -31,8 +33,6 @@ const PHYSICAL_PROFILE_FIELDS = [
 
 const ALL_FIELDS = [...UPPER_BODY_FIELDS, ...LOWER_BODY_FIELDS, ...PHYSICAL_PROFILE_FIELDS];
 
-// Same constant the server adds in resolveAuthoritativePrice (src/lib/productPricing.js).
-const M2M_SURCHARGE = MADE_TO_MEASURE_SURCHARGE;
 const LATER_NOTE = "[Customer will send measurements later]";
 
 function fieldUnit(field, unit) {
@@ -79,6 +79,9 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
   const [activeTooltip, setActiveTooltip] = useState(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  // The same surcharge the server adds in resolveAuthoritativePrice (src/lib/productPricing.js), in the store currency.
+  const currency = useStoreCurrency();
+  const M2M_SURCHARGE = madeToMeasureSurcharge(currency);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -291,7 +294,7 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
               Made to Measure
             </p>
             <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.15em] text-black/80 mt-0.5">
-              Bespoke Fit - +${M2M_SURCHARGE} Surcharge
+              Bespoke Fit - +{typedAmount(M2M_SURCHARGE, currency)} Surcharge
             </p>
             <p className="text-[12px] text-black/70 mt-2 leading-snug">
               Made to order - allow extra production time.
@@ -409,15 +412,15 @@ function MadeToMeasureForm({ product, selectedOptions = {}, onClose, onAddToCart
         <div className="px-5 py-3 sm:py-4 border-t border-black bg-white shrink-0">
           <div className="flex items-center justify-between mb-1">
             <span className="text-[11px] font-medium text-black">Base Price</span>
-            <span className="text-[11px] font-medium text-black">${basePrice.toFixed(2)}</span>
+            <span className="text-[11px] font-medium text-black">{fixedAmount(basePrice, currency)}</span>
           </div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-medium text-black">Made to Measure Upgrade</span>
-            <span className="text-[11px] font-bold text-black">+${M2M_SURCHARGE}.00</span>
+            <span className="text-[11px] font-bold text-black">+{fixedAmount(M2M_SURCHARGE, currency)}</span>
           </div>
           <div className="flex items-center justify-between bg-black text-white rounded-[var(--radius,0px)] px-4 py-2.5 mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider">Total</span>
-            <span className="text-[15px] font-bold">${total.toFixed(2)}</span>
+            <span className="text-[15px] font-bold">{fixedAmount(total, currency)}</span>
           </div>
 
           {errorMessage && (

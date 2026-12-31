@@ -17,7 +17,9 @@ export async function readTaxSettings() {
   await dbConnect();
   const cfg = await SiteConfig.findOne({ key: "main" }).select("commerce.storeCurrency commerce.salesTaxNexus").lean();
   return {
-    currency: cfg?.commerce?.storeCurrency || "USD",
+    // US sales tax thresholds are US state law amounts in dollars: this report stays in USD whatever the store
+    // currency is (Settings > Site).
+    currency: "USD",
     saved: cfg?.commerce?.salesTaxNexus || {},
     settings: resolveTaxSettings(cfg?.commerce?.salesTaxNexus || {}),
   };

@@ -17,6 +17,9 @@ import CorporateGiftingActions from "@/components/product/CorporateGiftingAction
 
 import { recordOptionSelect } from "@/lib/siteAnalytics";
 import { isOptionAvailable } from "@/lib/stock";
+import { madeToMeasureSurcharge } from "@/lib/productPricing";
+import { fixedAmount, typedAmount } from "@/lib/displayPricing";
+import { useStoreCurrency } from "@/lib/useStoreCurrency";
 
 // Diagonal "crossed out" line drawn over a sold-out option (uses the button's text colour).
 const STRIKE_STYLE = {
@@ -24,6 +27,7 @@ const STRIKE_STYLE = {
 };
 
 export default function ClientProductActions({ product, onVariantChange, unitPrice, onGiftingExtraChange }) {
+  const currency = useStoreCurrency();
   const [selectedOptions, setSelectedOptions] = useState({});
   const [quantity, setQuantity] = useState(1);
   // product.stock is already the stock of the selected variant (or the sum of variants), see ProductMainSection.
@@ -310,9 +314,9 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
     router.push("/checkout");
   };
 
-  // Total shown inside the Add to cart button (unit price x quantity)
+  // Total shown inside the Add to cart button (unit price x quantity), in the store currency ("$398.00" / "Rs 78,400")
   const actionTotal = Number.isFinite(Number(unitPrice))
-    ? (Number(unitPrice) * quantity).toFixed(2)
+    ? fixedAmount(Number(unitPrice) * quantity, currency)
     : null;
 
   const handleCloseMissingAttrsModal = () => {
@@ -510,7 +514,7 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
             ) : (
               <>
                 <ShoppingBag className="w-5 h-5" />
-                Add to cart{actionTotal !== null ? ` — $${actionTotal}` : ""}
+                Add to cart{actionTotal !== null ? ` — ${actionTotal}` : ""}
               </>
             )}
           </button>
@@ -537,7 +541,7 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
               disabled={soldOut}
               className="w-full h-10 rounded-[var(--radius,8px)] border border-primary/30 text-primary font-semibold text-[13px] hover:border-primary hover:bg-primary/5 transition-all duration-200 flex items-center justify-center"
             >
-              Made to measure (+$25)
+              Made to measure (+{typedAmount(madeToMeasureSurcharge(currency), currency)})
             </button>
             <button
               type="button"
@@ -558,7 +562,7 @@ export default function ClientProductActions({ product, onVariantChange, unitPri
         >
           <div className="min-w-0 flex-1">
             <p className="text-[11px] text-neutral-500 truncate">{product.name || product.title}</p>
-            <p className="text-base font-extrabold text-primary leading-tight">{actionTotal !== null ? `$${actionTotal}` : ""}</p>
+            <p className="text-base font-extrabold text-primary leading-tight">{actionTotal !== null ? actionTotal : ""}</p>
           </div>
           <button
             type="button"

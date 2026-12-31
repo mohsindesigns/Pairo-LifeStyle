@@ -6,6 +6,7 @@
 // date). Everything here is a starting point the store owner can edit.
 
 import { defaultProps } from "@/components/admin/marketing/builder/blocks";
+import { formatPriceFixed } from "@/lib/money";
 
 export const MERGE_TAGS = [
   { tag: "{{first_name|there}}", meaning: "Shopper’s first name, or “there” if unknown" },
@@ -42,38 +43,38 @@ export function delayText(delay) {
   return plural(v, unit.replace(/s$/, ""));
 }
 
-export function money(n) {
-  const v = Number(n) || 0;
-  return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// "$207.00" (USD, as before) or "Rs 39,200". `currency` is the store currency.
+export function money(n, currency = "USD") {
+  return formatPriceFixed(Number(n) || 0, currency);
 }
 
 /** What a personal code gives: "15% off", "$10.00 off". */
-export function personalOfferLabel(personal) {
+export function personalOfferLabel(personal, currency = "USD") {
   const p = personal || {};
-  if (p.type === "fixed") return `${money(p.amount)} off`;
+  if (p.type === "fixed") return `${money(p.amount, currency)} off`;
   return `${Number(p.amount) || 0}% off`;
 }
 
 /** What a Discount (coupon) gives. */
-export function couponOfferLabel(coupon) {
+export function couponOfferLabel(coupon, currency = "USD") {
   if (!coupon) return "";
   if (coupon.type === "percentage") return `${Number(coupon.value) || 0}% off`;
-  return `${money(coupon.value)} off`;
+  return `${money(coupon.value, currency)} off`;
 }
 
 /**
  * The "Discount" column of the list. `earlierPersonal` = an email earlier in the sequence also makes
  * a personal code, so this one (with "reuse" ticked) sends that same code.
  */
-export function discountSummary(reminder, { earlierPersonal = false, coupon = null } = {}) {
+export function discountSummary(reminder, { earlierPersonal = false, coupon = null, currency = "USD" } = {}) {
   const d = reminder?.discount || {};
   if (d.mode === "personal") {
     if (d.personal?.reuseEarlier && earlierPersonal) return "Same code as the earlier email";
     const p = d.personal || {};
-    const what = p.type === "fixed" ? `${money(p.amount)}` : `${Number(p.amount) || 0}%`;
+    const what = p.type === "fixed" ? `${money(p.amount, currency)}` : `${Number(p.amount) || 0}%`;
     return `${what} personal code, valid ${plural(Number(p.expiresHours) || 0, "hour")}`;
   }
-  if (d.mode === "coupon") return coupon ? `Coupon ${coupon.code} (${couponOfferLabel(coupon)})` : "Coupon (not found)";
+  if (d.mode === "coupon") return coupon ? `Coupon ${coupon.code} (${couponOfferLabel(coupon, currency)})` : "Coupon (not found)";
   return "None";
 }
 
