@@ -320,10 +320,15 @@ export default function ShopContentClient({ initialCategory = null, initialType 
     };
   }, [products]);
 
-  // States for filters
-  const [maxPrice, setMaxPrice] = useState(2000);
+  // States for filters. The price cap starts at the catalog's own top price (or the URL's priceMax), not a fixed
+  // number: a fixed 2000 hid every product on the first render in a store priced in rupees.
+  const initialMaxPrice = (() => {
+    const urlMax = searchParams.get("priceMax");
+    return urlMax !== null && !Number.isNaN(Number(urlMax)) ? Number(urlMax) : priceLimits.max;
+  })();
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
   const [minPrice, setMinPrice] = useState(0);
-  const [sliderValue, setSliderValue] = useState(2000);
+  const [sliderValue, setSliderValue] = useState(initialMaxPrice);
   const [selectedColors, setSelectedColors] = useState([]);
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [selectedTypes, setSelectedTypes] = useState(typeParam ? [typeParam] : []);
