@@ -396,6 +396,17 @@ export function BlockFields({ block, patch, issues, remote, nested = false }) {
           <TextInput label="Code" value={p.code} onChange={(v) => patch({ code: v.toUpperCase().replace(/\s+/g, "") }, "code")} issues={fieldIssues(issues, "code")} maxLength={40} mono placeholder="SPRING10" hint="Create the code under Promotions first, so it works at checkout." />
           <TextInput label="Text above the code" value={p.text} onChange={(v) => patch({ text: v }, "text")} issues={fieldIssues(issues, "text")} mergeTags maxLength={160} />
           <TextInput label="Small print (optional)" value={p.note} onChange={(v) => patch({ note: v }, "note")} multiline maxLength={240} placeholder="When it ends, what it applies to" />
+          <EbField label="Background">
+            <Segmented
+              label="Coupon background"
+              value={p.tone === "cream" ? "cream" : "blush"}
+              onChange={(v) => patch({ tone: v })}
+              options={[
+                { value: "blush", label: "Blush" },
+                { value: "cream", label: "Cream" },
+              ]}
+            />
+          </EbField>
         </>
       );
     case "divider":

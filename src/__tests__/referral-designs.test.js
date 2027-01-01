@@ -39,7 +39,7 @@ import dbConnect from "@/lib/db";
 import EmailMessage from "@/models/EmailMessage";
 import { cleanReferralDesign, isCustomDesign, referralTags, DEFAULT_DESIGN } from "@/lib/referrals/designs";
 import { REFERRAL_STARTERS } from "@/lib/referrals/starters";
-import { applyReferralTags, renderReferralDesign, sendDesignedReferralEmail, previewReferralEmail } from "@/lib/referrals/design";
+import { applyReferralTags, renderReferralDesign, sendDesignedReferralEmail, previewReferralEmail, senderOf } from "@/lib/referrals/design";
 import { cleanReferralSettings, saveReferralSettings, getReferralSettings } from "@/lib/referrals/service";
 import { validateBlocks } from "@/components/admin/marketing/builder/blocks";
 
@@ -134,6 +134,16 @@ describe("starter templates", () => {
       }
     }
   }
+});
+
+describe("sender", () => {
+  it("uses the Marketing settings' From email and Reply-to only when they are real addresses", () => {
+    expect(senderOf({ fromName: "PAIRO Lifestyle", fromEmail: "Hello@Pairolifestyle.com", replyTo: "support@pairolifestyle.com" }))
+      .toEqual({ from: '"PAIRO Lifestyle" <hello@pairolifestyle.com>', replyTo: "support@pairolifestyle.com" });
+    expect(senderOf({ fromName: "PAIRO", fromEmail: "", replyTo: "" })).toEqual({});
+    expect(senderOf({ fromName: 'Bad"\r\nBcc: x', fromEmail: "not-an-email" })).toEqual({});
+    expect(senderOf({ fromName: 'A"<b>', fromEmail: "a@b.co" }).from).toBe('"Ab" <a@b.co>');
+  });
 });
 
 describe("sending and preview", () => {

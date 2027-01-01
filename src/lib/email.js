@@ -1853,16 +1853,22 @@ export function buildReferralRewardEmail({ firstName, code, percent, expiresAt =
 }
 
 // Sent directly (not through dispatchEmail) so neither the address nor the code ever reaches the server logs.
-async function sendReferralMail(to, subject, html, { text, headers } = {}) {
+async function sendReferralMail(to, subject, html, { text, headers, from, replyTo } = {}) {
   if (!to) throw new Error('No recipient address');
-  const info = await transporter.sendMail({ from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'), to, subject, html, ...(text ? { text } : {}), ...(headers ? { headers } : {}) });
+  const info = await transporter.sendMail({
+    from: from || getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'), to, subject, html,
+    ...(text ? { text } : {}), ...(headers ? { headers } : {}), ...(replyTo ? { replyTo } : {}),
+  });
   return { messageId: info?.messageId || '', subject };
 }
 
-/** A Refer a Friend email already built from a design (src/lib/referrals/design.js). Throws like the two below. */
-export async function sendReferralMessage(to, { subject, html, text, headers } = {}) {
+/**
+ * A Refer a Friend email already built from a design (src/lib/referrals/design.js). Throws like the two below.
+ * `from` / `replyTo`: the Marketing settings' sender, when set (else the store's default sender).
+ */
+export async function sendReferralMessage(to, { subject, html, text, headers, from, replyTo } = {}) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
-  return sendReferralMail(to, subject, html, { text, headers });
+  return sendReferralMail(to, subject, html, { text, headers, from, replyTo });
 }
 
 // options.design: the saved email design (ReferralSettings.inviteDesign / rewardDesign). A visual builder or HTML

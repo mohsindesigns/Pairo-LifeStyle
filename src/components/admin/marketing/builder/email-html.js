@@ -432,9 +432,11 @@ function renderCoupon(p, ctx) {
   const t = String(p.text || "").trim();
   const note = String(p.note || "").trim();
   const radius = Math.min(ctx.radius, 16);
+  // Background: "blush" (default) or "cream" (Pairo's warm panel colour).
+  const bg = p.tone === "cream" ? BRAND.surface : "#fff6f4";
   return {
     pad: `14px ${PAD}px`,
-    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="eb-coupon" align="center" bgcolor="#fff6f4" style="background-color:#fff6f4;border:2px dashed ${ctx.accent};border-radius:${radius}px;padding:24px 20px;">${
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="eb-coupon" align="center" bgcolor="${bg}" style="background-color:${bg};border:2px dashed ${ctx.accent};border-radius:${radius}px;padding:24px 20px;">${
       t ? `<p class="eb-body" style="margin:0 0 10px;font-family:${ctx.font};font-size:15px;line-height:22px;color:${BRAND.body};">${escMultiline(t)}</p>` : ""
     }<p class="eb-ink" style="margin:0;font-family:'Courier New',Courier,monospace;font-size:28px;line-height:36px;font-weight:700;letter-spacing:4px;color:${BRAND.ink};">${escapeHtml(code)}</p>${
       note ? `<p class="eb-muted" style="margin:10px 0 0;font-family:${ctx.font};font-size:13px;line-height:19px;color:${BRAND.muted};">${escMultiline(note)}</p>` : ""

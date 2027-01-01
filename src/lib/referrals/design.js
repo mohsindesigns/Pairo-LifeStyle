@@ -99,11 +99,13 @@ export async function sendDesignedReferralEmail(kind, to, options = {}) {
   const vars = kind === "reward"
     ? { firstName: options.firstName, code: options.code, percent: options.percent, expiresAt: options.expiresAt || null }
     : { firstName: options.firstName, code: options.code, friendPercent: options.friendPercent, rewardPercent: options.rewardPercent, minPurchase: options.minPurchase };
-  const { subject, html, text } = await renderReferralDesign(kind, { design: options.design, subjectTemplate: options.subject, vars, to, token });
+  const mkt = await getMarketingSettings();
+  const { subject, html, text } = await renderReferralDesign(kind, { design: options.design, subjectTemplate: options.subject, vars, to, token, settings: mkt });
   const info = await sendReferralMessage(to, {
     subject,
     html,
     text,
+    ...senderOf(mkt),
     headers: { "List-Unsubscribe": `<${unsubscribeUrl(token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   });
   try {
@@ -123,6 +125,22 @@ export async function sendDesignedReferralEmail(kind, to, options = {}) {
     console.error("[Referral] Could not record the email for its unsubscribe link:", err?.name || "Error");
   }
   return { messageId: info?.messageId || "", subject };
+}
+
+const EMAIL_SHAPE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/;
+
+/**
+ * Pure: the sender from Marketing › Settings. From email / Reply-to are used only when filled in; otherwise the store's
+ * default sender (EMAIL_FROM / FROM_EMAIL on the server) is kept.
+ */
+export function senderOf(mkt = {}) {
+  const out = {};
+  const email = String(mkt.fromEmail || "").trim().toLowerCase();
+  const name = String(mkt.fromName || "").replace(/["<>\r\n]/g, "").trim() || process.env.STORE_NAME || "PAIRO Lifestyle";
+  if (EMAIL_SHAPE.test(email)) out.from = `"${name}" <${email}>`;
+  const replyTo = String(mkt.replyTo || "").trim().toLowerCase();
+  if (EMAIL_SHAPE.test(replyTo)) out.replyTo = replyTo;
+  return out;
 }
 
 /** Sample values for previews and test sends. */
