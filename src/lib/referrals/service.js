@@ -21,6 +21,7 @@ import ReferralSettings, { REFERRAL_DEFAULTS } from "@/models/ReferralSettings";
 import ReferralInvite from "@/models/ReferralInvite";
 import ReferralConversion from "@/models/ReferralConversion";
 import { sendReferralInviteEmail, sendReferralRewardEmail, isSmtpConfigured } from "@/lib/email";
+import { cleanReferralDesign } from "./designs";
 
 export const REFERRAL_SOURCE = "referral";
 export const REFERRAL_REWARD_SOURCE = "referral-reward";
@@ -75,6 +76,7 @@ const TEXT_FIELDS = {
   rewardEmailSubject: [200, "Reward subject"],
   rewardEmailBody: [5000, "Reward text"],
 };
+const DESIGN_FIELDS = { inviteDesign: "Invite email design", rewardDesign: "Reward email design" };
 // Sent back by the admin page with the rest of the settings, but never changed through it.
 const READ_ONLY_FIELDS = new Set(["_id", "key", "startFrom", "createdAt", "updatedAt", "updatedBy", "__v"]);
 
@@ -105,6 +107,10 @@ export function cleanReferralSettings(patch) {
     } else if (key === "rewardWhen") {
       if (raw !== "delivered" && raw !== "paid") errors.push('Reward when must be "delivered" or "paid".');
       else value.rewardWhen = raw;
+    } else if (DESIGN_FIELDS[key]) {
+      const r = cleanReferralDesign(raw, DESIGN_FIELDS[key]);
+      if (r.error) errors.push(r.error);
+      else value[key] = r.value;
     } else if (TEXT_FIELDS[key]) {
       const [max, label] = TEXT_FIELDS[key];
       if (typeof raw !== "string") { errors.push(`${label} must be text.`); continue; }
@@ -219,6 +225,7 @@ async function deliverInvite(invite, settings) {
       subject: settings.emailSubject,
       heading: settings.emailHeading,
       body: settings.emailBody,
+      design: settings.inviteDesign,
     });
     await ReferralInvite.updateOne(
       { _id: invite._id },
@@ -453,6 +460,7 @@ async function deliverRewardEmail(conversionId, settings, now = new Date()) {
       expiresAt: reward.endDate || null,
       subject: settings.rewardEmailSubject,
       body: settings.rewardEmailBody,
+      design: settings.rewardDesign,
     });
     await ReferralConversion.updateOne(
       { _id: conversion._id },
@@ -554,16 +562,37 @@ export async function runReferralScan(now = new Date()) {
 
 // ─── Admin helpers ─────────────────────────────────────────────────────────────
 
-/** A sample invite to `toEmail` (sample code, nothing recorded). Returns { sent, error? }. */
-export async function sendTestInviteEmail(toEmail) {
+/**
+ * Pure: the saved settings with an unsaved draft of one email on top (the Edit email design screen tests what is on
+ * screen). `draft`: { subject?, heading?, body?, design? }, already checked by the caller.
+ */
+function withDraft(s, kind, draft) {
+  if (!draft) return s;
+  const out = { ...s };
+  if (kind === "reward") {
+    if (typeof draft.subject === "string") out.rewardEmailSubject = draft.subject;
+    if (typeof draft.body === "string") out.rewardEmailBody = draft.body;
+    if (draft.design) out.rewardDesign = draft.design;
+  } else {
+    if (typeof draft.subject === "string") out.emailSubject = draft.subject;
+    if (typeof draft.heading === "string") out.emailHeading = draft.heading;
+    if (typeof draft.body === "string") out.emailBody = draft.body;
+    if (draft.design) out.inviteDesign = draft.design;
+  }
+  return out;
+}
+
+/** A sample invite to `toEmail` (sample code, nothing recorded). `draft`: see withDraft. Returns { sent, error? }. */
+export async function sendTestInviteEmail(toEmail, draft = null) {
   const to = normalizeEmail(toEmail);
   if (!EMAIL_REGEX.test(to)) return { sent: false, error: "Enter a valid email address." };
   if (!isSmtpConfigured()) return { sent: false, error: "Email sending is not set up (SMTP)." };
-  const s = await getReferralSettings();
+  const s = withDraft(await getReferralSettings(), "invite", draft);
   try {
     await sendReferralInviteEmail(to, {
       firstName: "Alex", code: "REF-SAMPLE", friendPercent: s.friendPercent, rewardPercent: s.referrerPercent,
       minPurchase: s.friendMinPurchase, subject: `[Test] ${s.emailSubject}`, heading: s.emailHeading, body: s.emailBody,
+      design: s.inviteDesign, test: true,
     });
     return { sent: true };
   } catch (err) {
@@ -571,17 +600,18 @@ export async function sendTestInviteEmail(toEmail) {
   }
 }
 
-/** A sample reward email to `toEmail` (sample code, nothing recorded). Returns { sent, error? }. */
-export async function sendTestRewardEmail(toEmail) {
+/** A sample reward email to `toEmail` (sample code, nothing recorded). `draft`: see withDraft. Returns { sent, error? }. */
+export async function sendTestRewardEmail(toEmail, draft = null) {
   const to = normalizeEmail(toEmail);
   if (!EMAIL_REGEX.test(to)) return { sent: false, error: "Enter a valid email address." };
   if (!isSmtpConfigured()) return { sent: false, error: "Email sending is not set up (SMTP)." };
-  const s = await getReferralSettings();
+  const s = withDraft(await getReferralSettings(), "reward", draft);
   try {
     await sendReferralRewardEmail(to, {
       firstName: "Alex", code: "RWD-SAMPLE", percent: s.referrerPercent,
       expiresAt: s.rewardValidDays > 0 ? new Date(Date.now() + s.rewardValidDays * DAY_MS) : null,
       subject: `[Test] ${s.rewardEmailSubject}`, body: s.rewardEmailBody,
+      design: s.rewardDesign, test: true,
     });
     return { sent: true };
   } catch (err) {

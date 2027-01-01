@@ -11,6 +11,7 @@ import SiteConfig from '@/models/SiteConfig';
 import { ARTWORK_SLOTS } from './customizationOptions';
 import { M2M_FIELD_LABELS, M2M_LATER_NOTE } from './madeToMeasureFields';
 import { fillPlaceholders, fillSubject, plainTextToParagraphs } from './referrals/text';
+import { isCustomDesign } from './referrals/designs';
 import { formatPrice, formatPriceFixed, normalizeCurrency } from './money';
 import { getStoreCurrency } from './storeCurrency-server';
 
@@ -1852,20 +1853,36 @@ export function buildReferralRewardEmail({ firstName, code, percent, expiresAt =
 }
 
 // Sent directly (not through dispatchEmail) so neither the address nor the code ever reaches the server logs.
-async function sendReferralMail(to, subject, html) {
+async function sendReferralMail(to, subject, html, { text, headers } = {}) {
   if (!to) throw new Error('No recipient address');
-  const info = await transporter.sendMail({ from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'), to, subject, html });
+  const info = await transporter.sendMail({ from: getFromAddress(process.env.STORE_NAME || 'PAIRO Lifestyle'), to, subject, html, ...(text ? { text } : {}), ...(headers ? { headers } : {}) });
   return { messageId: info?.messageId || '', subject };
 }
 
+/** A Refer a Friend email already built from a design (src/lib/referrals/design.js). Throws like the two below. */
+export async function sendReferralMessage(to, { subject, html, text, headers } = {}) {
+  if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  return sendReferralMail(to, subject, html, { text, headers });
+}
+
+// options.design: the saved email design (ReferralSettings.inviteDesign / rewardDesign). A visual builder or HTML
+// design is sent by src/lib/referrals/design.js; otherwise (classic) the email is built here from the texts.
 export async function sendReferralInviteEmail(to, options) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  if (isCustomDesign(options?.design)) {
+    const { sendDesignedReferralEmail } = await import('./referrals/design');
+    return sendDesignedReferralEmail('invite', to, options);
+  }
   const { subject, html } = buildReferralInviteEmail({ ...options, currency: options?.currency || await getStoreCurrency() });
   return sendReferralMail(to, subject, html);
 }
 
 export async function sendReferralRewardEmail(to, options) {
   if (!isSmtpConfigured()) throw new Error('SMTP is not configured (SMTP_USER / SMTP_PASS missing) - email was not sent');
+  if (isCustomDesign(options?.design)) {
+    const { sendDesignedReferralEmail } = await import('./referrals/design');
+    return sendDesignedReferralEmail('reward', to, options);
+  }
   const { subject, html } = buildReferralRewardEmail(options);
   return sendReferralMail(to, subject, html);
 }

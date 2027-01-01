@@ -4,9 +4,10 @@
 // their own code; a friend who orders with it gets X% off, and the customer then gets Y% off their next
 // order. Settings, the email texts (with test sends to yourself), the numbers and both lists.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { toast } from "react-hot-toast";
-import { Mail, Send, Save } from "lucide-react";
+import { Mail, Send, Save, Palette } from "lucide-react";
 import RequirePermission from "@/components/admin/RequirePermission";
 import { Page, PageHeader, Postbox, Notice, Skeleton, formatMoney, formatDate } from "@/components/admin/ui";
 import { useStoreCurrency } from "@/lib/useStoreCurrency";
@@ -15,6 +16,7 @@ import { Switch } from "@/components/admin/cart-reminders/parts";
 import ThemedSelect from "@/components/ui/ThemedSelect";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { can } from "@/lib/rbac";
+import { isCustomDesign } from "@/lib/referrals/designs";
 
 const API = "/api/admin/marketing/referrals";
 const PAGE_SIZE = 20;
@@ -118,6 +120,22 @@ function EmailPreview({ subject, heading, body }) {
         {heading && <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, wordBreak: "break-word" }}>{heading}</div>}
         <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{body || <span className="wp-muted">(no text)</span>}</div>
       </div>
+    </div>
+  );
+}
+
+/** The email's current look, with the link to the design editor (Classic / Visual builder / HTML code). */
+function DesignRow({ kind, design, dirty }) {
+  const mode = design?.mode || "classic";
+  const label = mode === "visual" ? "Visual builder" : mode === "html" ? "HTML code" : "Classic";
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, margin: "0 0 14px", padding: "10px 12px", background: "#f6f7f7", border: "1px solid #dcdcde", borderRadius: 4 }}>
+      <Palette className="w-4 h-4" aria-hidden="true" />
+      <span>Design: <strong>{label}</strong>{mode === "classic" ? " (plain text email)" : ""}</span>
+      <Link href={`/admin/marketing/referrals/emails/${kind}`} className="wp-btn wp-btn-sm" style={{ marginLeft: "auto" }} aria-disabled={dirty || undefined} onClick={(e) => dirty && e.preventDefault()}>
+        {mode === "classic" ? "Choose a template" : "Edit email design"}
+      </Link>
+      {dirty && <span className="wp-desc" style={{ flexBasis: "100%", margin: 0 }}>Save your changes first, then edit the design.</span>}
     </div>
   );
 }
@@ -243,6 +261,8 @@ function ReferralsScreen() {
   const friendPct = form?.friendPercent || s?.friendPercent || 30;
   const rewardPct = form?.referrerPercent || s?.referrerPercent || 30;
   const testBlocked = !canManage || dirty || !myEmail;
+  const customInvite = isCustomDesign(s?.inviteDesign);
+  const customReward = isCustomDesign(s?.rewardDesign);
 
   return (
     <Page>
@@ -310,10 +330,14 @@ function ReferralsScreen() {
                 </Postbox>
 
                 <Postbox id="ref-invite-email" title="Email to your customer">
+                  <DesignRow kind="invite" design={s?.inviteDesign} dirty={dirty} />
                   <Placeholders codeMeaning="their own code to share with friends" withReward />
                   <Field label="Subject" htmlFor="ref-subj">
                     <input id="ref-subj" type="text" className="wp-input wp-full" maxLength={200} value={form.emailSubject} onChange={(e) => set({ emailSubject: e.target.value })} />
                   </Field>
+                  {customInvite ? (
+                    <p className="wp-desc" style={{ margin: "0 0 10px" }}>The rest of this email comes from its design. Use &ldquo;Edit email design&rdquo; above to change it, preview it or send a test.</p>
+                  ) : (<>
                   <Field label="Heading" htmlFor="ref-head">
                     <input id="ref-head" type="text" className="wp-input wp-full" maxLength={200} value={form.emailHeading} onChange={(e) => set({ emailHeading: e.target.value })} />
                   </Field>
@@ -325,15 +349,20 @@ function ReferralsScreen() {
                     heading={fillSample(form.emailHeading, form.friendPercent, SAMPLE.code, form.referrerPercent)}
                     body={fillSample(form.emailBody, form.friendPercent, SAMPLE.code, form.referrerPercent)}
                   />
+                  </>)}
                   <TestButton label="Send test email" busy={busy === "test-invite"} disabled={testBlocked} dirty={dirty} myEmail={myEmail}
                     onClick={() => act("test-invite", { action: "test-invite" }, `Test email sent to ${myEmail}.`)} />
                 </Postbox>
 
                 <Postbox id="ref-reward-email" title="Email when a friend orders (the reward)">
+                  <DesignRow kind="reward" design={s?.rewardDesign} dirty={dirty} />
                   <Placeholders codeMeaning="their one-time reward code" />
                   <Field label="Subject" htmlFor="ref-rsubj">
                     <input id="ref-rsubj" type="text" className="wp-input wp-full" maxLength={200} value={form.rewardEmailSubject} onChange={(e) => set({ rewardEmailSubject: e.target.value })} />
                   </Field>
+                  {customReward ? (
+                    <p className="wp-desc" style={{ margin: "0 0 10px" }}>The rest of this email comes from its design. Use &ldquo;Edit email design&rdquo; above to change it, preview it or send a test.</p>
+                  ) : (<>
                   <Field label="Text" htmlFor="ref-rbody">
                     <textarea id="ref-rbody" className="wp-textarea wp-full" rows={6} maxLength={5000} value={form.rewardEmailBody} onChange={(e) => set({ rewardEmailBody: e.target.value })} />
                   </Field>
@@ -341,6 +370,7 @@ function ReferralsScreen() {
                     subject={fillSample(form.rewardEmailSubject, form.referrerPercent, SAMPLE.rewardCode)}
                     body={fillSample(form.rewardEmailBody, form.referrerPercent, SAMPLE.rewardCode)}
                   />
+                  </>)}
                   <TestButton label="Send test email" busy={busy === "test-reward"} disabled={testBlocked} dirty={dirty} myEmail={myEmail}
                     onClick={() => act("test-reward", { action: "test-reward" }, `Test email sent to ${myEmail}.`)} />
                 </Postbox>

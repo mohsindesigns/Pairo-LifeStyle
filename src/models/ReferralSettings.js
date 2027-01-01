@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_DESIGN } from "@/lib/referrals/designs";
 
 // "Refer a friend" settings (Marketing › Refer a Friend): one document, key "main". See src/lib/referrals/service.js.
 // Off until the store owner switches it on. `startFrom` is set the first time it is switched on: only orders delivered
@@ -19,6 +20,10 @@ export const REFERRAL_DEFAULTS = Object.freeze({
   rewardEmailSubject: "Your friend used your code: here is {percent}% off",
   rewardEmailBody:
     "Hi {firstName},\n\nA friend just ordered with your referral code. Thank you for spreading the word!\n\nHere is your personal {percent}% off code for your next order: {code}",
+  // The look of each email (Edit email design): "classic" = the built-in email from the texts above, or a visual
+  // builder / HTML design (src/lib/referrals/designs.js).
+  inviteDesign: DEFAULT_DESIGN,
+  rewardDesign: DEFAULT_DESIGN,
 });
 
 const ReferralSettingsSchema = new mongoose.Schema(
@@ -37,6 +42,8 @@ const ReferralSettingsSchema = new mongoose.Schema(
     emailBody: { type: String, default: REFERRAL_DEFAULTS.emailBody },
     rewardEmailSubject: { type: String, default: REFERRAL_DEFAULTS.rewardEmailSubject },
     rewardEmailBody: { type: String, default: REFERRAL_DEFAULTS.rewardEmailBody },
+    inviteDesign: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    rewardDesign: { type: mongoose.Schema.Types.Mixed, default: undefined },
     updatedBy: { staffId: { type: mongoose.Schema.Types.ObjectId, ref: "Staff" }, name: String },
   },
   { timestamps: true }

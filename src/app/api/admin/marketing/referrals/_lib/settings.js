@@ -17,7 +17,9 @@ const TEXT_FIELDS = {
   rewardEmailBody: 5000,
 };
 const REWARD_WHEN = ["delivered", "paid"];
-export const ALLOWED_FIELDS = ["enabled", "rewardWhen", ...Object.keys(NUMBER_FIELDS), ...Object.keys(TEXT_FIELDS)];
+// The look of each email (Edit email design); fully checked by the service (src/lib/referrals/designs.js).
+export const DESIGN_FIELDS = ["inviteDesign", "rewardDesign"];
+export const ALLOWED_FIELDS = ["enabled", "rewardWhen", ...Object.keys(NUMBER_FIELDS), ...Object.keys(TEXT_FIELDS), ...DESIGN_FIELDS];
 
 const LABELS = {
   delayDays: "Days to wait",
@@ -46,6 +48,9 @@ export function cleanSettingsPatch(body) {
         throw badRequest(`${LABELS[key]} must be a ${rule.int ? "whole " : ""}number from ${rule.min} to ${rule.max}.`);
       }
       patch[key] = n;
+    } else if (DESIGN_FIELDS.includes(key)) {
+      if (!v || typeof v !== "object" || Array.isArray(v)) throw badRequest("The email design must be an object.");
+      patch[key] = v;
     } else if (key in TEXT_FIELDS) {
       if (typeof v !== "string") throw badRequest("Email texts must be text.");
       if (v.length > TEXT_FIELDS[key]) throw badRequest(`An email text is too long (at most ${TEXT_FIELDS[key]} characters).`);
@@ -59,6 +64,13 @@ const SETTINGS_OUT = ["enabled", "startFrom", ...ALLOWED_FIELDS.filter((k) => k 
 export function pickSettings(s) {
   const out = {};
   for (const k of SETTINGS_OUT) if (s && s[k] !== undefined) out[k] = s[k];
+  return out;
+}
+
+/** The settings for the audit log: each design as its mode only (the blocks / HTML are far too big to log). */
+export function auditSettings(s) {
+  const out = { ...s };
+  for (const k of DESIGN_FIELDS) if (out[k]) out[k] = { mode: out[k].mode };
   return out;
 }
 

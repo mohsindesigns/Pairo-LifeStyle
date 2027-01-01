@@ -12,7 +12,7 @@ import {
   badRequest,
   errorResponse,
 } from "./_lib/http";
-import { cleanSettingsPatch, pickSettings, pickOverview } from "./_lib/settings";
+import { cleanSettingsPatch, pickSettings, pickOverview, auditSettings } from "./_lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +49,8 @@ export async function PUT(req) {
   try {
     const limited = await limit(auth.session, "save", 30, 60, "Too many saves in a minute. Wait a moment and try again.");
     if (limited) return limited;
-    const body = await readJson(req, 100_000);
+    // Room for the two email designs (up to 290 KB of HTML each).
+    const body = await readJson(req, 1_000_000);
     const patch = cleanSettingsPatch(body);
     if (!Object.keys(patch).length) throw badRequest("Nothing to save.");
 
@@ -58,7 +59,7 @@ export async function PUT(req) {
 
     let message = "Refer a Friend settings updated";
     if (before.enabled !== after.enabled) message = after.enabled ? "Refer a Friend switched ON" : "Refer a Friend switched OFF";
-    await logAction(req, auth.session, "UPDATE_REFERRAL_SETTINGS", "referrals", { before, after, changed: Object.keys(patch), message }).catch(() => {});
+    await logAction(req, auth.session, "UPDATE_REFERRAL_SETTINGS", "referrals", { before: auditSettings(before), after: auditSettings(after), changed: Object.keys(patch), message }).catch(() => {});
     return json({ settings: after });
   } catch (err) {
     return errorResponse(err, "PUT");
