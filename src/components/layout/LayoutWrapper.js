@@ -8,6 +8,7 @@ import CartDrawer from "@/components/layout/CartDrawer";
 import ReferralDiscountPopup from "@/components/common/ReferralDiscountPopup";
 import SignupFormsHost from "@/components/signup-forms/SignupFormsHost";
 import FloatingReviews from "@/components/layout/FloatingReviews";
+import ChatWidget from "@/components/common/ChatWidget";
 
 export default function LayoutWrapper({ children }) {
   const pathname = usePathname();
@@ -30,6 +31,7 @@ export default function LayoutWrapper({ children }) {
       <ReferralDiscountPopup />
       <CartDrawer />
       <FloatingReviews />
+      <ChatWidget />
       <main className="flex-1 flex flex-col">{children}</main>
       <Footer />
     </div>

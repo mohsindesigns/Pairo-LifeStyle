@@ -45,13 +45,22 @@ const nextConfig = {
     const pinterestScriptHosts = "https://s.pinimg.com https://ct.pinterest.com";
     // LeadOS: its script and the events it sends (fetch / sendBeacon) are both on this host.
     const leadOsHost = "https://t.leadrixo.com";
+    // Live-chat widget (src/components/common/ChatWidget.js): loader/widget scripts and REST on the chat API host,
+    // plus its Socket.IO websocket (wss://). Empty when NEXT_PUBLIC_CHAT_API is unset.
+    let chatScriptHost = "", chatConnectHosts = "";
+    try {
+      if (process.env.NEXT_PUBLIC_CHAT_API) {
+        chatScriptHost = new URL(process.env.NEXT_PUBLIC_CHAT_API).origin;
+        chatConnectHosts = `${chatScriptHost} ${chatScriptHost.replace(/^http/, "ws")}`;
+      }
+    } catch (err) {}
 
     // Content Security Policy
     const cspHeader = [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com ${googleTagHosts} ${clarityHosts} https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com ${pinterestScriptHosts} ${leadOsHost}`,
+      `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com ${googleTagHosts} ${clarityHosts} https://connect.facebook.net https://js.stripe.com https://pay.google.com https://analytics.ahrefs.com ${pinterestScriptHosts} ${leadOsHost} ${chatScriptHost}`,
       "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com https://pay.google.com https://td.doubleclick.net https://*.doubleclick.net https://www.googletagmanager.com https://ct.pinterest.com",
-      `connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net ${googleConnectHosts} ${clarityHosts} https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com ${leadOsHost}`,
+      `connect-src 'self' https://challenges.cloudflare.com https://api.cloudinary.com https://res.cloudinary.com https://*.mongodb.net https://analytics.google.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net ${googleConnectHosts} ${clarityHosts} https://api.stripe.com https://m.stripe.com https://m.stripe.network https://analytics.ahrefs.com https://ct.pinterest.com https://*.pinterest.com ${leadOsHost} ${chatConnectHosts}`,
       "img-src 'self' data: blob: https: http:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
