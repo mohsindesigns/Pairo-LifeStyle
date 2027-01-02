@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Option 3 · Pairo Lifestyle homepage concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="https://pairolifestyle.com/uploads/1796321403986-new-year-sale.webp">
+<style>
+:root{
+  --ink:#0a0a0a;--paper:#fff;--fog:#f3f3f1;--mute:#737373;--line:rgba(10,10,10,.12);--lined:rgba(255,255,255,.14);
+  --hot:#ff3b1f;
+  --pad:clamp(16px,2.8vw,40px);--gap:clamp(12px,1.4vw,20px);--r:10px;
+  --s-xs:11px;--s-sm:13px;--s-md:15px;--s-lg:18px;--s-xl:24px;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --sec:clamp(72px,8.5vw,128px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:Archivo,system-ui,sans-serif;font-stretch:100%;color:var(--ink);background:var(--paper);font-size:var(--s-md);line-height:1.5;overflow-x:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:1520px;margin:0 auto;padding:0 var(--pad)}
+.g12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap)}
+.disp{font-stretch:62%;font-weight:800;text-transform:uppercase;line-height:.84;letter-spacing:-.01em}
+.dk{background:var(--ink);color:#fff}
+.sec{padding:var(--sec) 0}
+.lab{display:inline-flex;align-items:center;gap:10px;font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.lab b{width:6px;height:6px;background:var(--hot);border-radius:50%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:18px;height:54px;padding:0 24px 0 28px;border-radius:99px;background:var(--ink);color:#fff;font-size:var(--s-sm);font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;border:0;cursor:pointer;transition:background .35s var(--ease),color .35s var(--ease)}
+.btn--line{background:transparent;color:inherit;box-shadow:inset 0 0 0 1px currentColor}
+.btn--line:hover{background:currentColor}
+.dk .btn--line:hover{background:#fff;color:var(--ink)}
+.btn--line:not(.dkl):hover>*{color:#fff}
+.btn--light{background:#fff;color:var(--ink)}
+.roll{display:inline-block;overflow:hidden;height:1.3em;line-height:1.3em}
+.roll>span{display:block;position:relative;transition:transform .5s var(--ease)}
+.roll>span::after{content:attr(data-t);position:absolute;left:0;top:100%}
+a:hover .roll>span,button:hover .roll>span{transform:translateY(-100%)}
+.ar{position:relative;display:inline-block;width:18px;height:18px;overflow:hidden;flex:none}
+.ar i{position:absolute;inset:0;transition:transform .5s var(--ease)}
+.ar i:last-child{transform:translateX(-120%)}
+.ar svg{width:18px;height:18px;display:block}
+a:hover .ar i:first-child,button:hover .ar i:first-child{transform:translateX(120%)}
+a:hover .ar i:last-child,button:hover .ar i:last-child{transform:none}
+.lnk{display:inline-flex;align-items:center;gap:12px;font-size:var(--s-sm);font-weight:600;letter-spacing:.12em;text-transform:uppercase;padding:12px 0}
+
+/* announcement */
+.ann{background:var(--ink);color:#fff;font-size:var(--s-xs);font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.ann .wrap{display:flex;align-items:center;justify-content:center;gap:28px;height:38px;position:relative}
+.ann .sep{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.45)}
+.ann a{position:absolute;right:var(--pad);font-weight:600;opacity:.9}
+.ann a:hover{opacity:1}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hdr .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:68px}
+.logo img{height:34px;width:auto}
+.nav{display:flex;gap:30px}
+.nav a{position:relative;font-size:var(--s-sm);font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:8px 0}
+.nav a{transition:opacity .3s var(--ease)}
+.nav:hover a{opacity:.4}
+.nav a:hover{opacity:1}
+.ico{display:flex;justify-content:flex-end;gap:2px}
+.ico a,.ico button{width:42px;height:42px;display:grid;place-items:center;background:none;border:0;cursor:pointer;border-radius:50%;transition:background .25s}
+.ico a:hover,.ico button:hover{background:var(--fog)}
+.ico svg{width:21px;height:21px}
+.menu-btn{display:none!important}
+.mnav{display:none}
+
+/* hero */
+.hero{padding:var(--gap) 0 0}
+.hero .g12{align-items:stretch;min-height:min(calc(100vh - 106px - var(--gap)),920px);min-height:min(calc(100svh - 106px - var(--gap)),920px)}
+.hl{grid-column:1/7;display:flex;flex-direction:column;justify-content:center;gap:0;padding:clamp(12px,2vw,32px) 0 clamp(4px,.6vw,10px)}
+.hero h1{font-size:clamp(72px,8.3vw,164px);margin:22px 0 0}
+.hero h1 span{display:block}
+.hb{margin-top:40px}
+.hl p{font-size:var(--s-lg);line-height:1.55;color:#333;max-width:36ch}
+.cta{display:flex;align-items:center;gap:28px;margin-top:34px;flex-wrap:wrap}
+.cta .note{font-size:var(--s-xs);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);line-height:1.8}
+.drop{position:absolute;left:clamp(18px,2vw,28px);bottom:clamp(18px,2vw,28px);z-index:2;color:#fff}
+.drop .lab{display:flex;flex-direction:column;align-items:flex-start;gap:6px;color:rgba(255,255,255,.85);margin-bottom:14px}
+.drop .lab em{font-style:normal;color:rgba(255,255,255,.55)}
+.flips{display:flex;align-items:flex-start;gap:clamp(10px,1.2vw,18px)}
+.unit{display:flex;flex-direction:column;gap:8px}
+.unit small{font-size:var(--s-xs);font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.digits{display:flex;gap:4px}
+.dg{position:relative;width:clamp(38px,3vw,50px);height:clamp(54px,4.3vw,70px);border-radius:6px;background:#fff;color:var(--ink);display:grid;place-items:center;font-stretch:62%;font-weight:700;font-size:clamp(36px,3vw,50px);line-height:1;overflow:hidden;perspective:220px}
+.dg::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.12)}
+.dg span{display:block}
+.dg.tick span{animation:flip .55s var(--ease)}
+@keyframes flip{from{transform:rotateX(-70deg) translateY(-4px);opacity:.35}to{transform:none;opacity:1}}
+.colon{font-stretch:62%;font-weight:700;font-size:clamp(30px,2.4vw,40px);line-height:clamp(54px,4.3vw,70px);color:rgba(255,255,255,.6)}
+.fandom{margin-top:clamp(28px,3vw,44px)}
+.fandom .lab{color:var(--mute);margin-bottom:14px}
+.fandom ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.fandom a{display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 16px 0 5px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;font-weight:600;letter-spacing:.04em;transition:background .35s var(--ease),color .35s var(--ease),box-shadow .35s}
+.fandom a img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:center 18%}
+.fandom a:hover{background:var(--ink);color:#fff;box-shadow:none}
+.hr{grid-column:7/13;position:relative;border-radius:var(--r);overflow:hidden;background:#3c0b0f;min-height:560px}
+.hr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:76% 30%;transform:scale(1.04);animation:settle 1.6s var(--ease) forwards}
+@keyframes settle{to{transform:none}}
+.hr .cap{position:absolute;left:clamp(18px,2vw,28px);right:clamp(18px,2vw,28px);top:clamp(18px,2vw,26px);display:flex;justify-content:space-between;align-items:flex-end;color:#fff;font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.hr .ctag{position:absolute;right:clamp(18px,2vw,28px);bottom:clamp(18px,2vw,28px);z-index:2;color:rgba(255,255,255,.7);font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+@media (max-width:620px){.hr .ctag{top:clamp(18px,2vw,26px);bottom:auto}}
+
+/* marquee */
+.mq{margin-top:var(--gap);border-block:1px solid var(--line);overflow:hidden}
+.mq .track{display:flex;align-items:center;width:max-content;animation:mq 48s linear infinite}
+.mq span{font-size:var(--s-sm);font-weight:600;letter-spacing:.2em;text-transform:uppercase;padding:18px 0;white-space:nowrap}
+.mq i{width:5px;height:5px;border-radius:50%;background:var(--ink);margin:0 34px;flex:none}
+.mq i:nth-of-type(4n){background:var(--hot)}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* bento */
+.sec--tight{padding-top:calc(var(--sec)*.55)}
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--gap);height:clamp(620px,54vw,860px)}
+.tile{position:relative;border-radius:var(--r);overflow:hidden;background:#1a1a1a;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,1.8vw,28px)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.4s var(--ease)}
+.tile:hover img{transform:scale(1.035)}
+.tile>*:not(img){position:relative;z-index:1}
+.tile .tt{display:flex;justify-content:space-between;align-items:center;font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.tile .nmb{font-stretch:62%;font-weight:800;text-transform:uppercase;font-size:clamp(64px,7vw,128px);line-height:.82}
+.tile .sm{font-size:clamp(34px,3.2vw,56px);line-height:.88}
+.tile .bt{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.tile .go{display:inline-flex;align-items:center;gap:12px;font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+.t-m{grid-column:1/7;grid-row:1/3}
+.t-m img{object-position:46% 22%}
+.t-w{grid-column:7/10;grid-row:1/3}
+.t-w img{object-position:46% 20%}
+.t-w .nmb{font-size:clamp(52px,5.2vw,96px)}
+.t-s{grid-column:10/13;background:var(--fog);color:var(--ink)}
+.t-s img{inset:44px 24px 38%;width:calc(100% - 48px);height:auto;max-height:calc(62% - 44px);margin:auto;object-fit:contain}
+.t-c{grid-column:10/13;background:var(--ink)}
+.t-c p{font-size:var(--s-md);line-height:1.5;color:rgba(255,255,255,.7);max-width:30ch;margin-top:12px}
+.t-c:hover{background:#161616}
+
+/* heads */
+.shead{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap);align-items:end;margin-bottom:clamp(32px,3.6vw,56px)}
+.sh-l{grid-column:1/10}
+.sh-r{grid-column:10/13;justify-self:end}
+.shead .h2{font-size:clamp(60px,7.6vw,140px);margin-top:20px}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(28px,3vw,44px) var(--gap)}
+.card{display:flex;flex-direction:column;gap:16px;transition:transform .5s var(--ease)}
+.card:hover{transform:translateY(-3px)}
+.ph{position:relative;display:block;aspect-ratio:4/5;border-radius:var(--r);overflow:hidden;background:var(--fog)}
+.dk .ph{background:#151515}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;transition:opacity .7s var(--ease),transform 1s var(--ease)}
+.ph .b{opacity:0;transform:scale(1.03)}
+.card:hover .ph .b{opacity:1;transform:none}
+.card:hover .ph .a{opacity:0}
+.off{position:absolute;left:12px;top:12px;background:#fff;color:var(--ink);font-size:var(--s-xs);font-weight:700;letter-spacing:.06em;padding:6px 8px;border-radius:4px}
+.meta{display:flex;gap:14px;align-items:flex-start}
+.mt{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+.nm{font-size:var(--s-sm);font-weight:600;letter-spacing:.05em;text-transform:uppercase;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.pr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:var(--s-sm)}
+.pr b{font-size:var(--s-md);font-weight:700}
+.pr .sale{color:var(--mute)}
+.pr s{color:#a3a3a3}
+.dk .pr .sale{color:rgba(255,255,255,.6)}
+.dk .pr s{color:rgba(255,255,255,.38)}
+.rt{display:inline-flex;align-items:center;gap:5px;font-size:var(--s-xs);font-weight:600;letter-spacing:.04em}
+.rt svg{width:12px;height:12px}
+.rt em{font-style:normal;font-weight:500;color:var(--mute)}
+.dk .rt em{color:rgba(255,255,255,.5)}
+.rk{font-stretch:62%;font-weight:800;font-size:clamp(38px,3.2vw,54px);line-height:.8;min-width:1.2em;color:rgba(255,255,255,.28);transition:color .4s var(--ease)}
+.card:hover .rk{color:#fff}
+.card:first-child .rk{color:var(--hot)}
+
+/* christmas featured */
+.card--feat{grid-column:span 2;grid-row:span 2}
+.card--feat .ph{aspect-ratio:auto;flex:1;min-height:0}
+.card--feat .nm{font-size:var(--s-lg);min-height:0}
+.card--feat .pr b{font-size:var(--s-xl)}
+.vtile{position:relative;border-radius:var(--r);background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,1.8vw,28px);transition:background .4s var(--ease)}
+.vtile .disp{font-size:clamp(40px,3.6vw,64px)}
+.vtile .tt{font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.vtile .ar{width:28px;height:28px}.vtile .ar svg{width:28px;height:28px}
+.vtile:hover{background:#1c1c1c}
+
+/* trust */
+.trust{background:var(--fog)}
+.trust .g12>div{grid-column:span 4;display:flex;flex-direction:column;gap:18px;padding:clamp(36px,3.6vw,56px) 0;border-left:1px solid var(--line);padding-left:var(--gap)}
+.trust .g12>div:first-child{border-left:0;padding-left:0}
+.trust .n{font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;color:var(--mute)}
+.trust strong{font-stretch:62%;font-weight:800;text-transform:uppercase;font-size:clamp(32px,2.7vw,48px);line-height:.9}
+
+/* signature */
+.sig .im{grid-column:1/8;position:relative;border-radius:var(--r);overflow:hidden;min-height:clamp(480px,46vw,720px);background:#3b3026}
+.sig .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 30%;transition:transform 1.4s var(--ease)}
+.sig .im:hover img{transform:scale(1.03)}
+.sig .im .cap{position:absolute;left:24px;bottom:20px;color:#fff;font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.sig .tx{grid-column:9/13;display:flex;flex-direction:column;justify-content:center}
+.sig h2{font-size:clamp(56px,5.6vw,104px);margin:22px 0 26px}
+.sig p{font-size:var(--s-lg);line-height:1.6;color:#333}
+.sig .ship{margin:28px 0 32px;padding:16px 0;border-block:1px solid var(--line);font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase;display:flex;justify-content:space-between}
+.sig .ship span:last-child{color:var(--mute)}
+
+/* journal */
+.jf{grid-column:1/7;display:flex;flex-direction:column;gap:20px}
+.jf .ph{aspect-ratio:16/10}
+.jf .ph img{object-position:center 30%}
+.jf h3{font-stretch:62%;font-weight:800;text-transform:uppercase;font-size:clamp(34px,2.9vw,52px);line-height:.92}
+.jd{font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.jl{grid-column:8/13;list-style:none;display:flex;flex-direction:column}
+.jl a{display:grid;grid-template-columns:136px 1fr 18px;gap:22px;align-items:center;padding:20px 0;border-top:1px solid var(--lined)}
+.jl li:first-child a{border-top:0;padding-top:0}
+.jl img{width:136px;height:100px;border-radius:6px;object-fit:cover;transition:transform .7s var(--ease)}
+.jl h3{font-size:var(--s-md);font-weight:600;line-height:1.35;margin-top:8px}
+.jl a:hover img{transform:scale(1.04)}
+.jf:hover .ph img{transform:scale(1.025)}
+
+/* newsletter */
+.sec--nl{padding:calc(var(--sec)*.75) 0}
+.nl h2{grid-column:1/8;font-size:clamp(72px,9.4vw,180px)}
+.nl .f{grid-column:8/13;align-self:end}
+.nl p{font-size:var(--s-lg);color:#333;margin-bottom:22px}
+.nl form{display:flex;gap:8px;padding:6px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line)}
+.nl input{flex:1;min-width:0;border:0;background:transparent;padding:0 20px;font-size:var(--s-md);outline:none}
+.nl form:focus-within{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.nl .ok{font-size:var(--s-xs);font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:14px;min-height:18px}
+
+/* footer */
+.ft{padding:clamp(64px,7vw,104px) 0 28px}
+.ft .cols{padding-bottom:clamp(48px,5vw,72px)}
+.ft .c1{grid-column:1/5}
+.ft .c1 p{font-size:var(--s-md);color:rgba(255,255,255,.6);max-width:30ch;margin-top:18px;line-height:1.6}
+.ft .cx{grid-column:span 2}
+.ft .cx:nth-of-type(2){grid-column:7/9}
+.ft h4{font-size:var(--s-xs);font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:20px}
+.ft ul{list-style:none;display:flex;flex-direction:column;gap:12px}
+.ft ul a{font-size:var(--s-md);color:rgba(255,255,255,.85);transition:color .25s}
+.ft ul a:hover{color:#fff}
+.ft .wm{font-stretch:125%;font-weight:900;font-size:min(23.4vw,372px);line-height:.76;letter-spacing:-.03em;text-align:center;text-transform:none;border-top:1px solid var(--lined);padding-top:clamp(28px,3vw,44px);color:#fff;white-space:nowrap;overflow:hidden}
+.ft .bot{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding-top:28px;margin-top:clamp(24px,2.4vw,36px);border-top:1px solid var(--lined)}
+.pays{display:flex;gap:6px;flex-wrap:wrap}
+.pays span{font-size:var(--s-xs);font-weight:600;letter-spacing:.06em;padding:7px 10px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--lined);color:rgba(255,255,255,.75)}
+.ft small{font-size:var(--s-xs);font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+
+.concept{position:fixed;right:14px;bottom:14px;z-index:60;font-size:var(--s-xs);font-weight:600;letter-spacing:.14em;text-transform:uppercase;background:#fff;color:var(--ink);padding:9px 14px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line)}
+
+/* reveal */
+.js .rv{opacity:0;transform:translateY(20px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0ms)}
+.js .rv.in{opacity:1;transform:none}
+.js .card.rv.in:hover{transform:translateY(-3px);transition-delay:0ms}
+
+/* ---------- responsive ---------- */
+@media (max-width:1200px){
+  .nav{gap:20px}
+}
+@media (max-width:1000px){
+  .nav,.ann .opt{display:none}
+  .ann a{display:none}
+  .menu-btn{display:grid!important}
+  .hdr .wrap{grid-template-columns:1fr auto}
+  .mnav{display:block;overflow:hidden;max-height:0;transition:max-height .5s var(--ease)}
+  .mnav.open{max-height:520px;border-top:1px solid var(--line)}
+  .mnav ul{list-style:none;padding:6px var(--pad) 20px}
+  .mnav a{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-stretch:62%;font-weight:800;font-size:32px;text-transform:uppercase;line-height:1}
+  .hero .g12{min-height:0;row-gap:28px}
+  .hl,.hr{grid-column:1/13}
+  .hr{order:-1;min-height:0;aspect-ratio:4/5}
+  .hr img{object-position:74% 30%}
+  .hero h1{font-size:clamp(68px,17.5vw,150px);margin-top:18px}
+  .bento{grid-template-rows:auto;height:auto}
+  .t-m{grid-column:1/13;grid-row:auto;aspect-ratio:4/3}
+  .t-w{grid-column:1/7;grid-row:auto;aspect-ratio:3/4}
+  .t-s{grid-column:7/13;aspect-ratio:3/4}
+  .t-c{grid-column:1/13;min-height:220px}
+  .sh-l{grid-column:1/13}
+  .sh-r{grid-column:1/13;justify-self:start;margin-top:18px}
+  .rowx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,64vw);grid-template-columns:none;grid-template-rows:none;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);padding:0 var(--pad) 6px;margin:0 calc(var(--pad)*-1);scrollbar-width:none;gap:14px}
+  .rowx::-webkit-scrollbar{display:none}
+  .rowx>*{scroll-snap-align:start}
+  .rowx .card--feat{grid-column:auto;grid-row:auto}
+  .rowx .card--feat .ph{aspect-ratio:4/5;flex:none}
+  .rowx .card--feat .nm{font-size:var(--s-sm);min-height:2.7em}
+  .rowx .card--feat .pr b{font-size:var(--s-md)}
+  .rowx .vtile{aspect-ratio:4/5;height:auto;align-self:start}
+  .grid.top{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trust .g12>div{grid-column:1/13;border-left:0;padding:22px 0;border-top:1px solid var(--line);flex-direction:row;align-items:center;gap:20px}
+  .trust .g12>div:first-child{border-top:0}
+  .sig .im,.sig .tx{grid-column:1/13}
+  .sig .im{min-height:0;aspect-ratio:4/3}
+  .sig .im img{object-position:66% 12%}
+  .sig .tx{margin-top:32px}
+  .jf,.jl{grid-column:1/13}
+  .jl{margin-top:32px}
+  .jl li:first-child a{border-top:1px solid var(--lined);padding-top:18px}
+  .nl h2,.nl .f{grid-column:1/13}
+  .nl .f{margin-top:24px}
+  .ft .c1{grid-column:1/13;margin-bottom:36px}
+  .ft .cx,.ft .cx:nth-of-type(2){grid-column:span 4}
+}
+@media (max-width:620px){
+  .ann .wrap{font-size:10px;letter-spacing:.12em;gap:14px}
+  .hdr .wrap{height:60px}
+  .logo img{height:30px}
+  .ico .acct{display:none}
+  .shead .h2{font-size:clamp(54px,15vw,84px)}
+  .hl p{font-size:var(--s-md)}
+  .cta{gap:18px}
+  .dg{width:29px;height:42px;font-size:29px;border-radius:5px}
+  .digits{gap:3px}
+  .colon{line-height:42px;font-size:22px}
+  .flips{gap:6px}
+  .drop .lab b{display:none}
+  .unit small{font-size:10px}
+  .fandom a{height:42px;font-size:12px;padding-right:14px}
+  .fandom a img{width:32px;height:32px}
+  .grid.top{gap:28px 12px}
+  .rk{display:none}
+  .meta{gap:0}
+  .nm{font-size:12px}
+  .pr{gap:6px 8px;font-size:12px}
+  .pr b{font-size:14px}
+  .off{left:8px;top:8px;font-size:10px;padding:5px 6px}
+  .t-m{aspect-ratio:4/5}
+  .t-w,.t-s{aspect-ratio:3/4}
+  .tile .nmb{font-size:clamp(56px,16vw,90px)}
+  .tile .sm{font-size:28px}
+  .t-w .nmb{font-size:clamp(40px,11vw,60px)}
+  .t-s .tt span:last-child,.t-w .tt span:last-child{display:none}
+  .tile .go .roll{display:none}
+  .trust strong{font-size:30px}
+  .jl a{grid-template-columns:92px 1fr;gap:14px}
+  .jl img{width:92px;height:68px}
+  .jl .ar{display:none}
+  .nl form{flex-direction:column;border-radius:16px;padding:6px}
+  .nl input{height:50px}
+  .nl .btn{justify-content:space-between}
+  .ft .cx,.ft .cx:nth-of-type(2){grid-column:span 6}
+  .ft .cx:nth-of-type(4){grid-column:1/13;margin-top:32px}
+  .concept{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .rv{opacity:1;transform:none}
+  .hr img{transform:none}
+  .mq .track{animation:none}
+}
+</style>
+</head>
+<body>
+
+<div class="ann" role="region" aria-label="Announcement">
+  <div class="wrap">
+    <span>20% off everything, no code</span><span class="sep opt"></span><span class="opt">Winter Sale 2027</span><span class="sep opt"></span><span class="opt">New Year Sale · 30% off</span>
+    <a href="https://pairolifestyle.com/shop">Shop now</a>
+  </div>
+</div>
+
+<header class="hdr">
+  <div class="wrap">
+    <a class="logo" href="https://pairolifestyle.com/" aria-label="Pairo Lifestyle home"><img src="https://pairolifestyle.com/uploads/1798807211942-pairo-transparent-animated.webp" alt="Pairo Lifestyle" width="110" height="40"></a>
+    <nav class="nav" aria-label="Main"><a href="https://pairolifestyle.com/collections/men">Men</a><a href="https://pairolifestyle.com/collections/women">Women</a><a href="https://pairolifestyle.com/collections/tv-series-outfits">TV Series</a><a href="https://pairolifestyle.com/collections/movies-outfits">Movies</a><a href="https://pairolifestyle.com/collections/game-outfits">Gaming</a><a href="https://pairolifestyle.com/custom-jacket">Custom Jacket</a></nav>
+    <div class="ico">
+      <a href="https://pairolifestyle.com/shop" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.7"/></svg></a>
+      <a class="acct" href="https://pairolifestyle.com/login" aria-label="Account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 20.5c1.1-3.5 3.8-5.4 7.2-5.4s6.1 1.9 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
+      <a href="https://pairolifestyle.com/cart" aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5.2 8h13.6l-1.1 12.5H6.3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 8V6.6a3 3 0 016 0V8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></a>
+      <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mnav"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h17M3.5 15.5h17" stroke="currentColor" stroke-width="1.7"/></svg></button>
+    </div>
+  </div>
+  <nav class="mnav" id="mnav" aria-label="Mobile"><ul><li><a href="https://pairolifestyle.com/collections/men">Men<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li><a href="https://pairolifestyle.com/collections/women">Women<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li><a href="https://pairolifestyle.com/collections/tv-series-outfits">TV Series<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li><a href="https://pairolifestyle.com/collections/movies-outfits">Movies<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li><a href="https://pairolifestyle.com/collections/game-outfits">Gaming<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li><a href="https://pairolifestyle.com/custom-jacket">Custom Jacket<span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li></ul></nav>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap g12">
+    <div class="hl">
+      <div>
+        <span class="lab"><b></b>Winter Sale 2027</span>
+        <h1 class="disp"><span>New Season.</span><span>New Look</span></h1>
+      </div>
+      <div class="hb">
+        <p>Start the year with a fresh look. Get 20% off all products in our Winter Sale, including jackets, coats &amp; costumes.</p>
+        <div class="cta"><a class="btn " href="https://pairolifestyle.com/shop"><span class="roll"><span data-t="Shop Now">Shop Now</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a><span class="note">Free Shipping Worldwide<br>Made to Order</span></div>
+      <div class="fandom">
+        <span class="lab">Shop by fandom</span>
+        <ul><li><a href="https://pairolifestyle.com/collections/celebrities-outfits"><img src="https://pairolifestyle.com/uploads/1786453021461-madison-beer-skirt.webp" alt="" loading="eager">Celebrities Outfits</a></li><li><a href="https://pairolifestyle.com/collections/game-outfits"><img src="https://pairolifestyle.com/uploads/1797689232998-Lucia-Caminos-Blue-Jacket.webp" alt="" loading="eager">Game Outfits</a></li><li><a href="https://pairolifestyle.com/collections/movies-outfits"><img src="https://pairolifestyle.com/uploads/1786453094231-the-warriors-vest.webp" alt="" loading="eager">Movies Outfits</a></li><li><a href="https://pairolifestyle.com/collections/tv-series-outfits"><img src="https://pairolifestyle.com/uploads/1786452491169-wolverine-leather-jacket.webp" alt="" loading="eager">TV Series Outfits</a></li></ul>
+      </div>
+      </div>
+    </div>
+    <div class="hr">
+      <img src="https://pairolifestyle.com/uploads/1796321403986-new-year-sale.webp" alt="New Season. New Look" fetchpriority="high">
+      <div class="cap"><span>Winter 2027</span></div><span class="ctag">Concept 03 · Drop</span>
+        <div class="drop" aria-live="off">
+          <span class="lab"><span>Sale closes in</span><em>Concept timer · ends Jan 31</em></span>
+          <div class="flips" id="flips">
+            <div class="unit"><div class="digits"><span class="dg"><span>0</span></span><span class="dg"><span>0</span></span></div><small>Days</small></div><span class="colon" aria-hidden="true">:</span><div class="unit"><div class="digits"><span class="dg"><span>0</span></span><span class="dg"><span>0</span></span></div><small>Hours</small></div><span class="colon" aria-hidden="true">:</span><div class="unit"><div class="digits"><span class="dg"><span>0</span></span><span class="dg"><span>0</span></span></div><small>Mins</small></div><span class="colon" aria-hidden="true">:</span><div class="unit"><div class="digits"><span class="dg"><span>0</span></span><span class="dg"><span>0</span></span></div><small>Secs</small></div>
+          </div>
+        </div>
+
+    </div>
+  </div>
+  <div class="mq" aria-label="Free Shipping Worldwide · Made to Order"><div class="track" aria-hidden="true"><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i><span>Free Shipping Worldwide</span><i></i><span>Made to Order</span><i></i></div></div>
+</section>
+
+<section class="sec sec--tight">
+  <div class="wrap">
+    <div class="bento">
+      <a class="tile t-m rv" href="https://pairolifestyle.com/collections/men"><img src="https://pairolifestyle.com/uploads/1794073265239-men.webp" alt="Mens collection" loading="lazy"><div class="tt"><span>01</span><span>Collection</span></div><div class="bt"><div class="nmb">Mens</div><span class="go"><span class="roll"><span data-t="Shop now">Shop now</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></span></div></a>
+      <a class="tile t-w rv" style="--d:80ms" href="https://pairolifestyle.com/collections/women"><img src="https://pairolifestyle.com/uploads/1794073265233-women.webp" alt="Womens collection" loading="lazy"><div class="tt"><span>02</span><span>Collection</span></div><div class="bt"><div class="nmb">Womens</div><span class="go"><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></span></div></a>
+      <a class="tile t-s rv" style="--d:160ms" href="https://pairolifestyle.com/collections/men-shearling-jackets"><img src="https://pairolifestyle.com/uploads/1786449732723-1784810247437-Men-Sheepskin-Jacket.webp" alt="Men Shearling Jackets" loading="lazy"><div class="tt"><span>03</span><span>Outerwear</span></div><div class="bt"><div class="nmb sm">Men Shearling<br>Jackets</div><span class="go"><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></span></div></a>
+      <a class="tile t-c rv" style="--d:240ms" href="https://pairolifestyle.com/custom-jacket"><div class="tt"><span>04</span><span>Made to Order</span></div><div><div class="nmb sm">Custom Jacket</div><div class="bt"><p>Made to Order, to your size and style.</p><span class="go"><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></span></div></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="sec dk">
+  <div class="wrap">
+    <div class="shead rv">
+  <div class="sh-l"><span class="lab"><b></b>NEW ARRIVALS</span><h2 class="disp h2">GTA 6 Costume</h2></div>
+  <div class="sh-r"><a class="btn btn--line dkl" href="https://pairolifestyle.com/collections/gta-6-costumes"><span class="roll"><span data-t="View All">View All</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></div>
+</div>
+    <div class="grid rowx"><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/gta-6-lucia-caminos-denim-trucker-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797689232998-Lucia-Caminos-Blue-Jacket.webp" alt="GTA 6 Lucia Caminos Light Blue Denim Trucker Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797689233014-GTA-6-Lucia-Caminos-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Lucia Caminos Light Blue Denim Trucker Jacket</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/gta-6-jason-duval-black-leather-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797688199657-GTA-6-Jason-Duval-Jacket.webp" alt="GTA 6 Jason Duval Black Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797688199670-Jason-Duval-Black-Leather-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Jason Duval Black Leather Jacket</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/gta-6-jason-duval-cotton-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797264107771-Jason-Duval-Bomber-Jacket.webp" alt="GTA 6 Jason Duval Black Cotton Bomber Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797264128301-GTA-6-Jason-Duval-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Jason Duval Black Cotton Bomber Jacket</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/gta-6-jason-duval-denim-trucker-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797263258869-GTA-VI-Blue-Jacket.webp" alt="GTA 6 Jason Duval Raw Indigo Denim Trucker Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797263258873-Jason-Duval-Denim-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Jason Duval Raw Indigo Denim Trucker Jacket</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/gta-6-jason-and-lucia-heist-tactical-vest">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797262453585-GTA-VI-MOLLE-Vest.webp" alt="GTA 6 Jason &amp; Lucia Heist Black MOLLE Tactical Vest" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797262453579-GTA-6-Tactical-Vest.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Jason &amp; Lucia Heist Black MOLLE Tactical Vest</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/gta-6-gang-member-olive-green-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1797261657090-GTA-6-Striped-Leather-Jacket.webp" alt="GTA 6 Gang Member Olive Green jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1797261657077-GTA-6-Olive-Green-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Gang Member Olive Green jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/raul-bautista-gta-6-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1796479784798-GTA-6-Brown-Jacket.webp" alt="Raul Bautista GTA 6 Brown Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1796479784834-Raul-Bautista-Outfit.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Raul Bautista GTA 6 Brown Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/gta-6-lucia-caminos-denim-outfit">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1796478998645-Lucia-Caminos-Outfits.webp" alt="GTA 6 Lucia Caminos Denim Outfit" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1796478998571-GTA-6-Denim-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">GTA 6 Lucia Caminos Denim Outfit</h3>
+    <span class="pr"><b>$223.99</b><span class="sale">$279.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="shead rv">
+  <div class="sh-l"><span class="lab"><b></b>Santa Look</span><h2 class="disp h2">Christmas Outfits</h2></div>
+  <div class="sh-r"><a class="btn btn--line" href="https://pairolifestyle.com/collections/christmas-costumes"><span class="roll"><span data-t="View All">View All</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></div>
+</div>
+    <div class="grid rowx"><a class="card rv card--feat" style="--d:0ms" href="https://pairolifestyle.com/product/mrs-santa-claus-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794071424258-Mrs.-Claus-Red-Coat.png" alt="Keeping Up with the Clauses Mrs. Santa Claus Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794071424231-Keeping-Up-with-the-Clauses-Coat.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Keeping Up with the Clauses Mrs. Santa Claus Coat</h3>
+    <span class="pr"><b>$223.99</b><span class="sale">$279.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>4.8<em>(4)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/dear-santa-satan-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794067777298-Jack-Black-Santa-Coat.png" alt="Dear Santa Satan Red Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794067777257-Dear-Santa-Costume.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Dear Santa Satan Red Coat</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(4)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/bad-santa-willie-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794066974053-Bad-Santa-Coat.png" alt="Bad Santa Willie Red Christmas Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794066974069-Billy-Bob-Thornton-Santa-Coat.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Bad Santa Willie Red Christmas Coat</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(4)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/meet-me-next-christmas-teddy-costume">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794066466115-Devale-Ellis-Santa-Costume.png" alt="Meet Me Next Christmas Teddy Santa Costume" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794066390449-Meet-Me-Next-Christmas-Outfit.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Meet Me Next Christmas Teddy Santa Costume</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(3)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/a-royal-montana-christmas-warren-christie-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794065402751-Warren-Christie-Christmas-Coat.png" alt="A Royal Montana Christmas Warren Christie Christmas Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794065402707-A-Royal-Montana-Christmas-Coat.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">A Royal Montana Christmas Warren Christie Christmas Coat</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(4)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/jingle-bell-heist-olivia-holt-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794064897693-Olivia-Holt-Santa-Coat.png" alt="Jingle Bell Heist 2025 Olivia Holt Red Santa Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794064897683-Jingle-Bell-Heist-Coats.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Jingle Bell Heist 2025 Olivia Holt Red Santa Coat</h3>
+    <span class="pr"><b>$223.99</b><span class="sale">$279.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(3)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/connor-swindells-jingle-bell-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794836332029-Connor-Swindells-Santa-Coat.png" alt="Connor Swindells Jingle Bell Heist Red Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794836332004-Jingle-Bell-Heist-Coat.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Connor Swindells Jingle Bell Heist Red Coat</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(3)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/mr-and-mrs-santa-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1794063609905-Mr.-and-Mrs.-Santa-Costume.png" alt="Mr and Mrs Santa Claus Leather Costume" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1794063609899-Christmas-Couple-Costume.png" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="mt">
+    <h3 class="nm">Mr and Mrs Santa Claus Leather Costume</h3>
+    <span class="pr"><b>$479.99</b><span class="sale">$599.99</span><s>$699.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(7)</em></span>
+  </span></span>
+</a>
+      <a class="vtile rv" style="--d:180ms" href="https://pairolifestyle.com/collections/christmas-costumes"><span class="tt">Santa Look</span><span class="disp">View all<br>Christmas<br>Outfits</span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a>
+    </div>
+  </div>
+</section>
+
+<section class="trust" aria-label="Why shop with us">
+  <div class="wrap g12"><div><span class="n">01</span><strong>Free Worldwide Shipping</strong></div><div><span class="n">02</span><strong>100% Secure Checkout</strong></div><div><span class="n">03</span><strong>32-Day Return &amp; Exchange Policy</strong></div></div>
+</section>
+
+<section class="sec dk">
+  <div class="wrap">
+    <div class="shead rv">
+  <div class="sh-l"><span class="lab"><b></b>HOT ITEMS</span><h2 class="disp h2">TOP SELLING</h2></div>
+  <div class="sh-r"><a class="btn btn--light" href="https://pairolifestyle.com/shop"><span class="roll"><span data-t="Shop All">Shop All</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></div>
+</div>
+    <div class="grid top"><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/x-men-wolverine-leather-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786452491169-wolverine-leather-jacket.webp" alt="X-Men Origins Wolverine Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786452491172-x-men-origins-wolverine-jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 1">01</span><span class="mt">
+    <h3 class="nm">X-Men Origins Wolverine Leather Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/the-bear-thom-browne-chef-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786452561600-Thom-Browne-Chef-Coat.webp" alt="The Bear Chef Cotton Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786452561605-Thom-Browne-Chef-Uniform.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 2">02</span><span class="mt">
+    <h3 class="nm">The Bear Chef Cotton Coat</h3>
+    <span class="pr"><b>$159.99</b><span class="sale">$199.99</span><s>$249.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>4.8<em>(8)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/the-walking-dead-negan-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786111379876-negan-leather-jacket.webp" alt="The Walking Dead Negan Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786111379885-negan-walking-dead-leather-jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 3">03</span><span class="mt">
+    <h3 class="nm">The Walking Dead Negan Leather Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(7)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/squid-game-s01-pink-jumpsuit">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786452794283-Squid-Game-S01-Pink-Jumpsuit.webp" alt="Squid Game S01 Guard Pink Jumpsuit" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786452794281-squid-game-pink-suit.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 4">04</span><span class="mt">
+    <h3 class="nm">Squid Game S01 Guard Pink Jumpsuit</h3>
+    <span class="pr"><b>$279.99</b><span class="sale">$349.99</span><s>$399.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/squid-game-s02-pink-jumpsuit">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786452917886-Squid-Game-Season-2-Jumpsuit.webp" alt="Squid Game S02 Guard Pink Jumpsuit" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786452917883-Squid-Game-S02-Pink-Jumpsuit.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 5">05</span><span class="mt">
+    <h3 class="nm">Squid Game S02 Guard Pink Jumpsuit</h3>
+    <span class="pr"><b>$279.99</b><span class="sale">$349.99</span><s>$399.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/madison-beer-laather-skirt">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786453021461-madison-beer-skirt.webp" alt="Madison Beer Black leather Skirt" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786453021455-madison-beer-leather-Skirt.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 6">06</span><span class="mt">
+    <h3 class="nm">Madison Beer Black leather Skirt</h3>
+    <span class="pr"><b>$119.99</b><span class="sale">$149.99</span><s>$199.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/the-warriors-james-remar-vest">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786453094231-the-warriors-vest.webp" alt="The Warriors James Remar Brown Leather Vest" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786453094236-warriors-vest.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 7">07</span><span class="mt">
+    <h3 class="nm">The Warriors James Remar Brown Leather Vest</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$299.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/american-horror-story-black-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786455120424-Richard-Ramirez-Leather-Jacket.webp" alt="Night Stalker Black Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786455120426-Stalker-Leather-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 8">08</span><span class="mt">
+    <h3 class="nm">Night Stalker Black Leather Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>4.6<em>(8)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/blade-runner-officer-k-coat">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786455221005-Officer-K-Coat.webp" alt="Officer K 2049 Trench Coat" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786455221000-Blade-Runner-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 9">09</span><span class="mt">
+    <h3 class="nm">Officer K 2049 Trench Coat</h3>
+    <span class="pr"><b>$279.99</b><span class="sale">$349.99</span><s>$449.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/pulp-fiction-suede-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786455286014-bruce-willis-pulp-fiction-jacket.webp" alt="Pulp Fiction Suede Bomber Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786455286018-pulp-fiction-butch-jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 10">10</span><span class="mt">
+    <h3 class="nm">Pulp Fiction Suede Bomber Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(5)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/rocky-bolboa-black-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786455387408-rocky-jacket.webp" alt="Rocky Balboa Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786455387413-rocky-leather-jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 11">11</span><span class="mt">
+    <h3 class="nm">Rocky Balboa Leather Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(7)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/alien-ellen-ripley-flight-suit">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1785950118861-Ripley-Flight-Suit.webp" alt="Alien 1979 Ellen Ripley Flight Suit" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1785950118859-Ellen-Ripley-Flight-Suit.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 12">12</span><span class="mt">
+    <h3 class="nm">Alien 1979 Ellen Ripley Flight Suit</h3>
+    <span class="pr"><b>$279.99</b><span class="sale">$349.99</span><s>$449.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>4.8<em>(5)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:0ms" href="https://pairolifestyle.com/product/jack-reacher-leather-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1785949956066-Tom-Cruise-Jack-Reacher-Jacket.webp" alt="Jack Reacher Brown Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1785949956070-Tom-Cruise-Leather-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 13">13</span><span class="mt">
+    <h3 class="nm">Jack Reacher Brown Leather Jacket</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(7)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:60ms" href="https://pairolifestyle.com/product/akira-red-leather-jacket">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1785949713996-Kaneda-Jacket.webp" alt="Akira Red Leather Jacket" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1785949713993-Akira-Red-Jacket.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 14">14</span><span class="mt">
+    <h3 class="nm">Akira Red Leather Jacket</h3>
+    <span class="pr"><b>$239.99</b><span class="sale">$299.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a><a class="card rv" style="--d:120ms" href="https://pairolifestyle.com/product/back-to-the-future-marty-costume">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786111696758-Back-to-the-Future-Costume.webp" alt="Back to the Future 3 Cowboy Marty Costume" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786111696765-Marty-McFly-Cowboy-Costume.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 15">15</span><span class="mt">
+    <h3 class="nm">Back to the Future 3 Cowboy Marty Costume</h3>
+    <span class="pr"><b>$239.99</b><span class="sale">$299.99</span><s>$349.99</s></span>
+    <span class="rt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z" fill="currentColor"/></svg>5.0<em>(6)</em></span>
+  </span></span>
+</a><a class="card rv" style="--d:180ms" href="https://pairolifestyle.com/product/top-gun-training-school-jumpsuit">
+  <span class="ph">
+    <img class="a" src="https://pairolifestyle.com/uploads/1786103558598-Top-Gun-Pre-Graduation-Flight-Suit.webp" alt="Top Gun Cotton Training School Jumpsuit" loading="lazy" decoding="async">
+    <img class="b" src="https://pairolifestyle.com/uploads/1786103558584-Maverick-Flight-Suit.webp" alt="" loading="lazy" decoding="async">
+    <span class="off">−20%</span>
+  </span>
+  <span class="meta"><span class="rk" aria-label="Rank 16">16</span><span class="mt">
+    <h3 class="nm">Top Gun Cotton Training School Jumpsuit</h3>
+    <span class="pr"><b>$199.99</b><span class="sale">$249.99</span><s>$349.99</s></span>
+    
+  </span></span>
+</a></div>
+  </div>
+</section>
+
+<section class="sec sig">
+  <div class="wrap g12">
+    <div class="im rv"><img src="https://pairolifestyle.com/uploads/1784035442263-mens-shearling-jackets.webp" alt="THE SIGNATURE SHEARLING JACKET" loading="lazy"><span class="cap">Collection 01</span></div>
+    <div class="tx rv" style="--d:100ms">
+      <span class="lab"><b></b>COLLECTION 01 • LIMITED EDITION</span>
+      <h2 class="disp">THE SIGNATURE SHEARLING JACKET</h2>
+      <p>A refined take on classic outerwear, crafted for warmth, comfort, and everyday luxury. Made with premium shearling and clean modern detailing, this jacket brings a bold winter look that feels soft, strong, and timeless with every wear.</p>
+      <div class="ship"><span>FREE SHIPPING WORLDWIDE</span><span>Made to Order</span></div>
+      <div><a class="btn " href="https://pairolifestyle.com/collections/men-shearling-jackets"><span class="roll"><span data-t="Learn More">Learn More</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec dk">
+  <div class="wrap">
+    <div class="shead rv">
+  <div class="sh-l"><span class="lab"><b></b>PAIRO LIFE</span><h2 class="disp h2">FROM THE JOURNAL</h2></div>
+  <div class="sh-r"><a class="btn btn--line dkl" href="https://pairolifestyle.com/blog"><span class="roll"><span data-t="All Articles">All Articles</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></div>
+</div>
+    <div class="g12">
+      <a class="jf rv" href="https://pairolifestyle.com/blog/new-years-colors-meaning"><span class="ph"><img src="https://pairolifestyle.com/uploads/1798729882507-new-year-look.webp" alt="New Year’s Colors 2027: What Each Color Means &amp; What to Wear for Luck" loading="lazy"></span><span class="jd">December 31, 2026</span><h3>New Year’s Colors 2027: What Each Color Means &amp; What to Wear for Luck</h3></a>
+      <ul class="jl"><li class="rv" style="--d:0ms"><a href="https://pairolifestyle.com/blog/new-year-sale-30-off"><img src="https://pairolifestyle.com/uploads/1798472638383-New-Year-Sale-30-off.webp" alt="" loading="lazy"><div><span class="jd">December 10, 2026</span><h3>New Year 2027 Sale: 30% Off Leather Jackets, Shearling &amp; Men’s Coats</h3></div><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li class="rv" style="--d:60ms"><a href="https://pairolifestyle.com/blog/after-christmas-leather-jacket-deals"><img src="https://pairolifestyle.com/uploads/1798468815742-after-christmas-leather-jacket-deals.webp" alt="" loading="lazy"><div><span class="jd">December 25, 2026</span><h3>After-Christmas Sale: Best Leather Jackets at 30% Off</h3></div><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li class="rv" style="--d:120ms"><a href="https://pairolifestyle.com/blog/womens-winter-coats-sale"><img src="https://pairolifestyle.com/uploads/1798464737649-New-Year-Sale.webp" alt="" loading="lazy"><div><span class="jd">December 21, 2026</span><h3>Women's Winter Coats on Sale 2027: New Year With 30% Off</h3></div><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li class="rv" style="--d:180ms"><a href="https://pairolifestyle.com/blog/valentines-day-outfit-ideas--date-night-looks"><img src="https://pairolifestyle.com/uploads/1798738681587-Romantic-Parisian-date-night-in-leather.webp" alt="" loading="lazy"><div><span class="jd">December 31, 2026</span><h3>Valentine's Day Outfit Ideas &amp; Date Night Looks</h3></div><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li><li class="rv" style="--d:240ms"><a href="https://pairolifestyle.com/blog/napa-leather"><img src="https://pairolifestyle.com/uploads/1793205847654-napa-leather.webp" alt="" loading="lazy"><div><span class="jd">October 28, 2026</span><h3>What Is Napa Leather? Softness, Quality &amp; Uses</h3></div><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></a></li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec--nl nl">
+  <div class="wrap g12">
+    <h2 class="disp rv">Newsletter</h2>
+    <div class="f rv" style="--d:100ms">
+      <p>New arrivals, sale dates and journal posts, sent to your inbox.</p>
+      <form id="nlf" novalidate><label class="sr" for="nle">Email address</label><input id="nle" type="email" placeholder="Email address" autocomplete="email"><button class="btn" type="submit"><span class="roll"><span data-t="Subscribe">Subscribe</span></span><span class="ar"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></i></span></button></form>
+      <div class="ok" id="nlok" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ft dk">
+  <div class="wrap">
+    <div class="g12 cols">
+      <div class="c1"><span class="lab"><b></b>Pairo Lifestyle</span><p>Jackets, coats and inspired fashion. Made to Order, with free shipping worldwide.</p></div>
+      <div class="cx"><h4>Quick Links</h4><ul><li><a href="https://pairolifestyle.com/">Home</a></li><li><a href="https://pairolifestyle.com/about">About Us</a></li><li><a href="https://pairolifestyle.com/blog">Blogs</a></li><li><a href="https://pairolifestyle.com/contact">Contact Us</a></li><li><a href="https://pairolifestyle.com/size-chart">Size Chart</a></li></ul></div>
+      <div class="cx"><h4>Categories</h4><ul><li><a href="https://pairolifestyle.com/collections/men">Men</a></li><li><a href="https://pairolifestyle.com/collections/women">Women</a></li><li><a href="https://pairolifestyle.com/collections/celebrities-outfits">Celebrities Outfits</a></li><li><a href="https://pairolifestyle.com/collections/game-outfits">Game Outfits</a></li><li><a href="https://pairolifestyle.com/collections/movies-outfits">Movies Outfits</a></li><li><a href="https://pairolifestyle.com/collections/tv-series-outfits">TV Series Outfits</a></li><li><a href="https://pairolifestyle.com/collections/men-shearling-jackets">Men Shearling Jackets</a></li></ul></div>
+      <div class="cx"><h4>Policies</h4><ul><li><a href="https://pairolifestyle.com/shipping-policy">Shipping &amp; Delivery Policy</a></li><li><a href="https://pairolifestyle.com/return-refund-policy">Return &amp; Refund Policy</a></li><li><a href="https://pairolifestyle.com/privacy-policy">Privacy Policy</a></li><li><a href="https://pairolifestyle.com/terms-and-conditions">Terms &amp; Conditions</a></li></ul></div>
+    </div>
+    <div class="wm" aria-hidden="true">PAiRO</div>
+    <div class="bot">
+      <small>Copyright PAiRO – All Rights Reserved</small>
+      <div class="pays" aria-label="Payment methods"><span>Visa</span><span>Mastercard</span><span>American Express</span><span>Discover</span><span>Apple Pay</span><span>Google Pay</span><span>Link</span><span>Stripe</span></div>
+    </div>
+  </div>
+</footer>
+
+
+<script>
+document.documentElement.classList.add('js');
+if(location.hash==='#shot')[].forEach.call(document.images,function(i){i.loading='eager'});
+(function(){
+  var b=document.querySelector('.menu-btn'),m=document.getElementById('mnav');
+  b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o)});
+  var els=document.querySelectorAll('.rv');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px'});
+    els.forEach(function(e){io.observe(e)});
+  } else els.forEach(function(e){e.classList.add('in')});
+  // concept countdown to Jan 31 2027, 23:59 local time
+  var end=new Date(2027,0,31,23,59,0).getTime();
+  var units=[].slice.call(document.querySelectorAll('#flips .unit'));
+  function set(u,v){var s=String(Math.max(0,v)).padStart(2,'0').slice(-2),d=u.querySelectorAll('.dg');for(var i=0;i<2;i++){var sp=d[i].firstChild;if(sp.textContent!==s[i]){sp.textContent=s[i];d[i].classList.remove('tick');void d[i].offsetWidth;d[i].classList.add('tick')}}}
+  function tick(){var t=Math.max(0,end-Date.now())/1000;set(units[0],Math.floor(t/86400));set(units[1],Math.floor(t%86400/3600));set(units[2],Math.floor(t%3600/60));set(units[3],Math.floor(t%60))}
+  tick();setInterval(tick,1000);
+  document.getElementById('nlf').addEventListener('submit',function(e){e.preventDefault();document.getElementById('nlok').textContent='Concept page: nothing was sent.'});
+})();
+</script>
+</body>
+</html>
