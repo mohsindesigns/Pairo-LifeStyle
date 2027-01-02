@@ -20,4 +20,7 @@ export async function register() {
 
   const { startReferralScheduler } = await import('./lib/referralScheduler');
   startReferralScheduler();
+
+  const { startLeadrixoScheduler } = await import('./lib/leadrixoScheduler');
+  startLeadrixoScheduler();
 }
