@@ -4,7 +4,8 @@
 // match somewhere on the review: the reviewer's name or email, the review title
 // or text, a staff reply, the status, the rating ("5", "5 stars"), the product
 // it is about (name, slug, SKU, variant SKU / title) or the order number.
-// Matching is case-insensitive and the text is always matched literally.
+// Matching is case-insensitive and literal, except that apostrophe style
+// (’ / ' / none) and dash style are ignored (see wordRegex).
 
 import Product from "@/models/Product";
 import Order from "@/models/Order";
@@ -18,6 +19,23 @@ const STATUSES = ["Pending", "Approved", "Rejected", "Spam"];
 
 export function escapeRegex(text) {
   return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Product names are typed with curly apostrophes ("Men’s") or straight ones
+// ("Men's"), and people often leave the apostrophe out ("mens"). Dashes vary too.
+const APOSTROPHES = "['’‘`´]";
+const DASH_CHARS = new Set(["-", "–", "—"]);
+
+/**
+ * Case-insensitive regex for one typed word that ignores apostrophe style:
+ * "men's", "men’s" and "mens" all match "Men’s" and "Men's". Any dash matches
+ * any dash. Everything else is matched literally.
+ */
+export function wordRegex(word) {
+  const bare = String(word).replace(/['’‘`´]/g, "");
+  if (!bare) return new RegExp(escapeRegex(word), "i");
+  const parts = [...bare].map((ch) => (DASH_CHARS.has(ch) ? "[-–—]" : escapeRegex(ch)));
+  return new RegExp(parts.join(`${APOSTROPHES}?`), "i");
 }
 
 /** "  Black   Jacket #PL-1001 " -> ["black", "jacket", "pl-1001"] (lower-cased, de-duplicated). */
@@ -38,7 +56,7 @@ export function splitSearchWords(search) {
  * products / orders whose own fields matched that word.
  */
 export function buildWordCondition(word, { productIds = [], orderIds = [] } = {}) {
-  const rx = new RegExp(escapeRegex(word), "i");
+  const rx = wordRegex(word);
   const or = [
     { customerName: rx },
     { customerEmail: rx },
@@ -80,7 +98,7 @@ export async function resolveReviewSearchFilter(search) {
 
   const lookups = await Promise.all(
     words.map(async (word) => {
-      const rx = new RegExp(escapeRegex(word), "i");
+      const rx = wordRegex(word);
       const [products, orders] = await Promise.all([
         Product.find({
           $or: [
